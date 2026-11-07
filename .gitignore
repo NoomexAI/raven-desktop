@@ -1,6 +1,25 @@
-/__pycache__
-/venv
-/.env
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
 
+# Environment variables
+.env
+.env.*
+!.env.example
 
-/tests
+# Testing
+tests/
+
+# Node
+node_modules/
+
+# Electron / Vite build outputs
+dist/
+dist-electron/
+out/
+release/
+.DS_Store
+.eslintcache
+*.log*
