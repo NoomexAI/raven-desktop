@@ -15,6 +15,9 @@ tests/
 # References
 source-references/
 
+# Plans
+plans/
+
 # Node
 node_modules/
 
