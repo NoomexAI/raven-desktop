@@ -1,33 +1,25 @@
-import Versions from './components/Versions'
-import electronLogo from './assets/electron.svg'
+import ravenIcon from '../../../resources/icon.svg'
+
+const menuLabels = ['File', 'Edit', 'View', 'Help']
 
 function App(): React.JSX.Element {
-  const ipcHandle = (): void => window.electron.ipcRenderer.send('ping')
+  const usesTrafficLights = navigator.platform.startsWith('Mac')
 
   return (
     <>
-      <img alt="logo" className="logo" src={electronLogo} />
-      <div className="creator">Powered by electron-vite</div>
-      <div className="text">
-        Build an Electron app with <span className="react">React</span>
-        &nbsp;and <span className="ts">TypeScript</span>
-      </div>
-      <p className="tip">
-        Please try pressing <code>F12</code> to open the devTool
-      </p>
-      <div className="actions">
-        <div className="action">
-          <a href="https://electron-vite.org/" target="_blank" rel="noreferrer">
-            Documentation
-          </a>
+      <header className={usesTrafficLights ? 'title-bar title-bar--mac' : 'title-bar'}>
+        <div className="title-bar__content">
+          <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
+          <div className="title-bar__menu" role="group" aria-label="Application menu">
+            {menuLabels.map((label) => (
+              <button key={label} type="button">
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="action">
-          <a target="_blank" rel="noreferrer" onClick={ipcHandle}>
-            Send IPC
-          </a>
-        </div>
-      </div>
-      <Versions></Versions>
+      </header>
+      <main className="workspace" aria-label="Workspace" />
     </>
   )
 }

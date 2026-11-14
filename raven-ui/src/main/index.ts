@@ -1,16 +1,41 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, nativeTheme } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import icon from '../../resources/icon.png?asset'
+import icon from '../../build/icon.png?asset'
+
+const windowInitialWidth = 1280
+const windowInitialHeight = 800
+const titleBarHeight = 36
+const windowColors = {
+  light: { background: '#ffffff', titleBar: '#f7f7f7', text: '#121212' },
+  dark: { background: '#1a1a1a', titleBar: '#222222', text: '#ededed' }
+}
+
+function getWindowTheme() {
+  const colors = nativeTheme.shouldUseDarkColors ? windowColors.dark : windowColors.light
+  return {
+    backgroundColor: colors.background,
+    titleBarOverlay: {
+      color: colors.titleBar,
+      symbolColor: colors.text,
+      height: titleBarHeight
+    }
+  }
+}
 
 function createWindow(): void {
+  const { backgroundColor, titleBarOverlay } = getWindowTheme()
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: windowInitialWidth,
+    height: windowInitialHeight,
     show: false,
+    title: 'RAVEN',
+    icon,
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    backgroundColor,
+    titleBarStyle: 'hidden',
+    ...(process.platform !== 'darwin' ? { titleBarOverlay } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
@@ -41,6 +66,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
+  if (process.platform === 'darwin') app.dock?.setIcon(icon)
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
@@ -49,8 +75,13 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
+  nativeTheme.on('updated', () => {
+    const { backgroundColor, titleBarOverlay } = getWindowTheme()
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.setBackgroundColor(backgroundColor)
+      if (process.platform !== 'darwin') window.setTitleBarOverlay(titleBarOverlay)
+    }
+  })
 
   createWindow()
 
