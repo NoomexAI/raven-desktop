@@ -2,6 +2,10 @@
   color-scheme: light;
   --color-background: #ffffff;
   --color-background-soft: #f7f7f7;
+  --color-navigation: #f7f7f7;
+  --color-panel: #fbfbfb;
+  --color-resize-handle: #e4e4e4;
+  --color-resize-highlight: #2563eb;
   --color-border: #d5d5d5;
   --color-text: #121212;
   --logo-filter: none;
@@ -12,6 +16,10 @@
     color-scheme: dark;
     --color-background: #1a1a1a;
     --color-background-soft: #222222;
+    --color-navigation: #151515;
+    --color-panel: #181818;
+    --color-resize-handle: #2c2c2c;
+    --color-resize-highlight: #60a5fa;
     --color-border: #333333;
     --color-text: #ededed;
     --logo-filter: invert(1);
