@@ -1,0 +1,104 @@
+import { useId, useRef, useState } from 'react'
+
+const labels = {
+  all: 'All',
+  title: 'Title',
+  summary: 'Summary',
+  createdAt: 'Created At'
+} as const
+
+export type SearchFieldFilterValue = keyof typeof labels
+const fields: SearchFieldFilterValue[] = ['all', 'title', 'summary', 'createdAt']
+const fieldIcons: Record<SearchFieldFilterValue, string> = {
+  all: 'M3 5h14M5.5 10h9M8 15h4',
+  title: 'M4.5 5h11M10 5v10M7.5 15h5',
+  summary: 'M4 5h12M4 8.5h12M4 12h12M4 15.5h7',
+  createdAt: 'M5 5h10a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5ZM7 3.5v3M13 3.5v3M3.5 9h13'
+}
+
+export function SearchFieldFilter({
+  value,
+  includeSummary,
+  onChange
+}: {
+  value: SearchFieldFilterValue
+  includeSummary: boolean
+  onChange: (value: SearchFieldFilterValue) => void
+}): React.JSX.Element {
+  const menuId = useId()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+
+  function positionMenu(): void {
+    const menu = menuRef.current
+    const button = triggerRef.current
+    if (!menu || !button) return
+    const anchor = button.getBoundingClientRect()
+    const { width, height } = menu.getBoundingClientRect()
+    const top = anchor.bottom + 4
+    menu.style.left = `${Math.max(6, anchor.right - width)}px`
+    menu.style.top = `${top + height <= window.innerHeight - 6 ? top : Math.max(6, anchor.top - height - 4)}px`
+    menu.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        className="icon-button resource-panel__filter"
+        type="button"
+        aria-label={`Filter by field: ${labels[value]}`}
+        aria-controls={menuId}
+        aria-expanded={open}
+        title={`Filter by field: ${labels[value]}`}
+        data-active={value !== 'all'}
+        popoverTarget={menuId}
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path
+            d={fieldIcons[value]}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+      <div
+        className="resource-popup resource-popup--filter"
+        id={menuId}
+        ref={menuRef}
+        popover="auto"
+        role="group"
+        aria-label="Filter by field"
+        onToggle={(event) => {
+          const isOpen = event.newState === 'open'
+          setOpen(isOpen)
+          if (isOpen) positionMenu()
+        }}
+      >
+        {fields
+          .filter((field) => includeSummary || field !== 'summary')
+          .map((field) => (
+            <button
+              key={field}
+              type="button"
+              aria-pressed={value === field}
+              onClick={() => {
+                onChange(field)
+                menuRef.current?.hidePopover()
+              }}
+            >
+              {labels[field]}
+              {value === field && (
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path d="m3.5 8 3 3 6-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              )}
+            </button>
+          ))}
+      </div>
+    </>
+  )
+}

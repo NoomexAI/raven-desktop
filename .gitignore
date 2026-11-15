@@ -18,6 +18,10 @@ source-references/
 # Plans
 plans/
 
+# Local RAVEN development data
+/raven-dev-home/
+/.raven-electron/
+
 # Node
 node_modules/
 

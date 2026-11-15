@@ -1,0 +1,331 @@
+.resource-panel--scrollable {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.resource-panel--scrollable .resource-panel__header {
+  flex: none;
+}
+
+.resource-panel--scrollable .resource-panel__content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.resource-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.resource-panel__header h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resource-panel__header .icon-button {
+  flex: 0 0 26px;
+  height: 26px;
+}
+
+.resource-panel__header .icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
+
+.resource-panel__search {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.resource-panel__search input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+.resource-panel__filter {
+  flex: 0 0 28px;
+}
+
+.resource-panel__filter:is(:hover, [data-active='true']) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.resource-panel__form,
+.resource-panel__message {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.resource-panel__form fieldset,
+.resource-panel__form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.resource-panel__form fieldset {
+  gap: 10px;
+  border: 0;
+  padding: 0;
+}
+
+.resource-panel__form :is(input, textarea, select, button) {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.resource-panel__form textarea {
+  resize: vertical;
+}
+
+.resource-panel__form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resource-panel__list {
+  display: grid;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.conversation-section {
+  --conversation-row-height: 52px;
+}
+
+.conversation-section + .conversation-section {
+  margin-top: 12px;
+}
+
+.conversation-section .resource-panel__list {
+  gap: 2px;
+}
+
+.resource-panel__group-title {
+  padding: 2px 14px 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.resource-panel__see-more {
+  display: block;
+  width: 100%;
+  min-height: var(--conversation-row-height);
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resource-panel__see-more:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.resource-card {
+  min-width: 0;
+  border-radius: 4px;
+}
+
+.resource-card mark {
+  background: color-mix(in srgb, #f4b740 40%, transparent);
+  color: inherit;
+}
+
+.resource-card__row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.resource-card__main {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.conversation-section .resource-card__main {
+  min-height: var(--conversation-row-height);
+}
+
+.resource-card:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.resource-card__main :is(span, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-card__title {
+  position: relative;
+}
+
+.resource-card__main .resource-card__title-track {
+  display: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+}
+
+.resource-card__title-track > span {
+  flex: none;
+  padding-inline-end: 24px;
+}
+
+@keyframes resource-card-title-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.resource-card:hover, .resource-card__main:focus-visible)
+    .resource-card__title[data-overflowing='true']
+    .resource-card__title-text {
+    opacity: 0;
+  }
+
+  :is(.resource-card:hover, .resource-card__main:focus-visible)
+    .resource-card__title[data-overflowing='true']
+    .resource-card__title-track {
+    display: flex;
+    animation: resource-card-title-scroll 7s linear infinite;
+  }
+}
+
+.resource-card__main small,
+.resource-card__details {
+  opacity: 0.7;
+}
+
+.resource-card__pin {
+  flex: 0 0 26px;
+  height: 26px;
+  margin-right: 4px;
+}
+
+.resource-popup {
+  inset: auto;
+  margin: 0;
+  width: 180px;
+  max-width: calc(100vw - 12px);
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-background-soft);
+  color: var(--color-text);
+}
+
+.resource-popup button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resource-popup button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.resource-popup--filter {
+  width: 132px;
+}
+
+.resource-popup--filter button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conversation-menu button:last-child {
+  margin-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+
+.resource-card .resource-card__pin:is(:hover, [aria-pressed='true']) {
+  background: transparent;
+}
+
+.resource-card__pin:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.resource-card__disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.resource-card__knowledge-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.resource-card__main .resource-card__summary {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.resource-card__disclosure svg {
+  flex: none;
+}
+
+.resource-card__details {
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.resource-card__details ul {
+  padding: 4px 0 0;
+}

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import ravenIcon from '../../../resources/icon.svg'
+import { useBackendStatus } from './backend/useBackendStatus'
+import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
 const navigationItems = ['Conversations', 'Search', 'Library', 'Settings', 'Help'] as const
@@ -99,6 +101,7 @@ function PanelIcon({ side }: { side: 'left' | 'right' }): React.JSX.Element {
 }
 
 function App(): React.JSX.Element {
+  const backend = useBackendStatus()
   const usesTrafficLights = navigator.platform.startsWith('Mac')
   const [leftPanelOpen, setLeftPanelOpen] = useState(true)
   const [rightPanelOpen, setRightPanelOpen] = useState(true)
@@ -193,7 +196,13 @@ function App(): React.JSX.Element {
               aria-label={activeView}
               hidden={!leftPanelOpen}
             >
-              <h2>{activeView}</h2>
+              {leftPanelOpen && activeView === 'Conversations' && (
+                <ConversationsPanel connected={backend.state === 'connected'} />
+              )}
+              {leftPanelOpen && activeView === 'Library' && (
+                <LibraryPanel connected={backend.state === 'connected'} />
+              )}
+              {activeView === 'Search' && <h2>Search</h2>}
             </aside>
             {leftPanelOpen && (
               <PanelResizeHandle side="left" width={leftPanelWidth} onResize={setLeftPanelWidth} />
@@ -218,7 +227,13 @@ function App(): React.JSX.Element {
           </>
         )}
       </div>
-      <footer className="status-bar" aria-label="Application status" />
+      <footer className="status-bar" role="status" aria-label="Application status">
+        {backend.state === 'starting' && <span>Starting RAVEN…</span>}
+        {backend.state === 'connected' && <span>Backend connected</span>}
+        {backend.state === 'unavailable' && (
+          <span title={backend.message}>Backend unavailable. {backend.message}</span>
+        )}
+      </footer>
     </>
   )
 }
