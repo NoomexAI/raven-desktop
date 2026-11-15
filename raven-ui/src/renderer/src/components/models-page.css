@@ -1,0 +1,140 @@
+.models-page {
+  max-width: 960px;
+  font-size: 13px;
+}
+
+.models-page__header,
+.models-page__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.models-page__header {
+  justify-content: space-between;
+  padding-block: 8px 14px;
+}
+
+.models-page__roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  align-items: start;
+  gap: 24px clamp(20px, 4vw, 48px);
+  padding-block: 20px;
+}
+
+.model-role {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+}
+
+.model-role legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.model-role[data-source='litellm'] {
+  gap: 36px;
+}
+
+.model-role__group {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.model-role label {
+  display: grid;
+  gap: 4px;
+}
+
+.model-role summary {
+  cursor: pointer;
+}
+
+.model-role details label {
+  margin-top: 8px;
+}
+
+.models-page__actions {
+  justify-content: space-between;
+  padding-top: 12px;
+}
+
+.models-page__actions p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.models-page :is(button:not(.model-select__option), input) {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.models-page button {
+  cursor: pointer;
+}
+
+.models-page [role='alert'] {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.models-page button:not(.model-select__option):hover:enabled {
+  background: var(--color-background-soft);
+}
+
+.model-select {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.model-select__trigger,
+.models-page .model-select__option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+
+.model-select__trigger span,
+.model-select__option span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-select__trigger svg {
+  flex: none;
+}
+
+.model-select__menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.model-select__menu p {
+  padding: 6px 10px;
+}
+
+.models-page .model-select__option:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+
+.models-page button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

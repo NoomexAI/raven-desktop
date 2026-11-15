@@ -5,6 +5,9 @@ import { backendChannels, type BackendApi, type BackendStatus } from '../shared/
 // Custom APIs for renderer
 const api: BackendApi = {
   getStatus: () => ipcRenderer.invoke(backendChannels.status),
+  getModelStatus: () => ipcRenderer.invoke(backendChannels.modelStatus),
+  listOllamaModels: () => ipcRenderer.invoke(backendChannels.ollamaModels),
+  configureModels: (pair) => ipcRenderer.invoke(backendChannels.configureModels, pair),
   onStatusChange: (listener) => {
     const receive = (_event: IpcRendererEvent, status: BackendStatus): void => listener(status)
     ipcRenderer.on(backendChannels.statusChanged, receive)

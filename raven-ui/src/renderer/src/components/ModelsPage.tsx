@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react'
+import type { ModelPair, ModelSpecInput } from '../../../shared/backend'
+import { liteLLMOptions } from '../../../shared/modelOptions'
+import type { ModelConfiguration } from '../backend/useModels'
+import { errorMessage } from '../backend/errorMessage'
+import { ModelRoleFields } from './ModelRoleFields'
+import './models-page.css'
+
+type Catalog =
+  | { state: 'checking' }
+  | { state: 'available'; models: string[] }
+  | { state: 'unavailable'; message: string }
+
+const roles = ['llm', 'embedding'] as const
+
+function readModel(form: FormData, role: keyof ModelPair): ModelSpecInput {
+  const get = (field: string): string => String(form.get(`${role}.${field}`) ?? '').trim()
+  const model = get('model')
+  if (get('source') === 'ollama') return { provider: 'ollama', model }
+
+  const options: Record<string, number> = {}
+  for (const { name } of liteLLMOptions[role]) {
+    const value = get(name)
+    if (value) options[name] = Number(value)
+  }
+  return {
+    provider: get('provider'),
+    model,
+    apiKey: get('key') || undefined,
+    apiKeyRef: get('ref') || undefined,
+    apiBase: get('api_base') || undefined,
+    options
+  }
+}
+
+export function ModelsPage({
+  connected,
+  configuration
+}: {
+  connected: boolean
+  configuration: ModelConfiguration
+}): React.JSX.Element {
+  const [catalog, setCatalog] = useState<Catalog>({ state: 'checking' })
+  const [revision, setRevision] = useState(0)
+  const [selectionError, setSelectionError] = useState('')
+  const { status, checking, applying, error, refresh, apply } = configuration
+
+  useEffect(() => {
+    if (!connected) return
+    let active = true
+    void window.api.listOllamaModels().then(
+      (models) => {
+        if (active) setCatalog({ state: 'available', models })
+      },
+      (failure) => {
+        if (active) setCatalog({ state: 'unavailable', message: errorMessage(failure) })
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [connected, revision])
+
+  const catalogLabel = !connected
+    ? 'Waiting for RAVEN'
+    : catalog.state === 'checking'
+      ? 'Checking Ollama…'
+      : catalog.state === 'unavailable'
+        ? 'Ollama unavailable'
+        : catalog.models.length
+          ? `Ollama connected · ${catalog.models.length} installed`
+          : 'Ollama connected · No models installed'
+
+  return (
+    <section className="models-page" aria-label="Model configuration">
+      <div className="models-page__header">
+        <p role="status">{catalogLabel}</p>
+        <button
+          type="button"
+          disabled={!connected || catalog.state === 'checking' || checking || applying}
+          onClick={() => {
+            setCatalog({ state: 'checking' })
+            setRevision((current) => current + 1)
+            void refresh()
+          }}
+        >
+          Refresh
+        </button>
+      </div>
+      {connected && catalog.state === 'unavailable' && <p role="alert">{catalog.message}</p>}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!connected || applying || checking) return
+          const form = event.currentTarget
+          const fields = new FormData(form)
+          const pair = { llm: readModel(fields, 'llm'), embedding: readModel(fields, 'embedding') }
+          const missing = roles.find(
+            (role) =>
+              pair[role].provider === 'ollama' &&
+              (catalog.state !== 'available' || !catalog.models.includes(pair[role].model))
+          )
+          if (missing) {
+            setSelectionError(
+              `Choose an installed Ollama ${missing === 'llm' ? 'language' : 'embedding'} model.`
+            )
+            form.querySelector<HTMLButtonElement>(`[data-picker-for="${missing}.model"]`)?.focus()
+            return
+          }
+          setSelectionError('')
+          void apply(pair)
+          for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+            input.value = ''
+          }
+        }}
+      >
+        <div className="models-page__roles">
+          {roles.map((role) => (
+            <ModelRoleFields
+              key={role}
+              role={role}
+              active={status?.models[role]}
+              ollamaModels={catalog.state === 'available' ? catalog.models : []}
+              disabled={!connected || applying || checking}
+            />
+          ))}
+        </div>
+        <div className="models-page__actions">
+          <p role="status">
+            {status?.models_loaded && status.models.llm && status.models.embedding
+              ? `Active: ${status.models.llm.model} · ${status.models.embedding.model}`
+              : 'No active model pair'}
+          </p>
+          <button type="submit" disabled={!connected || applying || checking}>
+            {applying ? 'Applying…' : 'Apply model pair'}
+          </button>
+        </div>
+      </form>
+      {(selectionError || error) && <p role="alert">{selectionError || error}</p>}
+    </section>
+  )
+}

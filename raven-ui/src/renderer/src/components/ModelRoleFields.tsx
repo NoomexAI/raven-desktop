@@ -1,0 +1,137 @@
+import { useState } from 'react'
+import type { ModelPair, ModelStatus } from '../../../shared/backend'
+import { liteLLMOptions } from '../../../shared/modelOptions'
+import { ModelSelect } from './ModelSelect'
+
+type Source = 'ollama' | 'litellm'
+type Credential = 'environment' | 'session'
+
+const sources = [
+  { value: 'ollama', label: 'Ollama' },
+  { value: 'litellm', label: 'LiteLLM' }
+] as const
+const credentials = [
+  { value: 'environment', label: 'Environment variable' },
+  { value: 'session', label: 'Enter a key for this session' }
+] as const
+
+export function ModelRoleFields({
+  role,
+  active,
+  ollamaModels,
+  disabled
+}: {
+  role: keyof ModelPair
+  active?: ModelStatus['models'][keyof ModelPair]
+  ollamaModels: string[]
+  disabled: boolean
+}): React.JSX.Element {
+  const [sourceChoice, setSourceChoice] = useState<Source>()
+  const [ollamaChoice, setOllamaChoice] = useState<string>()
+  const [cloudChoice, setCloudChoice] = useState<string>()
+  const [providerChoice, setProviderChoice] = useState<string>()
+  const [credential, setCredential] = useState<Credential>('environment')
+  const isActiveOllama = active?.provider === 'ollama'
+  const source = sourceChoice ?? (active && !isActiveOllama ? 'litellm' : 'ollama')
+  const ollamaModel = ollamaChoice ?? (isActiveOllama ? active.model : '')
+  const cloudModel = cloudChoice ?? (active && !isActiveOllama ? active.model : '')
+  const provider = providerChoice ?? (active && !isActiveOllama ? active.provider : '')
+  const field = (name: string): string => `${role}.${name}`
+
+  return (
+    <fieldset className="model-role" data-source={source} disabled={disabled}>
+      <legend>{role === 'llm' ? 'Language model' : 'Embedding model'}</legend>
+      <ModelSelect<Source>
+        label="Provider"
+        name={field('source')}
+        value={source}
+        options={sources}
+        onChange={setSourceChoice}
+      />
+      {source === 'ollama' ? (
+        <ModelSelect
+          label="Model"
+          name={field('model')}
+          value={ollamaModel}
+          placeholder="Choose an installed model"
+          options={ollamaModels.map((model) => ({ value: model, label: model }))}
+          onChange={setOllamaChoice}
+        />
+      ) : (
+        <>
+          <div className="model-role__group">
+            <label>
+              LiteLLM provider
+              <input
+                name={field('provider')}
+                required
+                pattern="[A-Za-z0-9_\-]+"
+                placeholder="openai"
+                value={provider}
+                onChange={(event) => setProviderChoice(event.currentTarget.value)}
+              />
+            </label>
+            <label>
+              Model
+              <input
+                name={field('model')}
+                required
+                value={cloudModel}
+                onChange={(event) => setCloudChoice(event.currentTarget.value)}
+              />
+            </label>
+          </div>
+          <div className="model-role__group">
+            <ModelSelect<Credential>
+              label="Credentials"
+              value={credential}
+              options={credentials}
+              onChange={setCredential}
+            />
+            {credential === 'environment' ? (
+              <label>
+                API key reference
+                <input
+                  name={field('ref')}
+                  pattern="[A-Za-z_][A-Za-z0-9_]*"
+                  placeholder="OPENAI_API_KEY"
+                  spellCheck={false}
+                />
+              </label>
+            ) : (
+              <label>
+                API key
+                <input name={field('key')} type="password" required autoComplete="off" />
+              </label>
+            )}
+          </div>
+          <details>
+            <summary>Advanced options</summary>
+            {liteLLMOptions[role].map(({ name, label, min, max, step, placeholder }) => (
+              <label key={name}>
+                {label}
+                <input
+                  name={field(name)}
+                  type="number"
+                  min={min}
+                  max={max}
+                  step={step}
+                  placeholder={placeholder}
+                />
+              </label>
+            ))}
+            <label>
+              API base URL
+              <input
+                name={field('api_base')}
+                type="url"
+                placeholder="Provider default"
+                spellCheck={false}
+              />
+            </label>
+          </details>
+        </>
+      )}
+    </fieldset>
+  )
+}

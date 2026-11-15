@@ -1,0 +1,49 @@
+.workspace.settings-page {
+  display: grid;
+  grid-template-columns: min(188px, 34%) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.settings-page__nav {
+  min-width: 0;
+  overflow: auto;
+  padding: 20px 12px;
+  background: var(--color-panel);
+  border-inline-end: 1px solid var(--color-border);
+}
+
+.settings-page__nav h1 {
+  margin: 0 8px 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-page__nav button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.settings-page__nav button:is(:hover, [aria-current='page']) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.settings-page__content {
+  min-width: 0;
+  overflow: auto;
+  padding: 20px clamp(12px, 3vw, 36px);
+}
+
+.settings-page__content > h2 {
+  margin-bottom: 12px;
+  font-size: 24px;
+  font-weight: 600;
+}

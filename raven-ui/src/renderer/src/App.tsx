@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import ravenIcon from '../../../resources/icon.svg'
 import { useBackendStatus } from './backend/useBackendStatus'
+import { useModels } from './backend/useModels'
+import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
@@ -102,12 +104,14 @@ function PanelIcon({ side }: { side: 'left' | 'right' }): React.JSX.Element {
 
 function App(): React.JSX.Element {
   const backend = useBackendStatus()
+  const models = useModels(backend.state === 'connected')
   const usesTrafficLights = navigator.platform.startsWith('Mac')
   const [leftPanelOpen, setLeftPanelOpen] = useState(true)
   const [rightPanelOpen, setRightPanelOpen] = useState(true)
   const [leftPanelWidth, setLeftPanelWidth] = useState(panelInitialWidth)
   const [rightPanelWidth, setRightPanelWidth] = useState(panelInitialWidth)
   const [activeView, setActiveView] = useState<(typeof navigationItems)[number]>(navigationItems[0])
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('Models')
   const isFullPage = activeView === 'Settings' || activeView === 'Help'
 
   return (
@@ -164,7 +168,9 @@ function App(): React.JSX.Element {
               title={item}
               onClick={() => {
                 setActiveView(item)
-                if (item !== 'Settings' && item !== 'Help') setLeftPanelOpen(true)
+                if (item === 'Conversations' || item === 'Search' || item === 'Library') {
+                  setLeftPanelOpen(true)
+                }
               }}
             >
               <svg
@@ -183,7 +189,14 @@ function App(): React.JSX.Element {
             </button>
           ))}
         </nav>
-        {isFullPage ? (
+        {activeView === 'Settings' ? (
+          <SettingsPage
+            section={settingsSection}
+            onSelect={setSettingsSection}
+            connected={backend.state === 'connected'}
+            configuration={models}
+          />
+        ) : activeView === 'Help' ? (
           <main className="workspace full-page" aria-labelledby="full-page-title">
             <h1 id="full-page-title">{activeView}</h1>
           </main>
@@ -230,6 +243,27 @@ function App(): React.JSX.Element {
       <footer className="status-bar" role="status" aria-label="Application status">
         {backend.state === 'starting' && <span>Starting RAVEN…</span>}
         {backend.state === 'connected' && <span>Backend connected</span>}
+        {backend.state === 'connected' && (
+          <button
+            className="status-bar__models"
+            type="button"
+            title="Open model settings"
+            onClick={() => {
+              setSettingsSection('Models')
+              setActiveView('Settings')
+            }}
+          >
+            {models.applying
+              ? 'Configuring models…'
+              : models.status
+                ? models.status.models_loaded
+                  ? 'Models ready'
+                  : 'Models not configured'
+                : models.error
+                  ? 'Model status unavailable'
+                  : 'Checking models…'}
+          </button>
+        )}
         {backend.state === 'unavailable' && (
           <span title={backend.message}>Backend unavailable. {backend.message}</span>
         )}

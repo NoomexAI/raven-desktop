@@ -1,6 +1,9 @@
 export const backendChannels = {
   status: 'backend:status',
   statusChanged: 'backend:status-changed',
+  modelStatus: 'backend:model-status',
+  ollamaModels: 'backend:ollama-models',
+  configureModels: 'backend:configure-models',
   conversations: 'backend:conversations',
   createConversation: 'backend:create-conversation',
   setConversationPinned: 'backend:set-conversation-pinned',
@@ -13,6 +16,21 @@ export const backendChannels = {
 
 export type BackendStatus =
   { state: 'starting' | 'connected' } | { state: 'unavailable'; message: string }
+
+export type ModelSpecInput = {
+  provider: string
+  model: string
+  apiKey?: string
+  apiKeyRef?: string
+  apiBase?: string
+  options?: Record<string, number>
+}
+
+export type ModelPair = { llm: ModelSpecInput; embedding: ModelSpecInput }
+export type ModelStatus = {
+  models_loaded: boolean
+  models: Record<keyof ModelPair, { provider: string; model: string } | null>
+}
 
 export type Conversation = {
   conversation_id: string
@@ -38,6 +56,9 @@ export type KnowledgeFile = {
 export interface BackendApi {
   getStatus(): Promise<BackendStatus>
   onStatusChange(listener: (status: BackendStatus) => void): () => void
+  getModelStatus(): Promise<ModelStatus>
+  listOllamaModels(): Promise<string[]>
+  configureModels(pair: ModelPair): Promise<ModelStatus>
   listConversations(): Promise<Conversation[]>
   createConversation(knowledgeName?: string): Promise<Conversation>
   setConversationPinned(id: string, pinned: boolean): Promise<Conversation>

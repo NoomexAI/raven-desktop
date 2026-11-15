@@ -4,9 +4,12 @@ import {
   backendChannels,
   type Conversation,
   type Knowledge,
-  type KnowledgeFile
+  type KnowledgeFile,
+  type ModelSpecInput,
+  type ModelStatus
 } from '../../shared/backend'
 import type { RavenProcess } from './process'
+import { toLiteLLMOptions } from '../../shared/modelOptions'
 
 export function registerBackendIpc(server: RavenProcess, rendererUrl: string): void {
   function handle(channel: string, handler: (...args: unknown[]) => unknown): void {
@@ -56,6 +59,69 @@ export function registerBackendIpc(server: RavenProcess, rendererUrl: string): v
   }
 
   handle(backendChannels.status, () => server.status)
+  handle(backendChannels.modelStatus, () => request<ModelStatus>('/runtime'))
+  handle(backendChannels.ollamaModels, async () => {
+    const { items } = await request<{ items: { model: string | null }[] }>(
+      '/providers/ollama/models'
+    )
+    return [...new Set(items.flatMap(({ model }) => (model ? [model] : [])))].sort()
+  })
+  handle(backendChannels.configureModels, async (pair) => {
+    if (!pair || typeof pair !== 'object' || !('llm' in pair) || !('embedding' in pair)) {
+      throw new Error('Choose a language model and an embedding model.')
+    }
+    function validateSpec(value: unknown): ModelSpecInput {
+      if (!value || typeof value !== 'object') throw new Error('Choose both models.')
+      const spec = value as Partial<ModelSpecInput>
+      const provider = typeof spec.provider === 'string' ? spec.provider.trim().toLowerCase() : ''
+      const model = typeof spec.model === 'string' ? spec.model.trim() : ''
+      if (!/^[a-z0-9_-]+$/.test(provider) || !model) {
+        throw new Error('Enter a provider and model for both roles.')
+      }
+      if (provider === 'ollama') return { provider, model }
+      const { apiKey, apiKeyRef, options } = spec
+      if (
+        (apiKey !== undefined &&
+          (typeof apiKey !== 'string' || !apiKey || apiKey.includes('\0'))) ||
+        (apiKeyRef !== undefined &&
+          (typeof apiKeyRef !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyRef))) ||
+        (apiKey && apiKeyRef)
+      ) {
+        throw new Error('Enter an API key or a valid environment variable name.')
+      }
+      return { provider, model, apiKey, apiKeyRef, options, apiBase: spec.apiBase }
+    }
+    const llm = validateSpec(pair.llm)
+    const embedding = validateSpec(pair.embedding)
+    const llmOptions = toLiteLLMOptions('llm', llm.options, llm.apiBase)
+    const embeddingOptions = toLiteLLMOptions('embedding', embedding.options, embedding.apiBase)
+    const [llmRef, embeddingRef] = await Promise.all(
+      [llm, embedding].map((spec) =>
+        spec.apiKey ? server.addSessionCredential(spec.apiKey) : spec.apiKeyRef
+      )
+    )
+    const { operation_id } = await request<{ operation_id: string }>('/provider/models/configure', {
+      method: 'POST',
+      body: {
+        llm: {
+          provider: llm.provider,
+          role: 'llm',
+          model: llm.model,
+          api_key_ref: llmRef,
+          options: llmOptions
+        },
+        embedding: {
+          provider: embedding.provider,
+          role: 'embedding',
+          model: embedding.model,
+          api_key_ref: embeddingRef,
+          options: embeddingOptions
+        }
+      }
+    })
+    await waitForOperation(operation_id, 120_000, 'configure the model pair')
+    return request<ModelStatus>('/runtime')
+  })
   handle(backendChannels.conversations, () =>
     list<Conversation>('/conversations', 'after_conversation_id')
   )
@@ -93,23 +159,26 @@ export function registerBackendIpc(server: RavenProcess, rendererUrl: string): v
     if (typeof id !== 'string' || !/^[\w-]+$/.test(id)) {
       throw new Error('Choose a valid conversation.')
     }
-    const operation = await request<{ operation_id: string }>(`/conversations/${id}`, {
+    const { operation_id } = await request<{ operation_id: string }>(`/conversations/${id}`, {
       method: 'DELETE'
     })
-    const deadline = Date.now() + 30_000
+    await waitForOperation(operation_id, 30_000, 'delete the conversation')
+  })
+
+  async function waitForOperation(id: string, timeout: number, action: string): Promise<void> {
+    const deadline = Date.now() + timeout
     while (Date.now() < deadline) {
       const status = await request<{
         status: string
         is_finished: boolean
         error?: { message?: string }
-      }>(`/operations/${encodeURIComponent(operation.operation_id)}`)
+      }>(`/operations/${encodeURIComponent(id)}`)
       if (status.status === 'completed') return
-      if (status.is_finished)
-        throw new Error(status.error?.message ?? 'Could not delete the conversation.')
+      if (status.is_finished) throw new Error(status.error?.message ?? `Could not ${action}.`)
       await delay(250)
     }
-    throw new Error('RAVEN has not confirmed deletion yet. Refresh the list to check.')
-  })
+    throw new Error('RAVEN has not confirmed the operation yet. Refresh to check its result.')
+  }
   handle(backendChannels.createConversation, (knowledge) => {
     if (knowledge !== undefined && (typeof knowledge !== 'string' || !knowledge.trim())) {
       throw new Error('Choose a valid knowledge.')
