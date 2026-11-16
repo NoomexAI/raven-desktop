@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ModelConfigurationEvents } from './ModelConfigurationEvents'
 import type { LiteLLMCatalog, ModelPair, ModelSpecInput } from '../../../shared/backend'
-import { liteLLMOptions } from '../../../shared/modelOptions'
+import { liteLLMOptions, ollamaOptions } from '../../../shared/modelOptions'
 import type { ModelConfiguration } from '../backend/useModels'
 import { errorMessage } from '../backend/errorMessage'
 import { ModelRoleFields } from './ModelRoleFields'
@@ -17,12 +17,20 @@ const roles = ['llm', 'embedding'] as const
 function readModel(form: FormData, role: keyof ModelPair): ModelSpecInput {
   const get = (field: string): string => String(form.get(`${role}.${field}`) ?? '').trim()
   const model = get('model')
-  if (get('source') === 'ollama') return { provider: 'ollama', model }
-
-  const options: Record<string, number> = {}
-  for (const { name } of liteLLMOptions[role]) {
+  const usesOllama = get('source') === 'ollama'
+  const options: NonNullable<ModelSpecInput['options']> = {}
+  for (const { name } of (usesOllama ? ollamaOptions : liteLLMOptions)[role]) {
     const value = get(name)
     if (value) options[name] = Number(value)
+  }
+  if (usesOllama) {
+    const memoryMapping = get('use_mmap')
+    if (memoryMapping) options.use_mmap = memoryMapping === 'true'
+    const stop = String(form.get(`${role}.stop`) ?? '')
+      .split(/\r?\n/)
+      .filter((line) => line.length)
+    if (stop.length) options.stop = stop
+    return { provider: 'ollama', model, options }
   }
   return {
     provider: get('provider'),

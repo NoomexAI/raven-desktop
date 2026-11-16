@@ -13,6 +13,7 @@ from threading import Thread
 
 import uvicorn
 from fastapi import HTTPException
+from llama_index.core.node_parser.text.utils import split_by_sentence_tokenizer
 from nraven.core.config import load_system_config
 from nraven.server.app import create_app
 from nraven.server.ownership import ServerOwnershipLock
@@ -57,6 +58,8 @@ def main() -> None:
     lock = ServerOwnershipLock(home / "temp" / "server_auth" / "server.lock")
     lock.acquire()
     try:
+        # Initialize the sentence tokenizer before Uvicorn loads its HTTP protocol.
+        split_by_sentence_tokenizer()("RAVEN is ready.")
         settings = replace(load_system_config(home), host="127.0.0.1")
         app = create_app(home, settings)
         app.add_api_route(

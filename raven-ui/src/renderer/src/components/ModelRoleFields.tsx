@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { LiteLLMCatalog, ModelPair, ModelStatus } from '../../../shared/backend'
-import { liteLLMOptions } from '../../../shared/modelOptions'
+import { liteLLMOptions, ollamaOptions } from '../../../shared/modelOptions'
 import { ModelSelect } from './ModelSelect'
 
 type Source = 'ollama' | 'litellm'
@@ -15,6 +15,12 @@ const credentials = [
   { value: 'environment', label: 'Environment variable' },
   { value: 'session', label: 'Enter a key for this session' }
 ] as const
+const memoryMappingChoices = [
+  { value: '', label: 'Model default' },
+  { value: 'true', label: 'Enabled' },
+  { value: 'false', label: 'Disabled' }
+] as const
+type MemoryMappingChoice = (typeof memoryMappingChoices)[number]['value']
 
 export function ModelRoleFields({
   role,
@@ -36,6 +42,7 @@ export function ModelRoleFields({
   const [customProvider, setCustomProvider] = useState<boolean>()
   const [customModel, setCustomModel] = useState<boolean>()
   const [credential, setCredential] = useState<Credential>('environment')
+  const [memoryMapping, setMemoryMapping] = useState<MemoryMappingChoice>('')
   const isActiveOllama = active?.provider === 'ollama'
   const source = sourceChoice ?? (active && !isActiveOllama ? 'litellm' : 'ollama')
   const ollamaModel = ollamaChoice ?? (isActiveOllama ? active.model : '')
@@ -163,33 +170,53 @@ export function ModelRoleFields({
               </label>
             )}
           </div>
-          <details>
-            <summary>Advanced options</summary>
-            {liteLLMOptions[role].map(({ name, label, min, max, step, placeholder }) => (
-              <label key={name}>
-                {label}
-                <input
-                  name={field(name)}
-                  type="number"
-                  min={min}
-                  max={max}
-                  step={step}
-                  placeholder={placeholder}
-                />
-              </label>
-            ))}
-            <label>
-              API base URL
-              <input
-                name={field('api_base')}
-                type="url"
-                placeholder="Provider default"
-                spellCheck={false}
-              />
-            </label>
-          </details>
         </>
       )}
+      <details key={source}>
+        <summary>Advanced options</summary>
+        {(source === 'ollama' ? ollamaOptions : liteLLMOptions)[role].map(
+          ({ name, label, min, max, step, placeholder }) => (
+            <label key={name}>
+              {label}
+              <input
+                name={field(name)}
+                type="number"
+                min={min}
+                max={max}
+                step={step}
+                placeholder={placeholder}
+              />
+            </label>
+          )
+        )}
+        {source === 'ollama' ? (
+          <>
+            <ModelSelect
+              label="Memory mapping"
+              name={field('use_mmap')}
+              value={memoryMapping}
+              options={memoryMappingChoices}
+              onChange={setMemoryMapping}
+            />
+            {role === 'llm' && (
+              <label>
+                Stop sequences
+                <textarea name={field('stop')} rows={3} placeholder="One sequence per line" />
+              </label>
+            )}
+          </>
+        ) : (
+          <label>
+            API base URL
+            <input
+              name={field('api_base')}
+              type="url"
+              placeholder="Provider default"
+              spellCheck={false}
+            />
+          </label>
+        )}
+      </details>
     </fieldset>
   )
 }

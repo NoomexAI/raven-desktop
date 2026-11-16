@@ -1,7 +1,7 @@
 type NumericOption = {
   name: string
   label: string
-  min: number
+  min?: number
   max?: number
   step: 1 | 'any'
   placeholder: string
@@ -63,33 +63,107 @@ export const liteLLMOptions: Record<'llm' | 'embedding', readonly NumericOption[
   ]
 }
 
+type ModelRole = keyof typeof liteLLMOptions
+
+const ollamaRunnerOptions: readonly NumericOption[] = [
+  { name: 'num_ctx', label: 'Context window', min: 1, step: 1, placeholder: 'Model default' },
+  { name: 'num_batch', label: 'Batch size', min: 1, step: 1, placeholder: 'Model default' },
+  { name: 'num_thread', label: 'CPU threads', step: 1, placeholder: 'Model default' },
+  { name: 'num_gpu', label: 'GPU layers', step: 1, placeholder: 'Model default' },
+  { name: 'main_gpu', label: 'Main GPU index', step: 1, placeholder: 'Model default' }
+]
+
+export const ollamaOptions: Record<ModelRole, readonly NumericOption[]> = {
+  llm: [
+    { name: 'temperature', label: 'Temperature', step: 'any', placeholder: 'Model default' },
+    { name: 'num_predict', label: 'Max output tokens', step: 1, placeholder: 'Model default' },
+    { name: 'top_k', label: 'Top K', step: 1, placeholder: 'Model default' },
+    { name: 'top_p', label: 'Top P', step: 'any', placeholder: 'Model default' },
+    { name: 'min_p', label: 'Min P', step: 'any', placeholder: 'Model default' },
+    { name: 'seed', label: 'Seed', step: 1, placeholder: 'Model default' },
+    { name: 'num_keep', label: 'Prompt tokens to keep', step: 1, placeholder: 'Model default' },
+    { name: 'repeat_last_n', label: 'Repetition window', step: 1, placeholder: 'Model default' },
+    {
+      name: 'repeat_penalty',
+      label: 'Repetition penalty',
+      step: 'any',
+      placeholder: 'Model default'
+    },
+    {
+      name: 'presence_penalty',
+      label: 'Presence penalty',
+      step: 'any',
+      placeholder: 'Model default'
+    },
+    {
+      name: 'frequency_penalty',
+      label: 'Frequency penalty',
+      step: 'any',
+      placeholder: 'Model default'
+    },
+    ...ollamaRunnerOptions
+  ],
+  embedding: ollamaRunnerOptions
+}
+
+function optionEntries(options: unknown): [string, unknown][] {
+  if (options === undefined) return []
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new Error('Check the advanced options for each model.')
+  }
+  return Object.entries(options)
+}
+
+function validateNumericOption(
+  definitions: readonly NumericOption[],
+  name: string,
+  value: unknown
+): { option: NumericOption; value: number } {
+  const option = definitions.find((entry) => entry.name === name)
+  if (
+    !option ||
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    (option.min !== undefined && value < option.min) ||
+    (option.max !== undefined && value > option.max) ||
+    (option.step === 1 && !Number.isSafeInteger(value))
+  ) {
+    throw new Error(`Check the value for ${option?.label ?? 'the advanced option'}.`)
+  }
+  return { option, value }
+}
+
+export function toOllamaOptions(role: ModelRole, options: unknown): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  for (const [name, value] of optionEntries(options)) {
+    if (name === 'use_mmap' && typeof value === 'boolean') {
+      result[name] = value
+    } else if (
+      name === 'stop' &&
+      role === 'llm' &&
+      Array.isArray(value) &&
+      value.every((entry) => typeof entry === 'string')
+    ) {
+      result[name] = value
+    } else {
+      result[name] = validateNumericOption(ollamaOptions[role], name, value).value
+    }
+  }
+  return result
+}
+
 export function toLiteLLMOptions(
-  role: keyof typeof liteLLMOptions,
+  role: ModelRole,
   options: unknown,
   apiBase: unknown
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {}
   const request: Record<string, number> = {}
 
-  if (options !== undefined) {
-    if (!options || typeof options !== 'object' || Array.isArray(options)) {
-      throw new Error('Check the advanced options for each model.')
-    }
-    for (const [name, value] of Object.entries(options)) {
-      const option = liteLLMOptions[role].find((entry) => entry.name === name)
-      if (
-        !option ||
-        typeof value !== 'number' ||
-        !Number.isFinite(value) ||
-        value < option.min ||
-        (option.max !== undefined && value > option.max) ||
-        (option.step === 1 && !Number.isSafeInteger(value))
-      ) {
-        throw new Error(`Check the value for ${option?.label ?? 'the advanced option'}.`)
-      }
-      if (option.requestOption) request[name] = value
-      else result[name] = value
-    }
+  for (const [name, raw] of optionEntries(options)) {
+    const { option, value } = validateNumericOption(liteLLMOptions[role], name, raw)
+    if (option.requestOption) request[name] = value
+    else result[name] = value
   }
 
   if (Object.keys(request).length) result.additional_kwargs = request

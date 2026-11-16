@@ -34,7 +34,7 @@ export type ModelSpecInput = {
   apiKey?: string
   apiKeyRef?: string
   apiBase?: string
-  options?: Record<string, number>
+  options?: Record<string, number | boolean | string[]>
 }
 
 export type ModelPair = { llm: ModelSpecInput; embedding: ModelSpecInput }

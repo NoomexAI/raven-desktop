@@ -311,13 +311,26 @@ function KnowledgeFiles({
             <small title={file.file_id}>{file.file_id}</small>
           </span>
           <button
-            className="resource-card__file-action"
+            className="resource-card__file-action resource-card__file-remove"
             type="button"
             disabled={busy}
             aria-label={`Remove ${file.file_name}`}
+            title={`Remove ${file.file_name}`}
             onClick={() => onRemove(file)}
           >
-            Remove
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 4.5h11M6 4.5V2.8h4v1.7M4 4.5l.6 8.7h6.8l.6-8.7M6.5 7v3.8M9.5 7v3.8" />
+            </svg>
           </button>
         </li>
       ))}
@@ -367,7 +380,7 @@ export function KnowledgeCard({
     (matchesDate(formatResourceDate(knowledge.created_at), searchTerms.createdAt) ||
       matchesDate(knowledge.created_at, searchTerms.createdAt))
   return (
-    <li className="resource-card">
+    <li className="resource-card resource-card--knowledge">
       <button
         className="resource-card__main resource-card__disclosure"
         type="button"
@@ -405,12 +418,15 @@ export function KnowledgeCard({
         {expanded &&
           (connected ? (
             <>
-              <KnowledgeFiles
-                name={knowledge.name}
-                revision={`${revision}:${fileRevision}:${ingestionCompleted}`}
-                busy={removing}
-                onRemove={(file) => void removeFile(file)}
-              />
+              <details className="resource-card__files">
+                <summary>Files</summary>
+                <KnowledgeFiles
+                  name={knowledge.name}
+                  revision={`${revision}:${fileRevision}:${ingestionCompleted}`}
+                  busy={removing}
+                  onRemove={(file) => void removeFile(file)}
+                />
+              </details>
               <button
                 className="resource-card__file-action resource-card__ingest"
                 type="button"

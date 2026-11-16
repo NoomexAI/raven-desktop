@@ -155,6 +155,10 @@
   border-radius: 4px;
 }
 
+.resource-card--knowledge {
+  border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
 .resource-card mark {
   background: color-mix(in srgb, #f4b740 40%, transparent);
   color: inherit;
@@ -340,6 +344,14 @@
   padding: 4px 0 0;
 }
 
+.resource-card__files {
+  margin-top: 6px;
+}
+
+.resource-card__files summary {
+  cursor: pointer;
+}
+
 .resource-card__file {
   display: flex;
   align-items: start;
@@ -377,6 +389,21 @@
 
 .resource-card__file-action:disabled {
   opacity: 0.5;
+}
+
+.resource-card__file-remove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  color: light-dark(#b4232a, #ff7178);
+}
+
+.resource-card__file-remove:enabled:hover {
+  background: transparent;
+  color: light-dark(#88171d, #ff9aa0);
 }
 
 .resource-card__ingest {

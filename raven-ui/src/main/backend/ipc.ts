@@ -15,7 +15,7 @@ import {
   type QuickAccessSection
 } from '../../shared/backend'
 import type { RavenProcess } from './process'
-import { toLiteLLMOptions } from '../../shared/modelOptions'
+import { toLiteLLMOptions, toOllamaOptions } from '../../shared/modelOptions'
 import { createQuickAccessTasks } from './quick-access-tasks'
 import { readOperationEvents } from './operation-events'
 
@@ -142,7 +142,7 @@ export function registerBackendIpc(
         if (!/^[a-z0-9_-]+$/.test(provider) || !model) {
           throw new Error('Enter a provider and model for both roles.')
         }
-        if (provider === 'ollama') return { provider, model }
+        if (provider === 'ollama') return { provider, model, options: spec.options }
         const { apiKey, apiKeyRef, options } = spec
         if (
           (apiKey !== undefined &&
@@ -157,8 +157,15 @@ export function registerBackendIpc(
       }
       const llm = validateSpec(pair.llm)
       const embedding = validateSpec(pair.embedding)
-      const llmOptions = toLiteLLMOptions('llm', llm.options, llm.apiBase)
-      const embeddingOptions = toLiteLLMOptions('embedding', embedding.options, embedding.apiBase)
+      const modelOptions = (
+        role: 'llm' | 'embedding',
+        spec: ModelSpecInput
+      ): Record<string, unknown> =>
+        spec.provider === 'ollama'
+          ? toOllamaOptions(role, spec.options)
+          : toLiteLLMOptions(role, spec.options, spec.apiBase)
+      const llmOptions = modelOptions('llm', llm)
+      const embeddingOptions = modelOptions('embedding', embedding)
       const [llmRef, embeddingRef] = await Promise.all(
         [llm, embedding].map((spec) =>
           spec.apiKey ? server.addSessionCredential(spec.apiKey) : spec.apiKeyRef
