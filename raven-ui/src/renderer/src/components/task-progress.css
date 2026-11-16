@@ -1,0 +1,48 @@
+.task-progress {
+  margin-top: 18px;
+}
+
+.task-progress__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.task-progress progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--color-resize-highlight);
+}
+
+.task-progress details {
+  margin-top: 8px;
+}
+
+.task-progress summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.task-progress ol {
+  display: grid;
+  gap: 5px;
+  padding: 5px 0 0;
+  list-style: none;
+}
+
+.task-progress li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.task-progress time,
+.task-progress small {
+  opacity: 0.72;
+}
+
+.task-progress small {
+  display: block;
+}

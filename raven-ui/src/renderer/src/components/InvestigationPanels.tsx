@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Knowledge } from '../../../shared/backend'
+import { useQuickAccessTasks } from '../backend/useQuickAccessTasks'
 import { ResourcePanel } from './ResourcePanel'
 import { ConversationCard, KnowledgeCard } from './InvestigationCards'
 import { formatResourceDate } from './resourceDate'
@@ -135,6 +136,7 @@ export function ConversationsPanel({ connected }: { connected: boolean }): React
 }
 
 export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.Element {
+  const ingestion = useQuickAccessTasks().ingestion
   return (
     <ResourcePanel
       title="Library"
@@ -164,6 +166,7 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
               expanded={selection === item.name}
               connected={connected}
               revision={revision}
+              ingestionCompleted={ingestion?.status === 'completed' && ingestion.knowledge === item.name}
               onToggle={() => select(selection === item.name ? undefined : item.name)}
             />
           ))}

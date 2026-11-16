@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { ModelPair, ModelSpecInput } from '../../../shared/backend'
+import { ModelConfigurationEvents } from './ModelConfigurationEvents'
+import type { LiteLLMCatalog, ModelPair, ModelSpecInput } from '../../../shared/backend'
 import { liteLLMOptions } from '../../../shared/modelOptions'
 import type { ModelConfiguration } from '../backend/useModels'
 import { errorMessage } from '../backend/errorMessage'
@@ -42,12 +43,21 @@ export function ModelsPage({
 }): React.JSX.Element {
   const [catalog, setCatalog] = useState<Catalog>({ state: 'checking' })
   const [revision, setRevision] = useState(0)
+  const [liteLLMCatalog, setLiteLLMCatalog] = useState<LiteLLMCatalog>()
   const [selectionError, setSelectionError] = useState('')
-  const { status, checking, applying, error, refresh, apply } = configuration
+  const { status, checking, applying, error, task, refresh, apply } = configuration
 
   useEffect(() => {
     if (!connected) return
     let active = true
+    void window.api.getLiteLLMCatalog().then(
+      (models) => {
+        if (active) setLiteLLMCatalog(models)
+      },
+      () => {
+        if (active) setLiteLLMCatalog(undefined)
+      }
+    )
     void window.api.listOllamaModels().then(
       (models) => {
         if (active) setCatalog({ state: 'available', models })
@@ -107,6 +117,16 @@ export function ModelsPage({
             form.querySelector<HTMLButtonElement>(`[data-picker-for="${missing}.model"]`)?.focus()
             return
           }
+          const missingLiteLLM = roles.find((role) => !pair[role].provider || !pair[role].model)
+          if (missingLiteLLM) {
+            const role = missingLiteLLM === 'llm' ? 'language' : 'embedding'
+            setSelectionError(`Choose a LiteLLM provider and ${role} model.`)
+            const field = pair[missingLiteLLM].provider ? 'model' : 'provider'
+            form
+              .querySelector<HTMLButtonElement>(`[data-picker-for="${missingLiteLLM}.${field}"]`)
+              ?.focus()
+            return
+          }
           setSelectionError('')
           void apply(pair)
           for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
@@ -121,6 +141,7 @@ export function ModelsPage({
               role={role}
               active={status?.models[role]}
               ollamaModels={catalog.state === 'available' ? catalog.models : []}
+              liteLLMModels={liteLLMCatalog?.[role]}
               disabled={!connected || applying || checking}
             />
           ))}
@@ -131,12 +152,23 @@ export function ModelsPage({
               ? `Active: ${status.models.llm.model} · ${status.models.embedding.model}`
               : 'No active model pair'}
           </p>
-          <button type="submit" disabled={!connected || applying || checking}>
-            {applying ? 'Applying…' : 'Apply model pair'}
-          </button>
+          {applying ? (
+            <button
+              type="button"
+              disabled={task?.cancelling}
+              onClick={() => void window.api.cancelQuickAccessTask('models')}
+            >
+              Cancel
+            </button>
+          ) : (
+            <button type="submit" disabled={!connected || checking}>
+              Apply model pair
+            </button>
+          )}
         </div>
       </form>
       {(selectionError || error) && <p role="alert">{selectionError || error}</p>}
+      {task && <ModelConfigurationEvents task={task} />}
     </section>
   )
 }

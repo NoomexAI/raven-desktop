@@ -10,7 +10,9 @@ __pycache__/
 !.env.example
 
 # Testing
-local_tests/
+local-tests/
+test-files/
+/package-issues/
 
 # References
 source-references/

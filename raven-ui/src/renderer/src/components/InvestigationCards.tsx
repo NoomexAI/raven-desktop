@@ -269,9 +269,19 @@ export function ConversationCard({
   )
 }
 
-function KnowledgeFiles({ name, revision }: { name: string; revision: number }): React.JSX.Element {
+function KnowledgeFiles({
+  name,
+  revision,
+  busy,
+  onRemove
+}: {
+  name: string
+  revision: string
+  busy: boolean
+  onRemove: (file: KnowledgeFile) => void
+}): React.JSX.Element {
   const [result, setResult] = useState<
-    { revision: number; files: KnowledgeFile[] } | { revision: number; error: string }
+    { revision: string; files: KnowledgeFile[] } | { revision: string; error: string }
   >()
 
   useEffect(() => {
@@ -295,7 +305,21 @@ function KnowledgeFiles({ name, revision }: { name: string; revision: number }):
   return (
     <ul aria-label="Files">
       {result.files.map((file) => (
-        <li key={file.file_id}>{file.file_name}</li>
+        <li key={file.file_id} className="resource-card__file">
+          <span>
+            <span>{file.file_name}</span>
+            <small title={file.file_id}>{file.file_id}</small>
+          </span>
+          <button
+            className="resource-card__file-action"
+            type="button"
+            disabled={busy}
+            aria-label={`Remove ${file.file_name}`}
+            onClick={() => onRemove(file)}
+          >
+            Remove
+          </button>
+        </li>
       ))}
     </ul>
   )
@@ -307,6 +331,7 @@ export function KnowledgeCard({
   expanded,
   connected,
   revision,
+  ingestionCompleted,
   onToggle
 }: {
   knowledge: Knowledge
@@ -314,9 +339,29 @@ export function KnowledgeCard({
   expanded: boolean
   connected: boolean
   revision: number
+  ingestionCompleted: boolean
   onToggle: () => void
 }): React.JSX.Element {
   const detailsId = useId()
+  const [fileRevision, setFileRevision] = useState(0)
+  const [removing, setRemoving] = useState(false)
+
+  function refreshFiles(): void {
+    setFileRevision((previous) => previous + 1)
+  }
+
+  async function removeFile(file: KnowledgeFile): Promise<void> {
+    setRemoving(true)
+    try {
+      await window.api.removeKnowledgeFile(knowledge.name, file.file_id)
+      refreshFiles()
+    } catch (error) {
+      window.alert(errorMessage(error))
+    } finally {
+      setRemoving(false)
+    }
+  }
+
   const revealDate =
     !expanded &&
     (matchesDate(formatResourceDate(knowledge.created_at), searchTerms.createdAt) ||
@@ -359,7 +404,22 @@ export function KnowledgeCard({
         </p>
         {expanded &&
           (connected ? (
-            <KnowledgeFiles name={knowledge.name} revision={revision} />
+            <>
+              <KnowledgeFiles
+                name={knowledge.name}
+                revision={`${revision}:${fileRevision}:${ingestionCompleted}`}
+                busy={removing}
+                onRemove={(file) => void removeFile(file)}
+              />
+              <button
+                className="resource-card__file-action resource-card__ingest"
+                type="button"
+                disabled={removing}
+                onClick={() => void window.api.openQuickAccess('ingestion', knowledge.name)}
+              >
+                Ingest
+              </button>
+            </>
           ) : (
             <p>Backend unavailable.</p>
           ))}

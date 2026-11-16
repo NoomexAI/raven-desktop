@@ -189,6 +189,16 @@
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
+.resource-card:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, var(--color-panel));
+}
+
+@media (prefers-color-scheme: dark) {
+  .resource-card:hover {
+    background: color-mix(in srgb, var(--color-text) 11%, var(--color-panel));
+  }
+}
+
 .resource-card__main :is(span, small) {
   display: block;
   overflow: hidden;
@@ -328,4 +338,57 @@
 
 .resource-card__details ul {
   padding: 4px 0 0;
+}
+
+.resource-card__file {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 4px;
+}
+
+.resource-card__file > span {
+  min-width: 0;
+}
+
+.resource-card__file small {
+  display: block;
+  opacity: 0.7;
+}
+
+.resource-card__file-action {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.resource-card__file-action:enabled {
+  cursor: pointer;
+}
+
+.resource-card__file-action:enabled:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.resource-card__file-action:disabled {
+  opacity: 0.5;
+}
+
+.resource-card__ingest {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-resize-highlight);
+  font-weight: 500;
+}
+
+.resource-card__ingest:enabled:hover {
+  background: transparent;
+  text-decoration: underline;
 }

@@ -10,11 +10,16 @@ type Connection = { baseUrl: string; token: string }
 export class RavenProcess {
   status: BackendStatus = { state: 'starting' }
   connection?: Connection
+  private readonly requestLifetime = new AbortController()
   private child?: ChildProcessWithoutNullStreams
   private stopping = false
   private credentialReplies = new Map<string, (error?: Error) => void>()
 
   constructor(private readonly onStatusChange: (status: BackendStatus) => void) {}
+
+  get requestSignal(): AbortSignal {
+    return this.requestLifetime.signal
+  }
 
   start(python: string, home: string): void {
     const env = { ...process.env }
@@ -113,6 +118,7 @@ export class RavenProcess {
 
   private fail(message: string): void {
     this.connection = undefined
+    this.requestLifetime.abort()
     this.setStatus({ state: 'unavailable', message })
     this.child?.stdin.end()
   }
@@ -120,6 +126,7 @@ export class RavenProcess {
   async stop(): Promise<void> {
     this.stopping = true
     this.connection = undefined
+    this.requestLifetime.abort()
     const child = this.child
     if (!child) return
     await new Promise<void>((resolve) => {

@@ -1,0 +1,147 @@
+.quick-access {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.quick-access__header {
+  display: flex;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-background-soft);
+  user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.quick-access__header h1 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.quick-access__header button,
+.quick-access nav button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.quick-access__header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.quick-access__header button:hover {
+  background: #be252d;
+  color: #fff;
+}
+
+.quick-access__body {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+
+.quick-access nav {
+  padding: 10px 8px;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-panel);
+}
+
+.quick-access nav button {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 4px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.quick-access nav button:is(:hover, [aria-current='page']) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.quick-access main {
+  overflow: auto;
+  padding: 18px 24px;
+}
+
+.quick-access main h2 {
+  margin-bottom: 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ingestion-page,
+.ingestion-page__field {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.ingestion-page {
+  max-width: 440px;
+  font-size: 13px;
+}
+
+.ingestion-page__field {
+  gap: 4px;
+}
+
+.ingestion-page :is(input, select, button) {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-background-soft);
+  color: inherit;
+  font: inherit;
+}
+
+.ingestion-page input {
+  width: 100%;
+}
+
+.ingestion-page button:enabled {
+  cursor: pointer;
+}
+
+.ingestion-page button:disabled {
+  opacity: 0.5;
+}
+
+.ingestion-page__file {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.ingestion-page__file label {
+  flex: 1;
+}
+
+.ingestion-page__file button {
+  display: grid;
+  place-items: center;
+}
+
+.ingestion-page__actions {
+  display: flex;
+  justify-content: end;
+}
+
+.ingestion-page [role='alert'] {
+  color: light-dark(#a32626, #ff9999);
+  overflow-wrap: anywhere;
+}

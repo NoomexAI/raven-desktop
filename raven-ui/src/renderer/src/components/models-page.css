@@ -130,6 +130,17 @@
   padding: 6px 10px;
 }
 
+.model-select__search {
+  position: sticky;
+  top: -4px;
+  padding: 4px;
+  background: var(--color-background-soft);
+}
+
+.model-select__search input {
+  width: 100%;
+}
+
 .models-page .model-select__option:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--color-text) 12%, transparent);
 }

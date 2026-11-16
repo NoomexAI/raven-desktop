@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
-import type { ModelPair, ModelStatus } from '../../../shared/backend'
+import {
+  taskIsActive,
+  type ModelPair,
+  type ModelStatus,
+  type QuickAccessTask
+} from '../../../shared/backend'
 import { errorMessage } from './errorMessage'
+import { useQuickAccessTasks } from './useQuickAccessTasks'
 
 export interface ModelConfiguration {
   status?: ModelStatus
   checking: boolean
   applying: boolean
   error: string
+  task?: QuickAccessTask
   refresh(): Promise<void>
   apply(pair: ModelPair): Promise<void>
 }
@@ -14,11 +21,12 @@ export interface ModelConfiguration {
 export function useModels(connected: boolean): ModelConfiguration {
   const [status, setStatus] = useState<ModelStatus>()
   const [checking, setChecking] = useState(false)
-  const [applying, setApplying] = useState(false)
   const [error, setError] = useState('')
+  const task = useQuickAccessTasks().models
+  const applying = taskIsActive(task)
 
   useEffect(() => {
-    if (!connected) return
+    if (!connected || applying) return
     let active = true
     void window.api.getModelStatus().then(
       (result) => {
@@ -31,7 +39,7 @@ export function useModels(connected: boolean): ModelConfiguration {
     return () => {
       active = false
     }
-  }, [connected])
+  }, [connected, applying, task?.status])
 
   async function refresh(): Promise<void> {
     setChecking(true)
@@ -46,18 +54,21 @@ export function useModels(connected: boolean): ModelConfiguration {
   }
 
   async function apply(pair: ModelPair): Promise<void> {
-    setApplying(true)
     setError('')
     try {
-      setStatus(await window.api.configureModels(pair))
+      await window.api.configureModels(pair)
     } catch (failure) {
       setError(errorMessage(failure))
-      const current = await window.api.getModelStatus().catch(() => undefined)
-      if (current) setStatus(current)
-    } finally {
-      setApplying(false)
     }
   }
 
-  return { status: connected ? status : undefined, checking, applying, error, refresh, apply }
+  return {
+    status: connected ? status : undefined,
+    checking,
+    applying,
+    error: error || task?.error || '',
+    task,
+    refresh,
+    apply
+  }
 }

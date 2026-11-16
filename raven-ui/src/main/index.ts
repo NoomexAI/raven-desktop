@@ -5,7 +5,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../build/icon.png?asset'
 import { RavenProcess } from './backend/process'
 import { registerBackendIpc } from './backend/ipc'
-import { backendChannels } from '../shared/backend'
+import { backendChannels, type QuickAccessRoute, type QuickAccessSection } from '../shared/backend'
 import { configureDevelopmentPaths } from './development-paths'
 
 const projectRoot = join(app.getAppPath(), '..')
@@ -13,6 +13,8 @@ if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
 
 const windowInitialWidth = 1280
 const windowInitialHeight = 800
+const quickAccessWidth = 800
+const quickAccessHeight = 620
 const titleBarHeight = 36
 const rendererFile = join(__dirname, '../renderer/index.html')
 const developmentUrl = is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
@@ -24,6 +26,57 @@ const backend = new RavenProcess((status) => {
 const windowColors = {
   light: { background: '#ffffff', titleBar: '#f7f7f7', text: '#121212' },
   dark: { background: '#1a1a1a', titleBar: '#222222', text: '#ededed' }
+}
+let quickAccessWindow: BrowserWindow | undefined
+let quickAccessRoute: QuickAccessRoute = { section: 'models', revision: 0 }
+
+function openQuickAccess(section?: QuickAccessSection, knowledge?: string): void {
+  if (section) {
+    quickAccessRoute = { section, knowledge, revision: quickAccessRoute.revision + 1 }
+  }
+  if (quickAccessWindow) {
+    if (section) {
+      quickAccessWindow.webContents.send(backendChannels.quickAccessRouteChanged, quickAccessRoute)
+    }
+    if (!quickAccessWindow.webContents.isLoading()) {
+      quickAccessWindow.show()
+      quickAccessWindow.focus()
+    }
+    return
+  }
+
+  const window = new BrowserWindow({
+    width: quickAccessWidth,
+    height: quickAccessHeight,
+    minWidth: 480,
+    minHeight: 360,
+    frame: false,
+    show: false,
+    title: 'RAVEN Quick Access',
+    icon,
+    backgroundColor: getWindowTheme().backgroundColor,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false
+    }
+  })
+  quickAccessWindow = window
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.once('ready-to-show', () => window.show())
+  window.on('close', (event) => {
+    event.preventDefault()
+    window.hide()
+  })
+  window.on('closed', () => {
+    quickAccessWindow = undefined
+  })
+  if (developmentUrl) {
+    const url = new URL(developmentUrl)
+    url.hash = 'quick-access'
+    void window.loadURL(url.href)
+  } else {
+    void window.loadFile(rendererFile, { hash: 'quick-access' })
+  }
 }
 
 function getWindowTheme(): {
@@ -63,6 +116,7 @@ function createWindow(): void {
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
+  mainWindow.on('closed', () => quickAccessWindow?.destroy())
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -84,7 +138,8 @@ function createWindow(): void {
 app.whenReady().then(() => {
   registerBackendIpc(
     backend,
-    developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href
+    developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href,
+    { open: openQuickAccess, close: () => quickAccessWindow?.hide(), route: () => quickAccessRoute }
   )
   const python =
     process.env.RAVEN_PYTHON ??
@@ -118,7 +173,9 @@ app.whenReady().then(() => {
     const { backgroundColor, titleBarOverlay } = getWindowTheme()
     for (const window of BrowserWindow.getAllWindows()) {
       window.setBackgroundColor(backgroundColor)
-      if (process.platform !== 'darwin') window.setTitleBarOverlay(titleBarOverlay)
+      if (window !== quickAccessWindow && process.platform !== 'darwin') {
+        window.setTitleBarOverlay(titleBarOverlay)
+      }
     }
   })
 

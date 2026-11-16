@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import type { ModelPair, ModelStatus } from '../../../shared/backend'
+import type { LiteLLMCatalog, ModelPair, ModelStatus } from '../../../shared/backend'
 import { liteLLMOptions } from '../../../shared/modelOptions'
 import { ModelSelect } from './ModelSelect'
 
 type Source = 'ollama' | 'litellm'
 type Credential = 'environment' | 'session'
+const custom = '$custom'
 
 const sources = [
   { value: 'ollama', label: 'Ollama' },
@@ -19,17 +20,21 @@ export function ModelRoleFields({
   role,
   active,
   ollamaModels,
+  liteLLMModels,
   disabled
 }: {
   role: keyof ModelPair
   active?: ModelStatus['models'][keyof ModelPair]
   ollamaModels: string[]
+  liteLLMModels?: LiteLLMCatalog[keyof ModelPair]
   disabled: boolean
 }): React.JSX.Element {
   const [sourceChoice, setSourceChoice] = useState<Source>()
   const [ollamaChoice, setOllamaChoice] = useState<string>()
   const [cloudChoice, setCloudChoice] = useState<string>()
   const [providerChoice, setProviderChoice] = useState<string>()
+  const [customProvider, setCustomProvider] = useState<boolean>()
+  const [customModel, setCustomModel] = useState<boolean>()
   const [credential, setCredential] = useState<Credential>('environment')
   const isActiveOllama = active?.provider === 'ollama'
   const source = sourceChoice ?? (active && !isActiveOllama ? 'litellm' : 'ollama')
@@ -37,6 +42,16 @@ export function ModelRoleFields({
   const cloudModel = cloudChoice ?? (active && !isActiveOllama ? active.model : '')
   const provider = providerChoice ?? (active && !isActiveOllama ? active.provider : '')
   const field = (name: string): string => `${role}.${name}`
+  const providers = Object.keys(liteLLMModels ?? {}).sort()
+  const manualProvider =
+    !providers.length || (customProvider ?? (!!provider && !providers.includes(provider)))
+  const providerModels =
+    !manualProvider && provider && liteLLMModels && Object.hasOwn(liteLLMModels, provider)
+      ? liteLLMModels[provider]
+      : []
+  const manualModel =
+    manualProvider ||
+    (customModel ?? (!!cloudModel && !providerModels.some(({ id }) => id === cloudModel)))
 
   return (
     <fieldset className="model-role" data-source={source} disabled={disabled}>
@@ -60,26 +75,69 @@ export function ModelRoleFields({
       ) : (
         <>
           <div className="model-role__group">
-            <label>
-              LiteLLM provider
-              <input
-                name={field('provider')}
-                required
-                pattern="[A-Za-z0-9_\-]+"
-                placeholder="openai"
-                value={provider}
-                onChange={(event) => setProviderChoice(event.currentTarget.value)}
+            {providers.length > 0 && (
+              <ModelSelect
+                label="LiteLLM provider"
+                name={manualProvider ? undefined : field('provider')}
+                value={manualProvider ? custom : provider}
+                placeholder="Choose a provider"
+                options={[
+                  ...providers.map((value) => ({ value, label: value })),
+                  { value: custom, label: 'Custom provider' }
+                ]}
+                searchable
+                onChange={(value) => {
+                  setCustomProvider(value === custom)
+                  setProviderChoice(value === custom ? '' : value)
+                  setCloudChoice('')
+                  setCustomModel(undefined)
+                }}
               />
-            </label>
-            <label>
-              Model
-              <input
-                name={field('model')}
-                required
-                value={cloudModel}
-                onChange={(event) => setCloudChoice(event.currentTarget.value)}
+            )}
+            {manualProvider && (
+              <label>
+                {providers.length ? 'Custom provider ID' : 'LiteLLM provider'}
+                <input
+                  name={field('provider')}
+                  required
+                  pattern="[A-Za-z0-9_\-]+"
+                  placeholder="openai"
+                  value={provider}
+                  onChange={(event) => setProviderChoice(event.currentTarget.value)}
+                />
+              </label>
+            )}
+            {!manualProvider && provider && (
+              <ModelSelect
+                label="Model"
+                name={manualModel ? undefined : field('model')}
+                value={manualModel ? custom : cloudModel}
+                placeholder="Choose a model"
+                options={[
+                  ...providerModels.map(({ id, toolCalling }) => ({
+                    value: id,
+                    label: toolCalling ? `${id} · Tools` : id
+                  })),
+                  { value: custom, label: 'Custom model' }
+                ]}
+                searchable
+                onChange={(value) => {
+                  setCustomModel(value === custom)
+                  setCloudChoice(value === custom ? '' : value)
+                }}
               />
-            </label>
+            )}
+            {manualModel && (
+              <label>
+                {manualProvider ? 'Model' : 'Custom model ID'}
+                <input
+                  name={field('model')}
+                  required
+                  value={cloudModel}
+                  onChange={(event) => setCloudChoice(event.currentTarget.value)}
+                />
+              </label>
+            )}
           </div>
           <div className="model-role__group">
             <ModelSelect<Credential>

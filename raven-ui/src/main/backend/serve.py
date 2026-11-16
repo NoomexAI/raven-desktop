@@ -1,6 +1,8 @@
 """Run the installed RAVEN app on a private loopback port for Electron."""
 
 from dataclasses import replace
+from functools import lru_cache
+from importlib.util import find_spec
 from pathlib import Path
 import json
 import os
@@ -10,9 +12,44 @@ import sys
 from threading import Thread
 
 import uvicorn
+from fastapi import HTTPException
 from nraven.core.config import load_system_config
 from nraven.server.app import create_app
 from nraven.server.ownership import ServerOwnershipLock
+
+
+@lru_cache(maxsize=1)
+def litellm_catalog() -> dict:
+    """Read the installed LiteLLM model map without importing LiteLLM or fetching updates."""
+    package = find_spec("litellm")
+    if package is None or package.origin is None:
+        raise HTTPException(status_code=503, detail="LiteLLM is not installed.")
+    catalog = Path(package.origin).with_name("model_prices_and_context_window_backup.json")
+    try:
+        entries = json.loads(catalog.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="The bundled LiteLLM catalog is unavailable.") from None
+
+    roles = {"chat": "llm", "embedding": "embedding"}
+    result = {role: {} for role in roles.values()}
+    for model, metadata in sorted(entries.items()):
+        if not isinstance(metadata, dict) or model == "sample_spec":
+            continue
+        provider = metadata.get("litellm_provider")
+        role = roles.get(metadata.get("mode"))
+        if (
+            not role
+            or not isinstance(provider, str)
+            or not re.fullmatch(r"[a-z0-9_-]+", provider)
+            or provider in {"ollama", "ollama_chat"}
+        ):
+            continue
+        entry = {"id": model}
+        tool_calling = metadata.get("supports_function_calling")
+        if role == "llm" and isinstance(tool_calling, bool):
+            entry["toolCalling"] = tool_calling
+        result[role].setdefault(provider, []).append(entry)
+    return result
 
 
 def main() -> None:
@@ -22,6 +59,9 @@ def main() -> None:
     try:
         settings = replace(load_system_config(home), host="127.0.0.1")
         app = create_app(home, settings)
+        app.add_api_route(
+            "/api/v1/desktop/litellm-catalog", litellm_catalog, methods=["GET"]
+        )
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, timeout_graceful_shutdown=5))
 
         def listen_to_parent() -> None:

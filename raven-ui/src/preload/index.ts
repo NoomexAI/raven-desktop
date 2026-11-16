@@ -1,18 +1,30 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import { backendChannels, type BackendApi, type BackendStatus } from '../shared/backend'
+import { backendChannels, type BackendApi } from '../shared/backend'
+
+function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
+  const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
+  ipcRenderer.on(channel, receive)
+  return () => ipcRenderer.removeListener(channel, receive)
+}
 
 // Custom APIs for renderer
 const api: BackendApi = {
   getStatus: () => ipcRenderer.invoke(backendChannels.status),
   getModelStatus: () => ipcRenderer.invoke(backendChannels.modelStatus),
   listOllamaModels: () => ipcRenderer.invoke(backendChannels.ollamaModels),
+  getLiteLLMCatalog: () => ipcRenderer.invoke(backendChannels.liteLLMCatalog),
   configureModels: (pair) => ipcRenderer.invoke(backendChannels.configureModels, pair),
-  onStatusChange: (listener) => {
-    const receive = (_event: IpcRendererEvent, status: BackendStatus): void => listener(status)
-    ipcRenderer.on(backendChannels.statusChanged, receive)
-    return () => ipcRenderer.removeListener(backendChannels.statusChanged, receive)
-  },
+  onStatusChange: (listener) => subscribe(backendChannels.statusChanged, listener),
+  openQuickAccess: (section, knowledge) =>
+    ipcRenderer.invoke(backendChannels.openQuickAccess, section, knowledge),
+  closeQuickAccess: () => ipcRenderer.invoke(backendChannels.closeQuickAccess),
+  getQuickAccessRoute: () => ipcRenderer.invoke(backendChannels.quickAccessRoute),
+  onQuickAccessRoute: (listener) => subscribe(backendChannels.quickAccessRouteChanged, listener),
+  getQuickAccessTasks: () => ipcRenderer.invoke(backendChannels.quickAccessTasks),
+  onQuickAccessTasks: (listener) => subscribe(backendChannels.quickAccessTasksChanged, listener),
+  cancelQuickAccessTask: (section) =>
+    ipcRenderer.invoke(backendChannels.cancelQuickAccessTask, section),
   listConversations: () => ipcRenderer.invoke(backendChannels.conversations),
   createConversation: (knowledgeName) =>
     ipcRenderer.invoke(backendChannels.createConversation, knowledgeName),
@@ -23,6 +35,11 @@ const api: BackendApi = {
   deleteConversation: (id) => ipcRenderer.invoke(backendChannels.deleteConversation, id),
   listKnowledges: () => ipcRenderer.invoke(backendChannels.knowledges),
   listKnowledgeFiles: (name) => ipcRenderer.invoke(backendChannels.knowledgeFiles, name),
+  pickKnowledgeFile: () => ipcRenderer.invoke(backendChannels.pickKnowledgeFile),
+  ingestKnowledgeFile: (name, selectionId) =>
+    ipcRenderer.invoke(backendChannels.ingestKnowledgeFile, name, selectionId),
+  removeKnowledgeFile: (name, fileId) =>
+    ipcRenderer.invoke(backendChannels.removeKnowledgeFile, name, fileId),
   createKnowledge: (name, summary) =>
     ipcRenderer.invoke(backendChannels.createKnowledge, name, summary)
 }

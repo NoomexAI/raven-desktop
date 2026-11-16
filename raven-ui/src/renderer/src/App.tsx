@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import ravenIcon from '../../../resources/icon.svg'
 import { useBackendStatus } from './backend/useBackendStatus'
 import { useModels } from './backend/useModels'
+import { CommandPalette } from './components/CommandPalette'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
 
@@ -114,18 +115,32 @@ function App(): React.JSX.Element {
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('Models')
   const isFullPage = activeView === 'Settings' || activeView === 'Help'
 
+  function openModels(): void {
+    setSettingsSection('Models')
+    setActiveView('Settings')
+  }
+
   return (
     <>
       <header className={usesTrafficLights ? 'title-bar title-bar--mac' : 'title-bar'}>
         <div className="title-bar__content">
-          <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
-          <div className="title-bar__menu" role="group" aria-label="Application menu">
-            {menuLabels.map((label) => (
-              <button key={label} type="button">
-                {label}
-              </button>
-            ))}
+          <div className="title-bar__start">
+            <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
+            <div className="title-bar__menu" role="group" aria-label="Application menu">
+              {menuLabels.map((label) => (
+                <button key={label} type="button">
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
+          <CommandPalette
+            commands={new Map([
+              ['/qaccess', () => void window.api.openQuickAccess()],
+              ['/models', () => void window.api.openQuickAccess('models')],
+              ['/ingest', () => void window.api.openQuickAccess('ingestion')]
+            ])}
+          />
           {!isFullPage && (
             <div className="title-bar__panels" role="group" aria-label="Panel controls">
               <button
@@ -248,10 +263,7 @@ function App(): React.JSX.Element {
             className="status-bar__models"
             type="button"
             title="Open model settings"
-            onClick={() => {
-              setSettingsSection('Models')
-              setActiveView('Settings')
-            }}
+            onClick={openModels}
           >
             {models.applying
               ? 'Configuring models…'

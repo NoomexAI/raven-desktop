@@ -6,6 +6,7 @@ export function ModelSelect<T extends string>({
   value,
   options,
   placeholder,
+  searchable = false,
   onChange
 }: {
   label: string
@@ -13,13 +14,19 @@ export function ModelSelect<T extends string>({
   value: T
   options: readonly { value: T; label: string }[]
   placeholder?: string
+  searchable?: boolean
   onChange: (value: T) => void
 }): React.JSX.Element {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const selected = options.find((option) => option.value === value)
+  const term = query.trim().toLowerCase()
+  const visible = term
+    ? options.filter((option) => option.label.toLowerCase().includes(term))
+    : options
 
   function position(): void {
     if (!trigger.current || !popup.current) return
@@ -32,6 +39,10 @@ export function ModelSelect<T extends string>({
     menu.style.maxHeight = `${Math.max(0, Math.min(280, Math.max(above, below)))}px`
     const height = menu.getBoundingClientRect().height
     menu.style.top = `${height <= below || below >= above ? anchor.bottom + 4 : anchor.top - height - 4}px`
+    if (searchable) {
+      menu.querySelector('input')?.focus({ preventScroll: true })
+      return
+    }
     const option =
       menu.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
       menu.querySelector<HTMLButtonElement>('button')
@@ -74,6 +85,7 @@ export function ModelSelect<T extends string>({
           const isOpen = event.newState === 'open'
           setOpen(isOpen)
           if (isOpen) position()
+          else setQuery('')
         }}
         onKeyDown={(event) => {
           const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
@@ -83,7 +95,9 @@ export function ModelSelect<T extends string>({
             event.key === 'ArrowDown'
               ? (current + 1) % buttons.length
               : event.key === 'ArrowUp'
-                ? (current + buttons.length - 1) % buttons.length
+                ? current < 0
+                  ? buttons.length - 1
+                  : (current + buttons.length - 1) % buttons.length
                 : event.key === 'Home'
                   ? 0
                   : event.key === 'End'
@@ -94,8 +108,26 @@ export function ModelSelect<T extends string>({
           buttons[next].focus()
         }}
       >
-        {!options.length && <p>No options available</p>}
-        {options.map((option) => (
+        {searchable && (
+          <div className="model-select__search">
+            <input
+              type="search"
+              aria-label={`Search ${label.toLowerCase()} options`}
+              placeholder="Search…"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  popup.current?.querySelector<HTMLButtonElement>('button')?.click()
+                }
+                if (event.key === 'Home' || event.key === 'End') event.stopPropagation()
+              }}
+            />
+          </div>
+        )}
+        {!visible.length && <p>{term ? 'No matches' : 'No options available'}</p>}
+        {visible.map((option) => (
           <button
             key={option.value}
             type="button"
