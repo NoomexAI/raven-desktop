@@ -37,8 +37,8 @@ const api: BackendApi = {
   cancelQuickAccessTask: (section) =>
     ipcRenderer.invoke(backendChannels.cancelQuickAccessTask, section),
   listConversations: () => ipcRenderer.invoke(backendChannels.conversations),
-  createConversation: (knowledgeName) =>
-    ipcRenderer.invoke(backendChannels.createConversation, knowledgeName),
+  createConversation: (selections) =>
+    ipcRenderer.invoke(backendChannels.createConversation, selections),
   setConversationPinned: (id, pinned) =>
     ipcRenderer.invoke(backendChannels.setConversationPinned, id, pinned),
   renameConversation: (id, title) =>

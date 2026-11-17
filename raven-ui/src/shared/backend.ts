@@ -63,13 +63,19 @@ export type ModelStatus = {
   models: Record<keyof ModelPair, { provider: string; model: string } | null>
 }
 
+export type RetrievalSelection = {
+  knowledge_name: string
+  file_id?: string | null
+  file_name?: string | null
+}
+
 export type Conversation = {
   conversation_id: string
   title: string
   pinned: boolean
   created_at: string
   scope: {
-    selections: { knowledge_name: string; file_id?: string | null; file_name?: string | null }[]
+    selections: RetrievalSelection[]
   }
 }
 
@@ -172,7 +178,7 @@ export interface BackendApi {
   onQuickAccessTasks(listener: (tasks: QuickAccessTasks) => void): () => void
   cancelQuickAccessTask(section: QuickAccessTaskSection): Promise<void>
   listConversations(): Promise<Conversation[]>
-  createConversation(knowledgeName?: string): Promise<Conversation>
+  createConversation(selections: RetrievalSelection[]): Promise<Conversation>
   setConversationPinned(id: string, pinned: boolean): Promise<Conversation>
   renameConversation(id: string, title: string): Promise<Conversation>
   deleteConversation(id: string): Promise<void>

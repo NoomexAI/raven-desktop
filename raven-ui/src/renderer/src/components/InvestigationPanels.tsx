@@ -1,53 +1,13 @@
-import { useEffect, useState } from 'react'
-import type { Knowledge } from '../../../shared/backend'
+import { useState } from 'react'
+import type { RetrievalSelection } from '../../../shared/backend'
 import { useIngestionQueue } from '../backend/useIngestionQueue'
 import { ResourcePanel } from './ResourcePanel'
+import { ConversationScope } from './ConversationScope'
 import { ConversationCard, KnowledgeCard } from './InvestigationCards'
 import { formatResourceDate } from './resourceDate'
 import './resource-panel.css'
 
 const recentPageSize = 20
-
-function ConversationScope(): React.JSX.Element {
-  const [options, setOptions] = useState<Knowledge[]>([])
-  const [loading, setLoading] = useState(true)
-  const [unavailable, setUnavailable] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    void window.api.listKnowledges().then(
-      (items) => {
-        if (cancelled) return
-        setOptions(items)
-        setLoading(false)
-      },
-      () => {
-        if (cancelled) return
-        setUnavailable(true)
-        setLoading(false)
-      }
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  return (
-    <label>
-      Search scope
-      <select name="knowledge">
-        <option value="">All knowledges</option>
-        {options.map(({ name }) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
-      {loading && <small role="status">Loading knowledges…</small>}
-      {unavailable && <small role="alert">Could not load knowledge scopes.</small>}
-    </label>
-  )
-}
 
 export function ConversationsPanel({ connected }: { connected: boolean }): React.JSX.Element {
   const [recentLimit, setRecentLimit] = useState(recentPageSize)
@@ -62,9 +22,13 @@ export function ConversationsPanel({ connected }: { connected: boolean }): React
       list={window.api.listConversations}
       create={async (form) => {
         const name = String(form.get('name') ?? '').trim()
-        const item = await window.api.createConversation(
-          String(form.get('knowledge') ?? '') || undefined
-        )
+        const selections = JSON.parse(
+          String(form.get('scope-selections') ?? '[]')
+        ) as RetrievalSelection[]
+        if (form.get('scope-mode') === 'selected' && !selections.length) {
+          throw new Error('Choose at least one knowledge or file.')
+        }
+        const item = await window.api.createConversation(selections)
         if (!name) return { item }
         try {
           return { item: await window.api.renameConversation(item.conversation_id, name) }

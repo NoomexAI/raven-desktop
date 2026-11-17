@@ -385,13 +385,23 @@ export function registerBackendIpc(
     }
     throw new Error('RAVEN has not confirmed the operation yet. Refresh to check its result.')
   }
-  handle(backendChannels.createConversation, (knowledge) => {
-    if (knowledge !== undefined && (typeof knowledge !== 'string' || !knowledge.trim())) {
-      throw new Error('Choose a valid knowledge.')
-    }
+  handle(backendChannels.createConversation, (selections) => {
+    if (!Array.isArray(selections)) throw new Error('Choose a valid conversation scope.')
+    const scope = selections.map((selection: unknown) => {
+      if (!selection || typeof selection !== 'object') throw new Error('Choose a valid source.')
+      const { knowledge_name, file_id, file_name } = selection as Record<string, unknown>
+      if (
+        typeof knowledge_name !== 'string' ||
+        !knowledge_name.trim() ||
+        (file_id != null && (typeof file_id !== 'string' || !file_id.trim())) ||
+        (file_name != null && (typeof file_name !== 'string' || !file_name.trim()))
+      )
+        throw new Error('Choose a valid source.')
+      return { knowledge_name, file_id, file_name }
+    })
     return request<Conversation>('/conversations', {
       method: 'POST',
-      body: { scope: { selections: knowledge ? [{ knowledge_name: knowledge }] : [] } }
+      body: { scope: { selections: scope } }
     })
   })
   handle(backendChannels.createKnowledge, (name, summary) => {
