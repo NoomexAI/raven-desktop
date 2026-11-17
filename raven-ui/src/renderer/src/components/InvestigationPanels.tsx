@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Knowledge } from '../../../shared/backend'
-import { useQuickAccessTasks } from '../backend/useQuickAccessTasks'
+import { useIngestionQueue } from '../backend/useIngestionQueue'
 import { ResourcePanel } from './ResourcePanel'
 import { ConversationCard, KnowledgeCard } from './InvestigationCards'
 import { formatResourceDate } from './resourceDate'
@@ -136,7 +136,7 @@ export function ConversationsPanel({ connected }: { connected: boolean }): React
 }
 
 export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.Element {
-  const ingestion = useQuickAccessTasks().ingestion
+  const { completedByKnowledge } = useIngestionQueue()
   return (
     <ResourcePanel
       title="Library"
@@ -157,7 +157,7 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
         createdAt: `${formatResourceDate(item.created_at)} ${item.created_at}`
       })}
       renderList={({ items, searchTerms, selection, select, revision }) => (
-        <ul className="resource-panel__list">
+        <ul className="resource-panel__list resource-panel__list--library">
           {items.map((item) => (
             <KnowledgeCard
               key={item.name}
@@ -166,7 +166,9 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
               expanded={selection === item.name}
               connected={connected}
               revision={revision}
-              ingestionCompleted={ingestion?.status === 'completed' && ingestion.knowledge === item.name}
+              ingestionRevision={
+                Object.hasOwn(completedByKnowledge, item.name) ? completedByKnowledge[item.name] : 0
+              }
               onToggle={() => select(selection === item.name ? undefined : item.name)}
             />
           ))}

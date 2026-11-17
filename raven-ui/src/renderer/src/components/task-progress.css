@@ -9,10 +9,17 @@
   margin-bottom: 4px;
 }
 
-.task-progress progress {
-  display: block;
-  width: 100%;
-  accent-color: var(--color-resize-highlight);
+.task-progress__bar {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--color-border);
+}
+
+.task-progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-resize-highlight);
 }
 
 .task-progress details {
@@ -24,25 +31,25 @@
   cursor: pointer;
 }
 
-.task-progress ol {
+.operation-event-list {
   display: grid;
   gap: 5px;
   padding: 5px 0 0;
   list-style: none;
 }
 
-.task-progress li {
+.operation-event-list li {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 10px;
   overflow-wrap: anywhere;
 }
 
-.task-progress time,
-.task-progress small {
+.operation-event-list time,
+.operation-event-list small {
   opacity: 0.72;
 }
 
-.task-progress small {
+.operation-event-list small {
   display: block;
 }

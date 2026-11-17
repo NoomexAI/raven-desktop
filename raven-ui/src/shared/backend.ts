@@ -1,6 +1,10 @@
 export const backendChannels = {
+  focusCommandPalette: 'desktop:focus-command-palette',
+  toggleStatusHistory: 'desktop:toggle-status-history',
   status: 'backend:status',
   statusChanged: 'backend:status-changed',
+  statusHistory: 'desktop:status-history',
+  statusHistoryChanged: 'desktop:status-history-changed',
   modelStatus: 'backend:model-status',
   ollamaModels: 'backend:ollama-models',
   liteLLMCatalog: 'backend:litellm-catalog',
@@ -19,8 +23,14 @@ export const backendChannels = {
   deleteConversation: 'backend:delete-conversation',
   knowledges: 'backend:knowledges',
   knowledgeFiles: 'backend:knowledge-files',
-  pickKnowledgeFile: 'backend:pick-knowledge-file',
-  ingestKnowledgeFile: 'backend:ingest-knowledge-file',
+  pickKnowledgeFiles: 'backend:pick-knowledge-files',
+  enqueueIngestion: 'backend:enqueue-ingestion',
+  ingestionQueue: 'backend:ingestion-queue',
+  ingestionQueueChanged: 'backend:ingestion-queue-changed',
+  startIngestionQueue: 'backend:start-ingestion-queue',
+  pauseIngestionQueue: 'backend:pause-ingestion-queue',
+  cancelIngestionQueue: 'backend:cancel-ingestion-queue',
+  clearIngestionHistory: 'backend:clear-ingestion-history',
   removeKnowledgeFile: 'backend:remove-knowledge-file',
   createKnowledge: 'backend:create-knowledge'
 } as const
@@ -66,7 +76,7 @@ export type KnowledgeFile = {
   file_name: string
 }
 
-export type KnowledgeFileSelection = { id: string; name: string }
+export type KnowledgeFileSelection = { id: string; path: string }
 
 export type QuickAccessSection = 'models' | 'ingestion'
 export type QuickAccessRoute = { section: QuickAccessSection; knowledge?: string; revision: number }
@@ -85,24 +95,56 @@ export type OperationEvent = {
   finalError?: string
 }
 export type QuickAccessTask = {
+  id?: string
+  startedAt?: string
   status: 'starting' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
   cancelling: boolean
   error?: string
   knowledge?: string
-  filename?: string
+  sourcePath?: string
   events?: OperationEvent[]
   eventsUnavailable?: boolean
   statusError?: string
 }
+export type StatusHistoryEntry = {
+  id: string
+  kind: 'startup' | QuickAccessSection
+  label: string
+  knowledge?: string
+  startedAt: string
+  status: QuickAccessTask['status']
+  events: OperationEvent[]
+  error?: string
+  eventsUnavailable?: boolean
+}
 export type QuickAccessTasks = Partial<Record<QuickAccessSection, QuickAccessTask>>
+
+export type IngestionQueueItem = {
+  id: string
+  knowledge: string
+  sourcePath: string
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+  task?: QuickAccessTask
+}
+
+export type IngestionQueueSnapshot = {
+  mode: 'idle' | 'running' | 'paused' | 'cancelling'
+  activeId?: string
+  items: IngestionQueueItem[]
+  completedByKnowledge: Record<string, number>
+}
 
 export function taskIsActive(task?: QuickAccessTask): boolean {
   return task?.status === 'starting' || task?.status === 'queued' || task?.status === 'running'
 }
 
 export interface BackendApi {
+  onFocusCommandPalette(listener: () => void): () => void
+  onToggleStatusHistory(listener: () => void): () => void
   getStatus(): Promise<BackendStatus>
   onStatusChange(listener: (status: BackendStatus) => void): () => void
+  getStatusHistory(): Promise<StatusHistoryEntry[]>
+  onStatusHistory(listener: (entry: StatusHistoryEntry) => void): () => void
   getModelStatus(): Promise<ModelStatus>
   listOllamaModels(): Promise<string[]>
   getLiteLLMCatalog(): Promise<LiteLLMCatalog>
@@ -121,8 +163,14 @@ export interface BackendApi {
   deleteConversation(id: string): Promise<void>
   listKnowledges(): Promise<Knowledge[]>
   listKnowledgeFiles(name: string): Promise<KnowledgeFile[]>
-  pickKnowledgeFile(): Promise<KnowledgeFileSelection | null>
-  ingestKnowledgeFile(name: string, selectionId: string): Promise<void>
+  pickKnowledgeFiles(): Promise<KnowledgeFileSelection[]>
+  enqueueIngestion(name: string, selectionIds: string[], start: boolean): Promise<void>
+  getIngestionQueue(): Promise<IngestionQueueSnapshot>
+  onIngestionQueue(listener: (queue: IngestionQueueSnapshot) => void): () => void
+  startIngestionQueue(): Promise<void>
+  pauseIngestionQueue(): Promise<void>
+  cancelIngestionQueue(): Promise<void>
+  clearIngestionHistory(knowledge?: string): Promise<void>
   removeKnowledgeFile(name: string, fileId: string): Promise<void>
   createKnowledge(name: string, summary: string): Promise<Knowledge>
 }

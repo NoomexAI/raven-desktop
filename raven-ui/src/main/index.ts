@@ -1,10 +1,11 @@
-import { app, shell, BrowserWindow, nativeTheme } from 'electron'
+import { app, shell, BrowserWindow, Menu, MenuItem, nativeTheme } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../build/icon.png?asset'
 import { RavenProcess } from './backend/process'
 import { registerBackendIpc } from './backend/ipc'
+import { createStatusHistory } from './backend/status-history'
 import { backendChannels, type QuickAccessRoute, type QuickAccessSection } from '../shared/backend'
 import { configureDevelopmentPaths } from './development-paths'
 
@@ -13,12 +14,20 @@ if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
 
 const windowInitialWidth = 1280
 const windowInitialHeight = 800
-const quickAccessWidth = 800
+const windowMinWidth = 900
+const windowMinHeight = 560
 const quickAccessHeight = 620
+const quickAccessWidth = Math.round((quickAccessHeight * windowInitialWidth) / windowInitialHeight)
 const titleBarHeight = 36
 const rendererFile = join(__dirname, '../renderer/index.html')
 const developmentUrl = is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
+const statusHistory = createStatusHistory((entry) => {
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(backendChannels.statusHistoryChanged, entry)
+  }
+})
 const backend = new RavenProcess((status) => {
+  statusHistory.recordStartup(status)
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(backendChannels.statusChanged, status)
   }
@@ -29,6 +38,18 @@ const windowColors = {
 }
 let quickAccessWindow: BrowserWindow | undefined
 let quickAccessRoute: QuickAccessRoute = { section: 'models', revision: 0 }
+
+function getMainWindow(): BrowserWindow | undefined {
+  return BrowserWindow.getAllWindows().find((window) => window !== quickAccessWindow)
+}
+
+function closeQuickAccess(): void {
+  if (!quickAccessWindow) return
+  const wasFocused = quickAccessWindow.isFocused()
+  const parent = quickAccessWindow.getParentWindow()
+  quickAccessWindow.hide()
+  if (wasFocused && parent && !parent.isDestroyed()) parent.focus()
+}
 
 function openQuickAccess(section?: QuickAccessSection, knowledge?: string): void {
   if (section) {
@@ -45,7 +66,13 @@ function openQuickAccess(section?: QuickAccessSection, knowledge?: string): void
     return
   }
 
+  const parent = getMainWindow()
+  if (!parent) return
+
   const window = new BrowserWindow({
+    parent,
+    modal: false,
+    skipTaskbar: true,
     width: quickAccessWidth,
     height: quickAccessHeight,
     minWidth: 480,
@@ -65,7 +92,7 @@ function openQuickAccess(section?: QuickAccessSection, knowledge?: string): void
   window.once('ready-to-show', () => window.show())
   window.on('close', (event) => {
     event.preventDefault()
-    window.hide()
+    closeQuickAccess()
   })
   window.on('closed', () => {
     quickAccessWindow = undefined
@@ -100,6 +127,8 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: windowInitialWidth,
     height: windowInitialHeight,
+    minWidth: windowMinWidth,
+    minHeight: windowMinHeight,
     show: false,
     title: 'RAVEN',
     icon,
@@ -136,10 +165,41 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  const menu = Menu.getApplicationMenu() ?? new Menu()
+  const viewMenu = menu.items.find(
+    (item) => item.role === 'viewMenu' || item.label === 'View'
+  )?.submenu
+  const commandMenu = viewMenu ?? new Menu()
+  for (const [label, accelerator, channel] of [
+    ['Focus Command Palette', 'CommandOrControl+P', backendChannels.focusCommandPalette],
+    ['Toggle Status History', 'CommandOrControl+Shift+H', backendChannels.toggleStatusHistory]
+  ]) {
+    commandMenu.append(
+      new MenuItem({
+        label,
+        accelerator,
+        click: () => {
+          const mainWindow = getMainWindow()
+          if (mainWindow) {
+            mainWindow.focus()
+            mainWindow.webContents.send(channel)
+          }
+        }
+      })
+    )
+  }
+  if (!viewMenu) menu.append(new MenuItem({ label: 'Commands', submenu: commandMenu }))
+  Menu.setApplicationMenu(menu)
+
   registerBackendIpc(
     backend,
     developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href,
-    { open: openQuickAccess, close: () => quickAccessWindow?.hide(), route: () => quickAccessRoute }
+    {
+      open: openQuickAccess,
+      close: closeQuickAccess,
+      route: () => quickAccessRoute
+    },
+    statusHistory
   )
   const python =
     process.env.RAVEN_PYTHON ??
@@ -152,6 +212,7 @@ app.whenReady().then(() => {
           'venv',
           ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'])
         ))
+  statusHistory.recordStartup(backend.status)
   backend.start(
     python,
     app.isPackaged

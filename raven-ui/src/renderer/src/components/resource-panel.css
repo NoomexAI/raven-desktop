@@ -117,8 +117,13 @@
   --conversation-row-height: 52px;
 }
 
+.conversation-section,
+.resource-panel__list--library {
+  padding-top: 12px;
+}
+
 .conversation-section + .conversation-section {
-  margin-top: 12px;
+  padding-top: 24px;
 }
 
 .conversation-section .resource-panel__list {
@@ -189,18 +194,18 @@
   min-height: var(--conversation-row-height);
 }
 
-.resource-card:is(:hover, :focus-within) {
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-}
-
 .resource-card:hover {
-  background: color-mix(in srgb, var(--color-text) 5%, var(--color-panel));
+  background: light-dark(
+    color-mix(in srgb, var(--color-text) 4%, transparent),
+    color-mix(in srgb, var(--color-text) 6%, transparent)
+  );
 }
 
-@media (prefers-color-scheme: dark) {
-  .resource-card:hover {
-    background: color-mix(in srgb, var(--color-text) 11%, var(--color-panel));
-  }
+.resource-card:focus-within {
+  background: light-dark(
+    color-mix(in srgb, var(--color-text) 8%, transparent),
+    color-mix(in srgb, var(--color-text) 10%, transparent)
+  );
 }
 
 .resource-card__main :is(span, small) {
@@ -340,8 +345,12 @@
   font-size: 12px;
 }
 
-.resource-card__details ul {
-  padding: 4px 0 0;
+.resource-card__file-list {
+  --file-row-height: 40px;
+  max-height: calc(5 * var(--file-row-height));
+  margin-top: 4px;
+  padding: 0;
+  overflow-y: auto;
 }
 
 .resource-card__files {
@@ -349,23 +358,51 @@
 }
 
 .resource-card__files summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
   cursor: pointer;
+}
+
+.resource-card__files summary::-webkit-details-marker {
+  display: none;
+}
+
+.resource-card__files summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid currentColor;
+  border-top: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.resource-card__files[open] summary::before {
+  transform: rotate(135deg);
 }
 
 .resource-card__file {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding-block: 4px;
+  height: var(--file-row-height);
 }
 
 .resource-card__file > span {
   min-width: 0;
 }
 
-.resource-card__file small {
+.resource-card__file > span > :is(span, small) {
   display: block;
+  overflow: hidden;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-card__file small {
   opacity: 0.7;
 }
 

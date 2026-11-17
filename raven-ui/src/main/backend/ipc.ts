@@ -18,6 +18,8 @@ import type { RavenProcess } from './process'
 import { toLiteLLMOptions, toOllamaOptions } from '../../shared/modelOptions'
 import { createQuickAccessTasks } from './quick-access-tasks'
 import { readOperationEvents } from './operation-events'
+import { createIngestionQueue } from './ingestion-queue'
+import type { createStatusHistory } from './status-history'
 
 const operationStatusTimeout = 60_000
 
@@ -28,10 +30,13 @@ export function registerBackendIpc(
     open: (section?: QuickAccessSection, knowledge?: string) => void
     close: () => void
     route: () => QuickAccessRoute
-  }
+  },
+  history: ReturnType<typeof createStatusHistory>
 ): void {
   const quickAccessUrl = new URL(rendererUrl)
   quickAccessUrl.hash = 'quick-access'
+  let submittedModels: ModelStatus['models'] | undefined
+  let confirmedModels: ModelStatus['models'] | undefined
   function handle(channel: string, handler: (...args: unknown[]) => unknown): void {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       const window = BrowserWindow.fromWebContents(event.sender)
@@ -50,6 +55,15 @@ export function registerBackendIpc(
     (id) => request(`/operations/${encodeURIComponent(id)}`, undefined, operationStatusTimeout),
     (id) => request(`/operations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     (snapshot) => {
+      history.recordTasks(snapshot)
+      if (snapshot.ingestion) ingestionQueue.update(snapshot.ingestion)
+      const status = snapshot.models?.status
+      if (status === 'completed' && submittedModels) {
+        confirmedModels = submittedModels
+        submittedModels = undefined
+      } else if (status === 'failed' || status === 'cancelled') {
+        submittedModels = undefined
+      }
       for (const window of BrowserWindow.getAllWindows()) {
         window.webContents.send(backendChannels.quickAccessTasksChanged, snapshot)
       }
@@ -66,6 +80,27 @@ export function registerBackendIpc(
       )
     }
   )
+  const ingestionQueue = createIngestionQueue({
+    run: (item) =>
+      tasks.run(
+        'ingestion',
+        async () => {
+          const body = new FormData()
+          body.set('file', await openAsBlob(item.sourcePath), basename(item.sourcePath))
+          return request<{ operation_id: string }>(knowledgeFilesPath(item.knowledge), {
+            method: 'POST',
+            body
+          })
+        },
+        { knowledge: item.knowledge, sourcePath: item.sourcePath }
+      ),
+    cancel: () => tasks.cancel('ingestion'),
+    publish: (snapshot) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.webContents.send(backendChannels.ingestionQueueChanged, snapshot)
+      }
+    }
+  })
   handle(backendChannels.openQuickAccess, (section, knowledge) => {
     if (section !== undefined && section !== 'models' && section !== 'ingestion') {
       throw new Error('Unknown Quick Access section.')
@@ -77,7 +112,7 @@ export function registerBackendIpc(
   handle(backendChannels.closeQuickAccess, quickAccess.close)
   handle(backendChannels.quickAccessTasks, tasks.snapshot)
   handle(backendChannels.cancelQuickAccessTask, (section) => {
-    if (section !== 'models' && section !== 'ingestion') throw new Error('Unknown task.')
+    if (section !== 'models') throw new Error('Unknown task.')
     return tasks.cancel(section)
   })
 
@@ -121,7 +156,29 @@ export function registerBackendIpc(
   }
 
   handle(backendChannels.status, () => server.status)
-  handle(backendChannels.modelStatus, () => request<ModelStatus>('/runtime'))
+  handle(backendChannels.statusHistory, history.snapshot)
+  handle(backendChannels.modelStatus, async () => {
+    const runtime = await request<ModelStatus>('/runtime')
+    if (!tasks.snapshot().models) {
+      if (runtime.models_loaded) confirmedModels = runtime.models
+      return runtime
+    }
+
+    // RAVEN can publish the adapters before configuration finishes preloading them.
+    const matchesConfirmed = (['llm', 'embedding'] as const).every((role) => {
+      const current = runtime.models[role]
+      const confirmed = confirmedModels?.[role]
+      return (
+        current &&
+        confirmed &&
+        current.provider === confirmed.provider &&
+        current.model === confirmed.model
+      )
+    })
+    return runtime.models_loaded && matchesConfirmed
+      ? runtime
+      : { models_loaded: false, models: { llm: null, embedding: null } }
+  })
   handle(backendChannels.liteLLMCatalog, () => request<LiteLLMCatalog>('/desktop/litellm-catalog'))
   handle(backendChannels.ollamaModels, async () => {
     const { items } = await request<{ items: { model: string | null }[] }>(
@@ -171,6 +228,10 @@ export function registerBackendIpc(
           spec.apiKey ? server.addSessionCredential(spec.apiKey) : spec.apiKeyRef
         )
       )
+      submittedModels = {
+        llm: { provider: llm.provider, model: llm.model },
+        embedding: { provider: embedding.provider, model: embedding.model }
+      }
       return request<{ operation_id: string }>('/provider/models/configure', {
         method: 'POST',
         body: {
@@ -205,42 +266,49 @@ export function registerBackendIpc(
   handle(backendChannels.knowledgeFiles, (name) =>
     list<KnowledgeFile>(knowledgeFilesPath(name), 'after_file_id')
   )
-  let selectedFile: { id: string; source: string } | undefined
-  handle(backendChannels.pickKnowledgeFile, async () => {
+  const selectedFiles = new Map<string, string>()
+  handle(backendChannels.pickKnowledgeFiles, async () => {
     const options: Electron.OpenDialogOptions = {
-      title: 'Choose a document to ingest',
-      properties: ['openFile'],
+      title: 'Choose documents to ingest',
+      properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Documents', extensions: ['txt', 'md', 'docx', 'pdf'] }]
     }
     const owner = BrowserWindow.getFocusedWindow()
-    const {
-      canceled,
-      filePaths: [source]
-    } = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options))
-    if (canceled || !source) return null
-    selectedFile = { id: randomUUID(), source }
-    return { id: selectedFile.id, name: basename(source) }
+    const { canceled, filePaths } = await (owner
+      ? dialog.showOpenDialog(owner, options)
+      : dialog.showOpenDialog(options))
+    if (canceled || !filePaths.length) return []
+    selectedFiles.clear()
+    return filePaths.map((path) => {
+      const id = randomUUID()
+      selectedFiles.set(id, path)
+      return { id, path }
+    })
   })
 
-  handle(backendChannels.ingestKnowledgeFile, async (name, selectionId) => {
-    const path = knowledgeFilesPath(name)
-    const selection = selectedFile
-    if (!selection || selection.id !== selectionId || typeof name !== 'string') {
-      throw new Error('Browse for the document again.')
+  handle(backendChannels.enqueueIngestion, (name, selectionIds, start) => {
+    if (typeof name !== 'string' || typeof start !== 'boolean') {
+      throw new Error('Choose a knowledge and documents.')
     }
-    const filename = basename(selection.source)
-    await tasks.run(
-      'ingestion',
-      async () => {
-        const body = new FormData()
-        body.set('file', await openAsBlob(selection.source), filename)
-        return request<{ operation_id: string }>(path, { method: 'POST', body })
-      },
-      {
-        knowledge: name,
-        filename
-      }
-    )
+    knowledgeFilesPath(name)
+    if (!Array.isArray(selectionIds) || !selectionIds.length) throw new Error('Choose documents.')
+    const ids = [...new Set<unknown>(selectionIds)]
+    const sources = ids.map((id) => {
+      const path = typeof id === 'string' ? selectedFiles.get(id) : undefined
+      if (!path) throw new Error('Browse for the documents again.')
+      return path
+    })
+    ingestionQueue.add(name, sources, start)
+    for (const id of ids) selectedFiles.delete(id as string)
+  })
+  handle(backendChannels.ingestionQueue, ingestionQueue.snapshot)
+  handle(backendChannels.startIngestionQueue, ingestionQueue.start)
+  handle(backendChannels.pauseIngestionQueue, ingestionQueue.pause)
+  handle(backendChannels.cancelIngestionQueue, ingestionQueue.cancelAll)
+  handle(backendChannels.clearIngestionHistory, (knowledge) => {
+    if (knowledge !== undefined && typeof knowledge !== 'string')
+      throw new Error('Choose a valid knowledge.')
+    ingestionQueue.clearHistory(knowledge)
   })
   handle(backendChannels.removeKnowledgeFile, async (name, id) => {
     const path = knowledgeFilesPath(name)

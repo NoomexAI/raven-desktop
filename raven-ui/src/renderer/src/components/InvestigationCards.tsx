@@ -303,11 +303,11 @@ function KnowledgeFiles({
   if ('error' in result) return <p role="alert">{result.error}</p>
   if (!result.files.length) return <p>No files yet.</p>
   return (
-    <ul aria-label="Files">
+    <ul className="resource-card__file-list" aria-label="Files" tabIndex={0}>
       {result.files.map((file) => (
         <li key={file.file_id} className="resource-card__file">
           <span>
-            <span>{file.file_name}</span>
+            <span title={file.file_name}>{file.file_name}</span>
             <small title={file.file_id}>{file.file_id}</small>
           </span>
           <button
@@ -344,7 +344,7 @@ export function KnowledgeCard({
   expanded,
   connected,
   revision,
-  ingestionCompleted,
+  ingestionRevision,
   onToggle
 }: {
   knowledge: Knowledge
@@ -352,7 +352,7 @@ export function KnowledgeCard({
   expanded: boolean
   connected: boolean
   revision: number
-  ingestionCompleted: boolean
+  ingestionRevision: number
   onToggle: () => void
 }): React.JSX.Element {
   const detailsId = useId()
@@ -422,7 +422,7 @@ export function KnowledgeCard({
                 <summary>Files</summary>
                 <KnowledgeFiles
                   name={knowledge.name}
-                  revision={`${revision}:${fileRevision}:${ingestionCompleted}`}
+                  revision={`${revision}:${fileRevision}:${ingestionRevision}`}
                   busy={removing}
                   onRemove={(file) => void removeFile(file)}
                 />

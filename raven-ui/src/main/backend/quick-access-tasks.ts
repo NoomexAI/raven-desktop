@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { randomUUID } from 'node:crypto'
 import {
   taskIsActive,
   type OperationEvent,
@@ -27,7 +28,7 @@ export function createQuickAccessTasks(
   run: (
     section: QuickAccessSection,
     submit: () => Promise<{ operation_id: string }>,
-    details?: Pick<QuickAccessTask, 'knowledge' | 'filename'>
+    details?: Pick<QuickAccessTask, 'knowledge' | 'sourcePath'>
   ) => Promise<void>
   cancel: (section: QuickAccessSection) => Promise<void>
 } {
@@ -156,7 +157,13 @@ export function createQuickAccessTasks(
         throw new Error('A task is already running in this section.')
       streams[section]?.abort()
       delete operations[section]
-      update(section, { ...details, status: 'starting', cancelling: false })
+      update(section, {
+        ...details,
+        id: randomUUID(),
+        startedAt: new Date().toISOString(),
+        status: 'starting',
+        cancelling: false
+      })
       try {
         const { operation_id: id } = await submit()
         operations[section] = id

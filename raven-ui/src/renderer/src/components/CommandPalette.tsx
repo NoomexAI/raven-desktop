@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 export function CommandPalette({
   commands
@@ -6,6 +6,7 @@ export function CommandPalette({
   commands: ReadonlyMap<string, () => void>
 }): React.JSX.Element {
   const listId = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -14,7 +15,17 @@ export function CommandPalette({
   const expanded = focused && matches.length > 0
   const activeCommand = matches[activeIndex]
 
+  useEffect(
+    () =>
+      window.api.onFocusCommandPalette(() => {
+        input.current?.focus()
+        setFocused(true)
+      }),
+    []
+  )
+
   function runCommand(name: string): void {
+    input.current?.blur()
     commands.get(name)?.()
     setQuery('')
     setActiveIndex(0)
@@ -36,6 +47,7 @@ export function CommandPalette({
           <path d="m12 12 4.5 4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
         <input
+          ref={input}
           role="combobox"
           aria-label="Command"
           aria-autocomplete="list"

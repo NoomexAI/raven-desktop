@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ravenIcon from '../../../resources/icon.svg'
 import { useBackendStatus } from './backend/useBackendStatus'
+import { useIngestionQueue } from './backend/useIngestionQueue'
 import { useModels } from './backend/useModels'
 import { CommandPalette } from './components/CommandPalette'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
+import { StatusHistory } from './components/StatusHistory'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
 const navigationItems = ['Conversations', 'Search', 'Library', 'Settings', 'Help'] as const
@@ -16,25 +18,31 @@ const navigationIcons: Record<(typeof navigationItems)[number], string> = {
   Settings: 'M3 5h14 M3 10h14 M3 15h14 M7 3v4 M13 8v4 M8 13v4',
   Help: 'M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z M8 7.5a2 2 0 1 1 3.1 1.7c-.8.5-1.1 1-1.1 1.8 M10 13.8h.01'
 }
-const panelMinWidth = 160
+const panelMinWidth = 170
 const panelMaxWidth = 440
-const panelInitialWidth = 250
+const panelDefaultWidthRatio = 0.24
+const leftPanelInitialWidth = 264
+const panelMaxWidthRatio = 0.38
+const navigationRailWidth = 48
+const panelDividerWidth = 1
 const panelResizeStep = 16
 
 function PanelResizeHandle({
   side,
   width,
+  maxWidth,
   onResize
 }: {
   side: 'left' | 'right'
   width: number
+  maxWidth: number
   onResize: (width: number) => void
 }): React.JSX.Element {
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null)
   const direction = side === 'left' ? 1 : -1
 
   function resize(nextWidth: number): void {
-    onResize(Math.max(panelMinWidth, Math.min(panelMaxWidth, nextWidth)))
+    onResize(Math.max(panelMinWidth, Math.min(maxWidth, nextWidth)))
   }
 
   return (
@@ -45,7 +53,7 @@ function PanelResizeHandle({
       aria-controls={`${side}-panel`}
       aria-orientation="vertical"
       aria-valuemin={panelMinWidth}
-      aria-valuemax={panelMaxWidth}
+      aria-valuemax={maxWidth}
       aria-valuenow={width}
       tabIndex={0}
       onPointerDown={(event) => {
@@ -74,7 +82,7 @@ function PanelResizeHandle({
           ArrowLeft: width - direction * panelResizeStep,
           ArrowRight: width + direction * panelResizeStep,
           Home: panelMinWidth,
-          End: panelMaxWidth
+          End: maxWidth
         }
         const nextWidth = widths[event.key]
         if (nextWidth === undefined) return
@@ -103,17 +111,43 @@ function PanelIcon({ side }: { side: 'left' | 'right' }): React.JSX.Element {
   )
 }
 
+function StatusActivityIcon(): React.JSX.Element {
+  return <span className="status-bar__activity" aria-hidden="true" />
+}
+
 function App(): React.JSX.Element {
   const backend = useBackendStatus()
   const models = useModels(backend.state === 'connected')
+  const ingestionQueue = useIngestionQueue()
+  const ingesting =
+    ingestionQueue.mode === 'running' ||
+    ingestionQueue.items.some(
+      ({ id, status }) => id === ingestionQueue.activeId && status === 'running'
+    )
+  const checkingModels = models.checking || (!models.status && !models.error)
   const usesTrafficLights = navigator.platform.startsWith('Mac')
   const [leftPanelOpen, setLeftPanelOpen] = useState(true)
   const [rightPanelOpen, setRightPanelOpen] = useState(true)
-  const [leftPanelWidth, setLeftPanelWidth] = useState(panelInitialWidth)
-  const [rightPanelWidth, setRightPanelWidth] = useState(panelInitialWidth)
+  const [windowWidth, setWindowWidth] = useState(() => window.innerWidth)
+  const [leftPanelOverride, setLeftPanelWidth] = useState<number>()
+  const [rightPanelOverride, setRightPanelWidth] = useState<number>()
   const [activeView, setActiveView] = useState<(typeof navigationItems)[number]>(navigationItems[0])
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('Models')
   const isFullPage = activeView === 'Settings' || activeView === 'Help'
+  const defaultPanelWidth = Math.max(panelMinWidth, windowWidth * panelDefaultWidthRatio)
+  const maxPanelWidth = Math.min(
+    Math.max(panelMaxWidth, defaultPanelWidth),
+    windowWidth * panelMaxWidthRatio
+  )
+  const leftPanelWidth = Math.min(leftPanelOverride ?? leftPanelInitialWidth, maxPanelWidth)
+  const rightPanelWidth = Math.min(rightPanelOverride ?? defaultPanelWidth, maxPanelWidth)
+
+  useEffect(() => {
+    const updateWidth = (): void => setWindowWidth(window.innerWidth)
+    window.addEventListener('resize', updateWidth)
+    updateWidth()
+    return () => window.removeEventListener('resize', updateWidth)
+  }, [])
 
   function openModels(): void {
     setSettingsSection('Models')
@@ -135,11 +169,13 @@ function App(): React.JSX.Element {
             </div>
           </div>
           <CommandPalette
-            commands={new Map([
-              ['/qaccess', () => void window.api.openQuickAccess()],
-              ['/models', () => void window.api.openQuickAccess('models')],
-              ['/ingest', () => void window.api.openQuickAccess('ingestion')]
-            ])}
+            commands={
+              new Map([
+                ['/qaccess', () => void window.api.openQuickAccess()],
+                ['/models', () => void window.api.openQuickAccess('models')],
+                ['/ingest', () => void window.api.openQuickAccess('ingestion')]
+              ])
+            }
           />
           {!isFullPage && (
             <div className="title-bar__panels" role="group" aria-label="Panel controls">
@@ -169,7 +205,15 @@ function App(): React.JSX.Element {
           )}
         </div>
       </header>
-      <div className="workbench">
+      <div
+        className="workbench"
+        style={
+          {
+            '--navigation-rail-width': `${navigationRailWidth}px`,
+            '--panel-divider-width': `${panelDividerWidth}px`
+          } as React.CSSProperties
+        }
+      >
         <nav className="navigation-rail" aria-label="Workspace tools">
           {navigationItems.map((item) => (
             <button
@@ -184,7 +228,7 @@ function App(): React.JSX.Element {
               onClick={() => {
                 setActiveView(item)
                 if (item === 'Conversations' || item === 'Search' || item === 'Library') {
-                  setLeftPanelOpen(true)
+                  setLeftPanelOpen((open) => item !== activeView || !open)
                 }
               }}
             >
@@ -220,65 +264,100 @@ function App(): React.JSX.Element {
             <aside
               id="left-panel"
               className="side-panel side-panel--left"
-              style={{ width: leftPanelWidth }}
+              style={{ '--panel-width': `${leftPanelWidth}px` } as React.CSSProperties}
               aria-label={activeView}
-              hidden={!leftPanelOpen}
+              data-open={leftPanelOpen}
+              inert={!leftPanelOpen}
             >
-              {leftPanelOpen && activeView === 'Conversations' && (
-                <ConversationsPanel connected={backend.state === 'connected'} />
-              )}
-              {leftPanelOpen && activeView === 'Library' && (
-                <LibraryPanel connected={backend.state === 'connected'} />
-              )}
-              {activeView === 'Search' && <h2>Search</h2>}
+              <div className="side-panel__content">
+                {activeView === 'Conversations' && (
+                  <ConversationsPanel connected={backend.state === 'connected'} />
+                )}
+                {activeView === 'Library' && (
+                  <LibraryPanel connected={backend.state === 'connected'} />
+                )}
+                {activeView === 'Search' && <h2>Search</h2>}
+              </div>
             </aside>
             {leftPanelOpen && (
-              <PanelResizeHandle side="left" width={leftPanelWidth} onResize={setLeftPanelWidth} />
+              <PanelResizeHandle
+                side="left"
+                width={leftPanelWidth}
+                maxWidth={maxPanelWidth}
+                onResize={setLeftPanelWidth}
+              />
             )}
             <main className="workspace" aria-label="Workspace" />
             {rightPanelOpen && (
               <PanelResizeHandle
                 side="right"
                 width={rightPanelWidth}
+                maxWidth={maxPanelWidth}
                 onResize={setRightPanelWidth}
               />
             )}
             <aside
               id="right-panel"
               className="side-panel side-panel--right"
-              style={{ width: rightPanelWidth }}
+              style={{ '--panel-width': `${rightPanelWidth}px` } as React.CSSProperties}
               aria-label="Details"
-              hidden={!rightPanelOpen}
+              data-open={rightPanelOpen}
+              inert={!rightPanelOpen}
             >
-              <h2>Details</h2>
+              <div className="side-panel__content">
+                <h2>Details</h2>
+              </div>
             </aside>
           </>
         )}
       </div>
-      <footer className="status-bar" role="status" aria-label="Application status">
-        {backend.state === 'starting' && <span>Starting RAVEN…</span>}
-        {backend.state === 'connected' && <span>Backend connected</span>}
-        {backend.state === 'connected' && (
-          <button
-            className="status-bar__models"
-            type="button"
-            title="Open model settings"
-            onClick={openModels}
-          >
-            {models.applying
-              ? 'Configuring models…'
-              : models.status
-                ? models.status.models_loaded
-                  ? 'Models ready'
-                  : 'Models not configured'
-                : models.error
-                  ? 'Model status unavailable'
-                  : 'Checking models…'}
-          </button>
-        )}
-        {backend.state === 'unavailable' && (
-          <span title={backend.message}>Backend unavailable. {backend.message}</span>
-        )}
+      <footer className="status-bar">
+        <div className="status-bar__statuses" role="status" aria-label="Application status">
+          {backend.state === 'starting' && (
+            <div className="status-bar__item">
+              <StatusActivityIcon />
+              <span>Starting RAVEN…</span>
+            </div>
+          )}
+          {backend.state === 'connected' && <span>Backend connected</span>}
+          {backend.state === 'connected' && (
+            <button
+              className="status-bar__models"
+              type="button"
+              title="Open model settings"
+              onClick={openModels}
+            >
+              {(models.applying || checkingModels) && <StatusActivityIcon />}
+              {models.applying
+                ? 'Configuring models…'
+                : models.status
+                  ? models.status.models_loaded
+                    ? 'Models ready'
+                    : 'Models not configured'
+                  : models.error
+                    ? 'Model status unavailable'
+                    : 'Checking models…'}
+            </button>
+          )}
+          {backend.state === 'connected' && ingesting && (
+            <div className="status-bar__item status-bar__ingestion">
+              <StatusActivityIcon />
+              <span>
+                {ingestionQueue.mode === 'cancelling'
+                  ? 'Cancelling ingestion…'
+                  : ingestionQueue.mode === 'paused'
+                    ? 'Pausing ingestion…'
+                    : 'Ingesting files…'}
+              </span>
+            </div>
+          )}
+          {backend.state === 'unavailable' && (
+            <span title={backend.message}>Backend unavailable. {backend.message}</span>
+          )}
+        </div>
+        <StatusHistory
+          sidebarWidth={navigationRailWidth + leftPanelInitialWidth + panelDividerWidth}
+        />
       </footer>
     </>
   )

@@ -156,9 +156,14 @@ export function ModelsPage({
         </div>
         <div className="models-page__actions">
           <p role="status">
-            {status?.models_loaded && status.models.llm && status.models.embedding
-              ? `Active: ${status.models.llm.model} · ${status.models.embedding.model}`
-              : 'No active model pair'}
+            {status?.models_loaded && status.models.llm && status.models.embedding ? (
+              <>
+                <strong className="models-page__active-label">Active</strong>{' '}
+                {status.models.llm.model} · {status.models.embedding.model}
+              </>
+            ) : (
+              'No active model pair'
+            )}
           </p>
           {applying ? (
             <button

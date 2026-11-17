@@ -1,0 +1,97 @@
+.status-bar__history {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.status-bar__history-button,
+.status-history__operations button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.status-bar__history-button {
+  padding: 3px 6px;
+}
+
+.status-bar__history-button:is(:hover, [aria-expanded='true']),
+.status-history__operations button:is(:hover, [aria-current='true']) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.status-history {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 100%;
+  display: grid;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.status-history__resize {
+  position: absolute;
+  z-index: 1;
+  inset: -4px 0 auto;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.status-history__resize:is(:hover, :active, :focus-visible) {
+  outline: none;
+  background: linear-gradient(var(--color-resize-highlight), var(--color-resize-highlight)) center /
+    100% 2px no-repeat;
+}
+
+.status-history__operations,
+.status-history__details {
+  min-height: 0;
+  overflow: auto;
+}
+
+.status-history__operations {
+  padding: 8px;
+  border-inline-end: 1px solid var(--color-border);
+  background: var(--color-panel);
+}
+
+.status-history__operations button {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 5px 8px;
+  text-align: start;
+}
+
+.status-history__operations :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-history__operations small,
+.status-history__summary {
+  opacity: 0.72;
+}
+
+.status-history__details {
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+
+.status-history__details h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.status-history__summary {
+  margin-bottom: 6px;
+}
+
+.status-history__details [role='alert'] {
+  color: light-dark(#a32626, #ff9999);
+}

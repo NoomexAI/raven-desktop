@@ -10,7 +10,11 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  onFocusCommandPalette: (listener) => subscribe(backendChannels.focusCommandPalette, listener),
+  onToggleStatusHistory: (listener) => subscribe(backendChannels.toggleStatusHistory, listener),
   getStatus: () => ipcRenderer.invoke(backendChannels.status),
+  getStatusHistory: () => ipcRenderer.invoke(backendChannels.statusHistory),
+  onStatusHistory: (listener) => subscribe(backendChannels.statusHistoryChanged, listener),
   getModelStatus: () => ipcRenderer.invoke(backendChannels.modelStatus),
   listOllamaModels: () => ipcRenderer.invoke(backendChannels.ollamaModels),
   getLiteLLMCatalog: () => ipcRenderer.invoke(backendChannels.liteLLMCatalog),
@@ -35,9 +39,16 @@ const api: BackendApi = {
   deleteConversation: (id) => ipcRenderer.invoke(backendChannels.deleteConversation, id),
   listKnowledges: () => ipcRenderer.invoke(backendChannels.knowledges),
   listKnowledgeFiles: (name) => ipcRenderer.invoke(backendChannels.knowledgeFiles, name),
-  pickKnowledgeFile: () => ipcRenderer.invoke(backendChannels.pickKnowledgeFile),
-  ingestKnowledgeFile: (name, selectionId) =>
-    ipcRenderer.invoke(backendChannels.ingestKnowledgeFile, name, selectionId),
+  pickKnowledgeFiles: () => ipcRenderer.invoke(backendChannels.pickKnowledgeFiles),
+  enqueueIngestion: (name, selectionIds, start) =>
+    ipcRenderer.invoke(backendChannels.enqueueIngestion, name, selectionIds, start),
+  getIngestionQueue: () => ipcRenderer.invoke(backendChannels.ingestionQueue),
+  onIngestionQueue: (listener) => subscribe(backendChannels.ingestionQueueChanged, listener),
+  startIngestionQueue: () => ipcRenderer.invoke(backendChannels.startIngestionQueue),
+  pauseIngestionQueue: () => ipcRenderer.invoke(backendChannels.pauseIngestionQueue),
+  cancelIngestionQueue: () => ipcRenderer.invoke(backendChannels.cancelIngestionQueue),
+  clearIngestionHistory: (knowledge) =>
+    ipcRenderer.invoke(backendChannels.clearIngestionHistory, knowledge),
   removeKnowledgeFile: (name, fileId) =>
     ipcRenderer.invoke(backendChannels.removeKnowledgeFile, name, fileId),
   createKnowledge: (name, summary) =>

@@ -72,6 +72,23 @@
   overflow-wrap: anywhere;
 }
 
+.models-page__active-label {
+  margin-inline-end: 4px;
+  color: light-dark(#168049, #a3e8bd);
+  font-weight: 700;
+}
+
+.models-page__active-label::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  vertical-align: 0.12em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .models-page :is(button:not(.model-select__option), input, textarea) {
   min-width: 0;
   padding: 6px 8px;
