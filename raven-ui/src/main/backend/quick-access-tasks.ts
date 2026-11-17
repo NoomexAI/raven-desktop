@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import {
   taskIsActive,
   type OperationEvent,
-  type QuickAccessSection,
+  type QuickAccessTaskSection,
   type QuickAccessTask,
   type QuickAccessTasks
 } from '../../shared/backend'
@@ -26,22 +26,22 @@ export function createQuickAccessTasks(
 ): {
   snapshot: () => QuickAccessTasks
   run: (
-    section: QuickAccessSection,
+    section: QuickAccessTaskSection,
     submit: () => Promise<{ operation_id: string }>,
     details?: Pick<QuickAccessTask, 'knowledge' | 'sourcePath'>
   ) => Promise<void>
-  cancel: (section: QuickAccessSection) => Promise<void>
+  cancel: (section: QuickAccessTaskSection) => Promise<void>
 } {
   const tasks: QuickAccessTasks = {}
-  const operations: Partial<Record<QuickAccessSection, string>> = {}
-  const streams: Partial<Record<QuickAccessSection, AbortController>> = {}
+  const operations: Partial<Record<QuickAccessTaskSection, string>> = {}
+  const streams: Partial<Record<QuickAccessTaskSection, AbortController>> = {}
 
-  function update(section: QuickAccessSection, task: QuickAccessTask): void {
+  function update(section: QuickAccessTaskSection, task: QuickAccessTask): void {
     tasks[section] = task
     publish(tasks)
   }
 
-  function record(section: QuickAccessSection, operation: Operation): void {
+  function record(section: QuickAccessTaskSection, operation: Operation): void {
     const task = tasks[section]
     if (!taskIsActive(task) || !task) return
     const next = { ...task, status: operation.status, statusError: undefined }
@@ -55,7 +55,7 @@ export function createQuickAccessTasks(
     if (next.status !== task.status || task.statusError) update(section, next)
   }
 
-  async function sendCancel(section: QuickAccessSection, id: string): Promise<void> {
+  async function sendCancel(section: QuickAccessTaskSection, id: string): Promise<void> {
     try {
       const operation = await stop(id)
       if (operations[section] === id) record(section, operation)
@@ -71,7 +71,7 @@ export function createQuickAccessTasks(
     }
   }
 
-  function fail(section: QuickAccessSection, error: unknown): void {
+  function fail(section: QuickAccessTaskSection, error: unknown): void {
     const task = tasks[section]
     if (!task || !taskIsActive(task)) return
     update(section, {
@@ -82,7 +82,7 @@ export function createQuickAccessTasks(
     })
   }
 
-  async function track(section: QuickAccessSection, id: string): Promise<void> {
+  async function track(section: QuickAccessTaskSection, id: string): Promise<void> {
     let failures = 0
     while (operations[section] === id && taskIsActive(tasks[section])) {
       try {
@@ -113,7 +113,7 @@ export function createQuickAccessTasks(
   }
 
   async function trackEvents(
-    section: QuickAccessSection,
+    section: QuickAccessTaskSection,
     id: string,
     signal: AbortSignal
   ): Promise<void> {

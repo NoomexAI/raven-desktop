@@ -20,6 +20,7 @@ import { createQuickAccessTasks } from './quick-access-tasks'
 import { readOperationEvents } from './operation-events'
 import { createIngestionQueue } from './ingestion-queue'
 import type { createStatusHistory } from './status-history'
+import type { createAppearancePreferences } from '../appearance'
 
 const operationStatusTimeout = 60_000
 
@@ -31,7 +32,8 @@ export function registerBackendIpc(
     close: () => void
     route: () => QuickAccessRoute
   },
-  history: ReturnType<typeof createStatusHistory>
+  history: ReturnType<typeof createStatusHistory>,
+  appearance: ReturnType<typeof createAppearancePreferences>
 ): void {
   const quickAccessUrl = new URL(rendererUrl)
   quickAccessUrl.hash = 'quick-access'
@@ -102,7 +104,12 @@ export function registerBackendIpc(
     }
   })
   handle(backendChannels.openQuickAccess, (section, knowledge) => {
-    if (section !== undefined && section !== 'models' && section !== 'ingestion') {
+    if (
+      section !== undefined &&
+      section !== 'models' &&
+      section !== 'ingestion' &&
+      section !== 'themes'
+    ) {
       throw new Error('Unknown Quick Access section.')
     }
     if (knowledge !== undefined) knowledgeFilesPath(knowledge)
@@ -155,6 +162,11 @@ export function registerBackendIpc(
     return items
   }
 
+  handle(backendChannels.appearance, appearance.get)
+  handle(backendChannels.setAppearance, appearance.set)
+  handle(backendChannels.setThemeWeight, appearance.setWeight)
+  handle(backendChannels.createTheme, appearance.createTheme)
+  handle(backendChannels.deleteTheme, appearance.deleteTheme)
   handle(backendChannels.status, () => server.status)
   handle(backendChannels.statusHistory, history.snapshot)
   handle(backendChannels.modelStatus, async () => {

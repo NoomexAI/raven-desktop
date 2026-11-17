@@ -29,6 +29,7 @@
   display: grid;
   border-top: 1px solid var(--color-border);
   background: var(--color-background);
+  box-shadow: 0 -8px 16px -8px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 60%));
 }
 
 .status-history__resize {

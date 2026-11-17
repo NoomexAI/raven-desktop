@@ -10,6 +10,13 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  getAppearance: () => ipcRenderer.invoke(backendChannels.appearance),
+  setAppearance: (value) => ipcRenderer.invoke(backendChannels.setAppearance, value),
+  setThemeWeight: (weight) => ipcRenderer.invoke(backendChannels.setThemeWeight, weight),
+  createTheme: (value, overwriteId) =>
+    ipcRenderer.invoke(backendChannels.createTheme, value, overwriteId),
+  deleteTheme: (id) => ipcRenderer.invoke(backendChannels.deleteTheme, id),
+  onAppearanceChanged: (listener) => subscribe(backendChannels.appearanceChanged, listener),
   onFocusCommandPalette: (listener) => subscribe(backendChannels.focusCommandPalette, listener),
   onToggleStatusHistory: (listener) => subscribe(backendChannels.toggleStatusHistory, listener),
   getStatus: () => ipcRenderer.invoke(backendChannels.status),

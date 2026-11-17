@@ -1,4 +1,12 @@
+import type { Appearance, AppearanceSelection, ThemeDraft } from './appearance'
+
 export const backendChannels = {
+  appearance: 'desktop:appearance',
+  setAppearance: 'desktop:set-appearance',
+  setThemeWeight: 'desktop:set-theme-weight',
+  createTheme: 'desktop:create-theme',
+  deleteTheme: 'desktop:delete-theme',
+  appearanceChanged: 'desktop:appearance-changed',
   focusCommandPalette: 'desktop:focus-command-palette',
   toggleStatusHistory: 'desktop:toggle-status-history',
   status: 'backend:status',
@@ -78,7 +86,8 @@ export type KnowledgeFile = {
 
 export type KnowledgeFileSelection = { id: string; path: string }
 
-export type QuickAccessSection = 'models' | 'ingestion'
+export type QuickAccessTaskSection = 'models' | 'ingestion'
+export type QuickAccessSection = QuickAccessTaskSection | 'themes'
 export type QuickAccessRoute = { section: QuickAccessSection; knowledge?: string; revision: number }
 export type OperationEvent = {
   id: string
@@ -108,7 +117,7 @@ export type QuickAccessTask = {
 }
 export type StatusHistoryEntry = {
   id: string
-  kind: 'startup' | QuickAccessSection
+  kind: 'startup' | QuickAccessTaskSection
   label: string
   knowledge?: string
   startedAt: string
@@ -117,7 +126,7 @@ export type StatusHistoryEntry = {
   error?: string
   eventsUnavailable?: boolean
 }
-export type QuickAccessTasks = Partial<Record<QuickAccessSection, QuickAccessTask>>
+export type QuickAccessTasks = Partial<Record<QuickAccessTaskSection, QuickAccessTask>>
 
 export type IngestionQueueItem = {
   id: string
@@ -139,6 +148,12 @@ export function taskIsActive(task?: QuickAccessTask): boolean {
 }
 
 export interface BackendApi {
+  getAppearance(): Promise<Appearance>
+  setAppearance(value: AppearanceSelection): Promise<Appearance>
+  setThemeWeight(weight: number): Promise<Appearance>
+  createTheme(value: ThemeDraft, overwriteId?: string): Promise<Appearance>
+  deleteTheme(id: string): Promise<Appearance>
+  onAppearanceChanged(listener: (value: Appearance) => void): () => void
   onFocusCommandPalette(listener: () => void): () => void
   onToggleStatusHistory(listener: () => void): () => void
   getStatus(): Promise<BackendStatus>
@@ -155,7 +170,7 @@ export interface BackendApi {
   onQuickAccessRoute(listener: (route: QuickAccessRoute) => void): () => void
   getQuickAccessTasks(): Promise<QuickAccessTasks>
   onQuickAccessTasks(listener: (tasks: QuickAccessTasks) => void): () => void
-  cancelQuickAccessTask(section: QuickAccessSection): Promise<void>
+  cancelQuickAccessTask(section: QuickAccessTaskSection): Promise<void>
   listConversations(): Promise<Conversation[]>
   createConversation(knowledgeName?: string): Promise<Conversation>
   setConversationPinned(id: string, pinned: boolean): Promise<Conversation>

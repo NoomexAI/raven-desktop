@@ -4,9 +4,10 @@ import { useBackendStatus } from '../backend/useBackendStatus'
 import { useModels } from '../backend/useModels'
 import { IngestionPage } from './IngestionPage'
 import { ModelsPage } from './ModelsPage'
+import { ThemesPage } from './ThemesPage'
 import './quick-access.css'
 
-const sections = { models: 'Models', ingestion: 'Ingestion' } as const
+const sections = { models: 'Models', ingestion: 'Ingestion', themes: 'Themes' } as const
 
 export function QuickAccess(): React.JSX.Element {
   const connected = useBackendStatus().state === 'connected'
@@ -74,6 +75,9 @@ export function QuickAccess(): React.JSX.Element {
               initialKnowledge={ingestion?.knowledge}
               connected={connected}
             />
+          </div>
+          <div hidden={section !== 'themes'}>
+            <ThemesPage manageThemes={false} />
           </div>
         </main>
       </div>

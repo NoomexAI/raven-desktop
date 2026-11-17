@@ -250,6 +250,7 @@ function App(): React.JSX.Element {
         </nav>
         {activeView === 'Settings' ? (
           <SettingsPage
+            sidebarWidth={leftPanelInitialWidth}
             section={settingsSection}
             onSelect={setSettingsSection}
             connected={backend.state === 'connected'}

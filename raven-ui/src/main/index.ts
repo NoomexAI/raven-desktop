@@ -8,6 +8,8 @@ import { registerBackendIpc } from './backend/ipc'
 import { createStatusHistory } from './backend/status-history'
 import { backendChannels, type QuickAccessRoute, type QuickAccessSection } from '../shared/backend'
 import { configureDevelopmentPaths } from './development-paths'
+import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
+import { createAppearancePreferences } from './appearance'
 
 const projectRoot = join(app.getAppPath(), '..')
 if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
@@ -32,10 +34,13 @@ const backend = new RavenProcess((status) => {
     window.webContents.send(backendChannels.statusChanged, status)
   }
 })
-const windowColors = {
-  light: { background: '#ffffff', titleBar: '#f7f7f7', text: '#121212' },
-  dark: { background: '#1a1a1a', titleBar: '#222222', text: '#ededed' }
-}
+const appearance = createAppearancePreferences((settings) => {
+  nativeTheme.themeSource = settings.mode
+  updateWindowTheme()
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(backendChannels.appearanceChanged, settings)
+  }
+})
 let quickAccessWindow: BrowserWindow | undefined
 let quickAccessRoute: QuickAccessRoute = { section: 'models', revision: 0 }
 
@@ -110,13 +115,28 @@ function getWindowTheme(): {
   backgroundColor: string
   titleBarOverlay: { color: string; symbolColor: string; height: number }
 } {
-  const colors = nativeTheme.shouldUseDarkColors ? windowColors.dark : windowColors.light
+  const settings = appearance.get()
+  const theme = blendTheme(
+    findTheme(settings, settings.theme) ?? appearanceThemes.raven,
+    settings.weight
+  )
+  const colors = nativeTheme.shouldUseDarkColors ? theme.dark : theme.light
   return {
     backgroundColor: colors.background,
     titleBarOverlay: {
-      color: colors.titleBar,
+      color: colors['background-soft'],
       symbolColor: colors.text,
       height: titleBarHeight
+    }
+  }
+}
+
+function updateWindowTheme(): void {
+  const { backgroundColor, titleBarOverlay } = getWindowTheme()
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.setBackgroundColor(backgroundColor)
+    if (window !== quickAccessWindow && process.platform !== 'darwin') {
+      window.setTitleBarOverlay(titleBarOverlay)
     }
   }
 }
@@ -165,6 +185,8 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  const appearanceDirectory = app.isPackaged ? app.getPath('userData') : join(projectRoot, '.raven')
+  appearance.load(join(appearanceDirectory, 'appearance.json'))
   const menu = Menu.getApplicationMenu() ?? new Menu()
   const viewMenu = menu.items.find(
     (item) => item.role === 'viewMenu' || item.label === 'View'
@@ -199,7 +221,8 @@ app.whenReady().then(() => {
       close: closeQuickAccess,
       route: () => quickAccessRoute
     },
-    statusHistory
+    statusHistory,
+    appearance
   )
   const python =
     process.env.RAVEN_PYTHON ??
@@ -230,15 +253,7 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  nativeTheme.on('updated', () => {
-    const { backgroundColor, titleBarOverlay } = getWindowTheme()
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.setBackgroundColor(backgroundColor)
-      if (window !== quickAccessWindow && process.platform !== 'darwin') {
-        window.setTitleBarOverlay(titleBarOverlay)
-      }
-    }
-  })
+  nativeTheme.on('updated', updateWindowTheme)
 
   createWindow()
 

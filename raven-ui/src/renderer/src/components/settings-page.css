@@ -1,6 +1,5 @@
 .workspace.settings-page {
   display: grid;
-  grid-template-columns: min(188px, 34%) minmax(0, 1fr);
   overflow: hidden;
 }
 
