@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { errorMessage } from '../backend/errorMessage'
 import { SearchFieldFilter, type SearchFieldFilterValue } from './SearchFieldFilter'
+import { ResourceCreationDialog } from './ResourceCreationDialog'
 
 type SearchField = Exclude<SearchFieldFilterValue, 'all'>
 export type ResourceSearchTerms = Record<SearchField, readonly string[]>
@@ -25,6 +26,7 @@ type ResourcePanelProps<T> = {
     revision: number
   }) => ReactNode
   fields: ReactNode
+  createInDialog?: boolean
 }
 
 export function ResourcePanel<T>({
@@ -38,7 +40,8 @@ export function ResourcePanel<T>({
   identify,
   searchFields,
   renderList,
-  fields
+  fields,
+  createInDialog = false
 }: ResourcePanelProps<T>): React.JSX.Element {
   const [items, setItems] = useState<T[]>([])
   const [selection, setSelection] = useState<string>()
@@ -104,7 +107,7 @@ export function ResourcePanel<T>({
   }, [searchOpen])
 
   useEffect(() => {
-    if (!formOpen || creating) return
+    if (!formOpen || creating || createInDialog) return
 
     function dismissOutside(event: Event): void {
       const target = event.target
@@ -123,7 +126,7 @@ export function ResourcePanel<T>({
       document.removeEventListener('pointerdown', dismissOutside, true)
       document.removeEventListener('focusin', dismissOutside)
     }
-  }, [formOpen, creating])
+  }, [formOpen, creating, createInDialog])
 
   useEffect(() => {
     if (!connected) return
@@ -274,30 +277,59 @@ export function ResourcePanel<T>({
           })
         }
       >
-        {formOpen && (
-          <form
-            ref={formRef}
-            className="resource-panel__form"
-            onSubmit={(event) => void submit(event)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || creating) return
-              event.preventDefault()
-              setFormOpen(false)
-              createButtonRef.current?.focus()
-            }}
-          >
-            <fieldset disabled={creating || !connected}>
-              {fields}
-              <div className="resource-panel__form-actions">
-                <button type="button" onClick={() => setFormOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit">{creating ? 'Creating…' : 'Create'}</button>
-              </div>
-            </fieldset>
-            {createError && <p role="alert">{createError}</p>}
-          </form>
-        )}
+        {formOpen &&
+          (createInDialog ? (
+            <ResourceCreationDialog
+              title={`Create ${resource}`}
+              creating={creating}
+              onClose={() => {
+                setFormOpen(false)
+                createButtonRef.current?.focus()
+              }}
+            >
+              <form className="resource-panel__form" onSubmit={(event) => void submit(event)}>
+                <fieldset disabled={creating || !connected}>
+                  {fields}
+                  <div className="resource-panel__form-actions">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormOpen(false)
+                        createButtonRef.current?.focus()
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit">{creating ? 'Creating…' : `Create ${resource}`}</button>
+                  </div>
+                </fieldset>
+                {createError && <p role="alert">{createError}</p>}
+              </form>
+            </ResourceCreationDialog>
+          ) : (
+            <form
+              ref={formRef}
+              className="resource-panel__form"
+              onSubmit={(event) => void submit(event)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || creating) return
+                event.preventDefault()
+                setFormOpen(false)
+                createButtonRef.current?.focus()
+              }}
+            >
+              <fieldset disabled={creating || !connected}>
+                {fields}
+                <div className="resource-panel__form-actions">
+                  <button type="button" onClick={() => setFormOpen(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit">{creating ? 'Creating…' : 'Create'}</button>
+                </div>
+              </fieldset>
+              {createError && <p role="alert">{createError}</p>}
+            </form>
+          ))}
         {createNotice && (
           <p className="resource-panel__message" role="status">
             {createNotice}

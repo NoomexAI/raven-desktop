@@ -67,7 +67,7 @@ export function QuickAccess(): React.JSX.Element {
         <main aria-labelledby="quick-access-section">
           <h2 id="quick-access-section">{sections[section]}</h2>
           <div hidden={section !== 'models'}>
-            <ModelsPage connected={connected} configuration={configuration} />
+            <ModelsPage connected={connected} configuration={configuration} layout="rows" />
           </div>
           <div hidden={section !== 'ingestion'}>
             <IngestionPage

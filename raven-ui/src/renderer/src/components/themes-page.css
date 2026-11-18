@@ -22,7 +22,7 @@
   gap: 16px;
 }
 
-.themes-page__mode label {
+.themes-page__mode .model-select__label {
   font-weight: 600;
 }
 

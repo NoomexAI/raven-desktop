@@ -16,6 +16,7 @@ export function ConversationsPanel({ connected }: { connected: boolean }): React
     <ResourcePanel
       title="Conversations"
       resource="conversation"
+      createInDialog
       connected={connected}
       scrollContent
       onScrollBackToTop={() => setRecentLimit(recentPageSize)}
@@ -120,7 +121,7 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
         summary: item.user_summary,
         createdAt: `${formatResourceDate(item.created_at)} ${item.created_at}`
       })}
-      renderList={({ items, searchTerms, selection, select, revision }) => (
+      renderList={({ items, searchTerms, selection, select, revision, replaceItem, removeItem }) => (
         <ul className="resource-panel__list resource-panel__list--library">
           {items.map((item) => (
             <KnowledgeCard
@@ -134,6 +135,8 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
                 Object.hasOwn(completedByKnowledge, item.name) ? completedByKnowledge[item.name] : 0
               }
               onToggle={() => select(selection === item.name ? undefined : item.name)}
+              onUpdate={replaceItem}
+              onDelete={() => removeItem(item.name)}
             />
           ))}
         </ul>

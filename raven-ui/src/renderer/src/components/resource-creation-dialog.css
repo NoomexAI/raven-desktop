@@ -1,0 +1,29 @@
+.resource-creation-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  margin: auto;
+  padding: 20px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.resource-creation-dialog::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.resource-creation-dialog h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.resource-creation-dialog .resource-panel__form {
+  padding: 0;
+}
+
+.resource-creation-dialog .resource-panel__form-actions {
+  justify-content: end;
+}

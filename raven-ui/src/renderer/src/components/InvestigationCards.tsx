@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import type { Conversation, Knowledge, KnowledgeFile } from '../../../shared/backend'
 import { errorMessage } from '../backend/errorMessage'
+import { ResourceCreationDialog } from './ResourceCreationDialog'
 
 import { formatResourceDate } from './resourceDate'
 import { SearchHighlight } from './SearchHighlight'
@@ -345,7 +346,9 @@ export function KnowledgeCard({
   connected,
   revision,
   ingestionRevision,
-  onToggle
+  onToggle,
+  onUpdate,
+  onDelete
 }: {
   knowledge: Knowledge
   searchTerms: ResourceSearchTerms
@@ -354,10 +357,64 @@ export function KnowledgeCard({
   revision: number
   ingestionRevision: number
   onToggle: () => void
+  onUpdate: (knowledge: Knowledge) => void
+  onDelete: () => void
 }): React.JSX.Element {
   const detailsId = useId()
   const [fileRevision, setFileRevision] = useState(0)
   const [removing, setRemoving] = useState(false)
+  const [editingSummary, setEditingSummary] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [summaryError, setSummaryError] = useState('')
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  function openMenu(event: MouseEvent<HTMLLIElement>): void {
+    const menu = menuRef.current
+    if (!menu || menu.contains(event.target as Node)) return
+    event.preventDefault()
+    if (!connected || saving || removing || editingSummary) return
+    event.currentTarget.querySelector<HTMLButtonElement>('.resource-card__main')?.focus()
+    menu.showPopover()
+    const { width, height } = menu.getBoundingClientRect()
+    const card = event.currentTarget.getBoundingClientRect()
+    menu.style.left = `${Math.max(6, Math.min(event.clientX || card.left, window.innerWidth - width - 6))}px`
+    menu.style.top = `${Math.max(6, Math.min(event.clientY || card.bottom, window.innerHeight - height - 6))}px`
+    menu.querySelector('button')?.focus()
+  }
+
+  async function deleteKnowledge(): Promise<void> {
+    if (
+      !window.confirm(
+        `Delete “${knowledge.name}” and its ingested files? Conversations referencing it will lose access to this source.`
+      )
+    )
+      return
+    setSaving(true)
+    try {
+      await window.api.deleteKnowledge(knowledge.name)
+      onDelete()
+    } catch (failure) {
+      window.alert(errorMessage(failure))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function saveSummary(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (saving || !connected) return
+    const summary = String(new FormData(event.currentTarget).get('summary') ?? '')
+    setSaving(true)
+    setSummaryError('')
+    try {
+      onUpdate(await window.api.updateKnowledgeSummary(knowledge.name, summary))
+      setEditingSummary(false)
+    } catch (failure) {
+      setSummaryError(errorMessage(failure))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function refreshFiles(): void {
     setFileRevision((previous) => previous + 1)
@@ -380,7 +437,7 @@ export function KnowledgeCard({
     (matchesDate(formatResourceDate(knowledge.created_at), searchTerms.createdAt) ||
       matchesDate(knowledge.created_at, searchTerms.createdAt))
   return (
-    <li className="resource-card resource-card--knowledge">
+    <li className="resource-card resource-card--knowledge" onContextMenu={openMenu}>
       <button
         className="resource-card__main resource-card__disclosure"
         type="button"
@@ -423,14 +480,14 @@ export function KnowledgeCard({
                 <KnowledgeFiles
                   name={knowledge.name}
                   revision={`${revision}:${fileRevision}:${ingestionRevision}`}
-                  busy={removing}
+                  busy={removing || saving}
                   onRemove={(file) => void removeFile(file)}
                 />
               </details>
               <button
                 className="resource-card__file-action resource-card__ingest"
                 type="button"
-                disabled={removing}
+                disabled={removing || saving}
                 onClick={() => void window.api.openQuickAccess('ingestion', knowledge.name)}
               >
                 Ingest
@@ -440,6 +497,70 @@ export function KnowledgeCard({
             <p>Backend unavailable.</p>
           ))}
       </div>
+      <div
+        ref={menuRef}
+        popover="auto"
+        className="resource-popup conversation-menu"
+        role="group"
+        aria-label="Knowledge actions"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            menuRef.current?.hidePopover()
+            setSummaryError('')
+            setEditingSummary(true)
+          }}
+        >
+          Edit summary
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            menuRef.current?.hidePopover()
+            void window.api.openQuickAccess('ingestion', knowledge.name)
+          }}
+        >
+          Ingest
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            menuRef.current?.hidePopover()
+            void deleteKnowledge()
+          }}
+        >
+          Delete
+        </button>
+      </div>
+      {editingSummary && (
+        <ResourceCreationDialog
+          title="Edit summary"
+          creating={saving}
+          onClose={() => setEditingSummary(false)}
+        >
+          <form className="resource-panel__form" onSubmit={(event) => void saveSummary(event)}>
+            <fieldset disabled={saving || !connected}>
+              <label>
+                Summary
+                <textarea
+                  name="summary"
+                  defaultValue={knowledge.user_summary}
+                  rows={5}
+                  maxLength={32768}
+                />
+              </label>
+              <div className="resource-panel__form-actions">
+                <button type="button" onClick={() => setEditingSummary(false)}>
+                  Cancel
+                </button>
+                <button type="submit">{saving ? 'Saving…' : 'Save'}</button>
+              </div>
+            </fieldset>
+            {summaryError && <p role="alert">{summaryError}</p>}
+          </form>
+        </ResourceCreationDialog>
+      )}
     </li>
   )
 }

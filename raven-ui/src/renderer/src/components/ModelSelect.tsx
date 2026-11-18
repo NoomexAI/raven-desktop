@@ -52,9 +52,9 @@ export function ModelSelect<T extends string>({
 
   return (
     <div className="model-select">
-      <label htmlFor={id} id={`${id}-label`}>
+      <span className="model-select__label" id={`${id}-label`}>
         {label}
-      </label>
+      </span>
       {name && <input type="hidden" name={name} value={value} />}
       <button
         className="model-select__trigger"

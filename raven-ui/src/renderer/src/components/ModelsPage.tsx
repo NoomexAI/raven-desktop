@@ -44,10 +44,12 @@ function readModel(form: FormData, role: keyof ModelPair): ModelSpecInput {
 
 export function ModelsPage({
   connected,
-  configuration
+  configuration,
+  layout = 'columns'
 }: {
   connected: boolean
   configuration: ModelConfiguration
+  layout?: 'columns' | 'rows'
 }): React.JSX.Element {
   const [catalog, setCatalog] = useState<Catalog>({ state: 'checking' })
   const [revision, setRevision] = useState(0)
@@ -90,7 +92,10 @@ export function ModelsPage({
           : 'Ollama connected · No models installed'
 
   return (
-    <section className="models-page" aria-label="Model configuration">
+    <section
+      className={layout === 'rows' ? 'models-page models-page--rows' : 'models-page'}
+      aria-label="Model configuration"
+    >
       <div className="models-page__header">
         <p role="status">{catalogLabel}</p>
         <button

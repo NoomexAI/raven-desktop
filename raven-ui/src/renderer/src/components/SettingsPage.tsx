@@ -40,7 +40,9 @@ export function SettingsPage({
       </nav>
       <div className="settings-page__content">
         <h2>{section}</h2>
-        {section === 'Models' && <ModelsPage connected={connected} configuration={configuration} />}
+        {section === 'Models' && (
+          <ModelsPage connected={connected} configuration={configuration} layout="rows" />
+        )}
         {section === 'Themes' && <ThemesPage />}
       </div>
     </main>

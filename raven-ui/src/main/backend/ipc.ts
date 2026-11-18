@@ -413,4 +413,14 @@ export function registerBackendIpc(
       body: { name: name.trim(), user_summary: summary.trim() }
     })
   })
+  handle(backendChannels.updateKnowledgeSummary, (name, summary) => {
+    const path = knowledgeFilesPath(name).replace(/\/files$/, '')
+    if (typeof summary !== 'string') throw new Error('Enter a valid summary.')
+    return request<Knowledge>(path, { method: 'PATCH', body: { user_summary: summary } })
+  })
+  handle(backendChannels.deleteKnowledge, async (name) => {
+    const path = knowledgeFilesPath(name).replace(/\/files$/, '')
+    const { operation_id } = await request<{ operation_id: string }>(path, { method: 'DELETE' })
+    await waitForOperation(operation_id, 120_000, 'delete the knowledge')
+  })
 }

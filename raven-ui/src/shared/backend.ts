@@ -40,7 +40,9 @@ export const backendChannels = {
   cancelIngestionQueue: 'backend:cancel-ingestion-queue',
   clearIngestionHistory: 'backend:clear-ingestion-history',
   removeKnowledgeFile: 'backend:remove-knowledge-file',
-  createKnowledge: 'backend:create-knowledge'
+  createKnowledge: 'backend:create-knowledge',
+  updateKnowledgeSummary: 'backend:update-knowledge-summary',
+  deleteKnowledge: 'backend:delete-knowledge'
 } as const
 
 export type BackendStatus =
@@ -194,4 +196,6 @@ export interface BackendApi {
   clearIngestionHistory(knowledge?: string): Promise<void>
   removeKnowledgeFile(name: string, fileId: string): Promise<void>
   createKnowledge(name: string, summary: string): Promise<Knowledge>
+  updateKnowledgeSummary(name: string, summary: string): Promise<Knowledge>
+  deleteKnowledge(name: string): Promise<void>
 }

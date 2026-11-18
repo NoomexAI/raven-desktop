@@ -45,6 +45,9 @@ const api: BackendApi = {
     ipcRenderer.invoke(backendChannels.renameConversation, id, title),
   deleteConversation: (id) => ipcRenderer.invoke(backendChannels.deleteConversation, id),
   listKnowledges: () => ipcRenderer.invoke(backendChannels.knowledges),
+  updateKnowledgeSummary: (name, summary) =>
+    ipcRenderer.invoke(backendChannels.updateKnowledgeSummary, name, summary),
+  deleteKnowledge: (name) => ipcRenderer.invoke(backendChannels.deleteKnowledge, name),
   listKnowledgeFiles: (name) => ipcRenderer.invoke(backendChannels.knowledgeFiles, name),
   pickKnowledgeFiles: () => ipcRenderer.invoke(backendChannels.pickKnowledgeFiles),
   enqueueIngestion: (name, selectionIds, start) =>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Knowledge, KnowledgeFile, RetrievalSelection } from '../../../shared/backend'
 import { errorMessage } from '../backend/errorMessage'
 
-type SelectedSources = Map<string, Set<string> | null>
+type SelectedSources = Map<string, Map<string, string> | null>
 type FileResult = KnowledgeFile[] | string
 
 function ScopeFiles({
@@ -15,8 +15,8 @@ function ScopeFiles({
   knowledge: string
   result?: FileResult
   term: string
-  selection: Set<string> | null | undefined
-  onSelect: (id: string, checked: boolean) => void
+  selection: Map<string, string> | null | undefined
+  onSelect: (id: string, name: string, checked: boolean) => void
 }): React.JSX.Element {
   if (typeof result === 'string') return <p role="alert">{result}</p>
   if (!result) return <p role="status">Loading files…</p>
@@ -33,7 +33,7 @@ function ScopeFiles({
               type="checkbox"
               checked={selection === null || (selection?.has(file_id) ?? false)}
               disabled={selection === null}
-              onChange={(event) => onSelect(file_id, event.currentTarget.checked)}
+              onChange={(event) => onSelect(file_id, file_name, event.currentTarget.checked)}
             />
             <span title={file_name}>{file_name}</span>
           </label>
@@ -142,8 +142,8 @@ function ScopeSources({
             <label>
               <input
                 type="checkbox"
-                  checked={all || selected.get(name) === null}
-                  disabled={all}
+                checked={all || selected.get(name) === null}
+                disabled={all}
                 onChange={(event) => {
                   const checked = event.currentTarget.checked
                   setSelected((current) => {
@@ -172,13 +172,13 @@ function ScopeSources({
                   knowledge={name}
                   result={results.get(name)}
                   term={nameMatches ? '' : term}
-                    selection={all ? null : selected.get(name)}
-                  onSelect={(id, checked) => {
+                  selection={all ? null : selected.get(name)}
+                  onSelect={(id, fileName, checked) => {
                     setSelected((current) => {
                       if (current.get(name) === null) return current
                       const next = new Map(current)
-                      const files = new Set(next.get(name) ?? [])
-                      if (checked) files.add(id)
+                      const files = new Map(next.get(name) ?? [])
+                      if (checked) files.set(id, fileName)
                       else files.delete(id)
                       if (files.size) next.set(name, files)
                       else next.delete(name)
@@ -203,9 +203,16 @@ export function ConversationScope(): React.JSX.Element {
     ? [...selected].flatMap<RetrievalSelection>(([knowledge_name, files]) =>
         files === null
           ? [{ knowledge_name }]
-          : [...files].map((file_id) => ({ knowledge_name, file_id }))
+          : [...files.keys()].map((file_id) => ({ knowledge_name, file_id }))
       )
     : []
+  const summary = all
+    ? 'All'
+    : [...selected]
+        .flatMap(([knowledge, files]) =>
+          files === null ? [knowledge] : [...files.values()].map((name) => `${knowledge}/${name}`)
+        )
+        .join('\n')
 
   return (
     <div className="conversation-scope">
@@ -241,6 +248,16 @@ export function ConversationScope(): React.JSX.Element {
         setSelected={setSelected}
         term={query.trim().toLocaleLowerCase()}
       />
+      <label>
+        Scope
+        <textarea
+          value={summary}
+          readOnly
+          rows={Math.min(5, Math.max(2, summary.split('\n').length))}
+          placeholder="No sources selected"
+          className="conversation-scope__summary"
+        />
+      </label>
     </div>
   )
 }

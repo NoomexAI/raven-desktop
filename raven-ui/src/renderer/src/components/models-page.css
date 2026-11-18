@@ -24,6 +24,46 @@
   padding-block: 20px;
 }
 
+.models-page--rows {
+  max-width: none;
+}
+
+.models-page--rows .models-page__roles {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+}
+
+.models-page--rows .model-role {
+  --model-control-width: minmax(0, 320px);
+}
+
+.models-page--rows .model-role > .model-select,
+.models-page--rows .model-role__group > .model-select,
+.models-page--rows .model-role details > .model-select,
+.models-page--rows .model-role label:not(.model-select label) {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) var(--model-control-width);
+  align-items: center;
+  column-gap: 24px;
+}
+
+.models-page--rows .model-select > .model-select__label {
+  display: block;
+  margin: 0;
+}
+
+.models-page--rows .model-select > .model-select__trigger {
+  grid-column: 2;
+}
+
+.models-page--rows .model-role label > :is(input, textarea) {
+  width: 100%;
+}
+
+.models-page--rows .model-role details > .model-select {
+  margin-top: 8px;
+}
+
 .model-role {
   display: grid;
   min-width: 0;
@@ -55,6 +95,7 @@
 }
 
 .model-role summary {
+  width: fit-content;
   cursor: pointer;
 }
 

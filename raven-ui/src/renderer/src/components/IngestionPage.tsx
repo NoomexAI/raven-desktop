@@ -3,6 +3,7 @@ import type { IngestionQueueItem, Knowledge, KnowledgeFileSelection } from '../.
 import { errorMessage } from '../backend/errorMessage'
 import { useIngestionQueue } from '../backend/useIngestionQueue'
 import { IngestionProgress } from './IngestionProgress'
+import { KnowledgeSelect } from './KnowledgeSelect'
 
 const itemStatus: Record<IngestionQueueItem['status'], string> = {
   pending: 'Pending',
@@ -35,7 +36,7 @@ export function IngestionPage({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!connected || initialKnowledge) return
+    if (!connected) return
     let current = true
     void window.api.listKnowledges().then(
       (items) => {
@@ -73,13 +74,16 @@ export function IngestionPage({
   }
 
   const items = (
-    initialKnowledge
-      ? queue.items.filter((item) => item.knowledge === initialKnowledge)
-      : queue.items
-  ).toSorted((left, right) => itemOrder[left.status] - itemOrder[right.status])
+    initialKnowledge ? queue.items.filter((item) => item.knowledge === knowledge) : queue.items
+  ).toSorted((left, right) => {
+    const leftOrder = left.id === queue.activeId ? -1 : itemOrder[left.status]
+    const rightOrder = right.id === queue.activeId ? -1 : itemOrder[right.status]
+    return leftOrder - rightOrder
+  })
   const active = queue.items.find((item) => item.id === queue.activeId)
   const pending = queue.items.some(({ status }) => status === 'pending')
   const cancelling = queue.mode === 'cancelling'
+  const queueRunning = queue.mode === 'running' || cancelling || active?.status === 'running'
   const canAdd = connected && !busy && !cancelling && Boolean(knowledge) && files.length > 0
   const canClear = items.some(
     (item) => item.id !== queue.activeId && item.status !== 'pending' && item.status !== 'running'
@@ -99,26 +103,16 @@ export function IngestionPage({
           if (canAdd) void perform(() => addFiles(queue.mode === 'idle'))
         }}
       >
-        <label className="ingestion-page__field">
-          Knowledge
-          {initialKnowledge ? (
-            <input value={initialKnowledge} readOnly />
-          ) : (
-            <select
-              value={knowledge}
-              disabled={!connected || busy}
-              onFocus={() => {
-                void window.api.listKnowledges().then(setKnowledges, () => undefined)
-              }}
-              onChange={(event) => setKnowledge(event.currentTarget.value)}
-            >
-              <option value="">Select knowledge</option>
-              {knowledges.map(({ name }) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          )}
-        </label>
+        <fieldset
+          className="ingestion-page__knowledge"
+          disabled={!connected || busy || queueRunning}
+        >
+          <KnowledgeSelect
+            value={knowledge}
+            options={knowledges}
+            onChange={setKnowledge}
+          />
+        </fieldset>
         <div className="ingestion-page__file">
           <label className="ingestion-page__field">
             File paths
@@ -194,7 +188,11 @@ export function IngestionPage({
             <button
               type="button"
               disabled={busy || !canClear}
-              onClick={() => void perform(() => window.api.clearIngestionHistory(initialKnowledge))}
+              onClick={() =>
+                void perform(() =>
+                  window.api.clearIngestionHistory(initialKnowledge ? knowledge : undefined)
+                )
+              }
             >
               Clear history
             </button>
@@ -227,7 +225,7 @@ export function IngestionPage({
         </div>
         {error && <p role="alert">{error}</p>}
         {(pauseFailed || (cancelling && cancellationFailed)) &&
-          active?.knowledge !== initialKnowledge &&
+          active?.knowledge !== knowledge &&
           initialKnowledge && <p role="alert">{active?.task?.error}</p>}
         {items.length === 0 ? (
           <p>No files in this queue.</p>

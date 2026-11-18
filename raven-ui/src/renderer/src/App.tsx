@@ -173,7 +173,8 @@ function App(): React.JSX.Element {
               new Map([
                 ['/qaccess', () => void window.api.openQuickAccess()],
                 ['/models', () => void window.api.openQuickAccess('models')],
-                ['/ingest', () => void window.api.openQuickAccess('ingestion')]
+                ['/ingest', () => void window.api.openQuickAccess('ingestion')],
+                ['/themes', () => void window.api.openQuickAccess('themes')]
               ])
             }
           />
