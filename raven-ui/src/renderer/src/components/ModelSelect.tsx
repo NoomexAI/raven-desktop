@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { Chevron } from './Chevron'
 
 export function ModelSelect<T extends string>({
   label,
@@ -70,9 +71,7 @@ export function ModelSelect<T extends string>({
         <span id={`${id}-value`}>
           {selected?.label ?? (value ? `${value} (unavailable)` : placeholder)}
         </span>
-        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
+        <Chevron size={14} />
       </button>
       <div
         className="resource-popup model-select__menu"

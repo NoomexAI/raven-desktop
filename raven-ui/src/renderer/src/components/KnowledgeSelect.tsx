@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { Knowledge } from '../../../shared/backend'
+import { Chevron } from './Chevron'
 
 export function KnowledgeSelect({
   value,
@@ -26,45 +27,50 @@ export function KnowledgeSelect({
   return (
     <div className="knowledge-select">
       <label htmlFor={id}>Knowledge</label>
-      <input
-        id={id}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={editing}
-        aria-controls={editing ? `${id}-options` : undefined}
-        aria-activedescendant={editing && visible[activeIndex] ? `${id}-${activeIndex}` : undefined}
-        value={editing ? query : value}
-        placeholder="Search knowledges"
-        autoComplete="off"
-        onFocus={() => {
-          setEditing(true)
-          setQuery(value)
-          setActiveIndex(0)
-        }}
-        onClick={() => setEditing(true)}
-        onBlur={() => setEditing(false)}
-        onChange={(event) => {
-          setQuery(event.currentTarget.value)
-          setActiveIndex(0)
-          setEditing(true)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            setEditing(false)
+      <div className="knowledge-select__field">
+        <input
+          id={id}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={editing}
+          aria-controls={editing ? `${id}-options` : undefined}
+          aria-activedescendant={
+            editing && visible[activeIndex] ? `${id}-${activeIndex}` : undefined
           }
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            if (editing && visible[activeIndex]) choose(visible[activeIndex].name)
-          }
-          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && visible.length) {
-            event.preventDefault()
+          value={editing ? query : value}
+          placeholder="Search knowledges"
+          autoComplete="off"
+          onFocus={() => {
             setEditing(true)
-            const step = event.key === 'ArrowDown' ? 1 : -1
-            setActiveIndex((current) => (current + step + visible.length) % visible.length)
-          }
-        }}
-      />
+            setQuery(value)
+            setActiveIndex(0)
+          }}
+          onClick={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
+          onChange={(event) => {
+            setQuery(event.currentTarget.value)
+            setActiveIndex(0)
+            setEditing(true)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              setEditing(false)
+            }
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              if (editing && visible[activeIndex]) choose(visible[activeIndex].name)
+            }
+            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && visible.length) {
+              event.preventDefault()
+              setEditing(true)
+              const step = event.key === 'ArrowDown' ? 1 : -1
+              setActiveIndex((current) => (current + step + visible.length) % visible.length)
+            }
+          }}
+        />
+        <Chevron size={14} />
+      </div>
       {editing && (
         <ul id={`${id}-options`} role="listbox" className="knowledge-select__options">
           {visible.map(({ name }, index) => (

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { backendChannels, type BackendApi } from '../shared/backend'
 import { navigationChannels } from '../shared/navigation'
+import { retrievalChannels } from '../shared/retrieval'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -11,6 +12,12 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  retrieve: (tabId, input) => ipcRenderer.invoke(retrievalChannels.start, tabId, input),
+  reconstruct: (tabId, references) =>
+    ipcRenderer.invoke(retrievalChannels.reconstruct, tabId, references),
+  cancelRetrieval: (tabId) => ipcRenderer.invoke(retrievalChannels.cancel, tabId),
+  getRetrievalWorkspaces: () => ipcRenderer.invoke(retrievalChannels.snapshot),
+  onRetrievalWorkspace: (listener) => subscribe(retrievalChannels.changed, listener),
   browseKnowledges: (after) => ipcRenderer.invoke(navigationChannels.knowledges, after),
   browseFiles: (knowledge, after) => ipcRenderer.invoke(navigationChannels.files, knowledge, after),
   browseSections: (knowledge, file, after) =>

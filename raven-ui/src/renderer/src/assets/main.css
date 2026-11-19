@@ -63,7 +63,7 @@
 }
 
 .title-bar__command-field:focus-within {
-  border-color: currentColor;
+  border-color: var(--color-resize-highlight);
 }
 
 .title-bar__command svg {
@@ -186,7 +186,7 @@
 }
 
 .icon-button:focus-visible {
-  outline: 1px solid currentColor;
+  outline: 1px solid var(--color-resize-highlight);
   outline-offset: -2px;
 }
 

@@ -12,6 +12,7 @@ import {
 } from '../../../shared/configuration'
 import { errorMessage } from '../backend/errorMessage'
 import { Tooltip } from './Tooltip'
+import { Chevron } from './Chevron'
 import './configuration-page.css'
 
 function SettingsFields({
@@ -72,17 +73,20 @@ function SettingsFields({
                       onChange={(event) => onChange(name, event.currentTarget.valueAsNumber)}
                     />
                   ) : (
-                    <select
-                      aria-describedby={`${tooltipPrefix}-${name}`}
-                      value={value}
-                      onChange={(event) => onChange(name, event.currentTarget.value)}
-                    >
-                      {['none', 'critical', 'error', 'warning', 'info', 'debug'].map((level) => (
-                        <option key={level} value={level}>
-                          {level === 'none' ? 'None' : level}
-                        </option>
-                      ))}
-                    </select>
+                    <span className="configuration-page__select">
+                      <select
+                        aria-describedby={`${tooltipPrefix}-${name}`}
+                        value={value}
+                        onChange={(event) => onChange(name, event.currentTarget.value)}
+                      >
+                        {['none', 'critical', 'error', 'warning', 'info', 'debug'].map((level) => (
+                          <option key={level} value={level}>
+                            {level === 'none' ? 'None' : level}
+                          </option>
+                        ))}
+                      </select>
+                      <Chevron size={14} />
+                    </span>
                   )}
                 </label>
               </Tooltip>

@@ -11,6 +11,7 @@ export function createStatusHistory(publish: (entry: StatusHistoryEntry) => void
   }
 
   return {
+    record,
     snapshot: (): StatusHistoryEntry[] => [...entries.values()],
     recordStartup(status: BackendStatus): void {
       const previous = entries.get('startup')

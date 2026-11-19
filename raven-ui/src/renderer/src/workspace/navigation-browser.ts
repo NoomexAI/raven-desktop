@@ -7,6 +7,7 @@ import type {
   NavigationPage
 } from '../../../shared/navigation'
 import type { NavigationHistory } from './navigation-history'
+import type { NavigationSearch } from './navigation-search'
 
 export type BrowseLocation =
   | { kind: 'knowledges' }
@@ -23,6 +24,7 @@ export type BrowseSnapshot = {
   data?: BrowseData
   expandedFiles: string[]
   error: string
+  search: NavigationSearch
 }
 
 export function browseLocationKey(location: BrowseLocation, includeView = true): string {
@@ -68,6 +70,7 @@ export function browseSnapshot(
     location,
     data: activeSections ?? cached?.data ?? sectionCache?.data,
     expandedFiles: cached?.expandedFiles ?? [],
+    search: cached?.search ?? { query: '', field: 'all' },
     error: ''
   }
 }

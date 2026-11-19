@@ -8,6 +8,7 @@ import {
   type BrowseSnapshot
 } from '../workspace/navigation-browser'
 import { errorMessage } from './errorMessage'
+import type { NavigationSearch } from '../workspace/navigation-search'
 
 type NavigationBrowser = {
   snapshot: BrowseSnapshot
@@ -19,13 +20,21 @@ type NavigationBrowser = {
   goBack: () => void
   goForward: () => void
   toggleFile: (id: string) => void
+  setSearch: (search: NavigationSearch) => void
   refresh: () => void
   loadMore: () => Promise<void>
 }
 
 export function useNavigationBrowser(connected: boolean): NavigationBrowser {
   const [history, setHistory] = useState<NavigationHistory<BrowseSnapshot>>({
-    entries: [{ location: { kind: 'knowledges' }, expandedFiles: [], error: '' }],
+    entries: [
+      {
+        location: { kind: 'knowledges' },
+        expandedFiles: [],
+        error: '',
+        search: { query: '', field: 'all' }
+      }
+    ],
     index: 0
   })
   const [loadingMore, setLoadingMore] = useState(false)
@@ -149,6 +158,13 @@ export function useNavigationBrowser(connected: boolean): NavigationBrowser {
     goBack: () => travel(-1),
     goForward: () => travel(1),
     toggleFile,
+    setSearch: (search) =>
+      setHistory((state) => ({
+        ...state,
+        entries: state.entries.map((entry, index) =>
+          index === state.index ? { ...entry, search } : entry
+        )
+      })),
     refresh,
     loadMore
   }

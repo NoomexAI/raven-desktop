@@ -23,6 +23,9 @@ import type { createStatusHistory } from './status-history'
 import type { createAppearancePreferences } from '../appearance'
 import { desktopUserId } from '../../shared/configuration'
 import { registerNavigationIpc } from './navigation'
+import { createRetrievalTasks } from './retrieval-tasks'
+import { retrievalChannels } from '../../shared/retrieval'
+import { validateEvidence, validateRetrievalInput } from '../../shared/retrieval-input'
 
 const operationStatusTimeout = 60_000
 
@@ -172,6 +175,48 @@ export function registerBackendIpc(
     return items
   }
 
+  const retrievalTasks = createRetrievalTasks({
+    submit: (path, body) => request(path, { method: 'POST', body }),
+    status: (id) =>
+      request(`/operations/${encodeURIComponent(id)}`, undefined, operationStatusTimeout),
+    cancel: (id) => request(`/operations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    events: (id, cursor, signal, onEvent, onPayload) => {
+      if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
+      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload)
+    },
+    lifetime: server.requestSignal,
+    publish: (workspace) => {
+      for (const window of BrowserWindow.getAllWindows())
+        window.webContents.send(retrievalChannels.changed, workspace)
+      for (const task of [workspace.retrieval, workspace.reconstruction]) {
+        if (!task?.id || !task.startedAt) continue
+        history.record({
+          id: task.id,
+          kind: task.kind,
+          label:
+            task.kind === 'retrieval' ? `Retrieval - ${task.input?.query ?? ''}` : 'Reconstruction',
+          startedAt: task.startedAt,
+          status: task.status,
+          events: task.events ?? [],
+          error: task.error,
+          eventsUnavailable: task.eventsUnavailable
+        })
+      }
+    }
+  })
+  function workspaceId(value: unknown): string {
+    if (typeof value !== 'string' || !/^[\w-]{1,100}$/.test(value))
+      throw new Error('Choose a valid workspace tab.')
+    return value
+  }
+  handle(retrievalChannels.snapshot, retrievalTasks.snapshot)
+  handle(retrievalChannels.start, (tabId, input) =>
+    retrievalTasks.retrieve(workspaceId(tabId), validateRetrievalInput(input))
+  )
+  handle(retrievalChannels.reconstruct, (tabId, references) =>
+    retrievalTasks.reconstruct(workspaceId(tabId), validateEvidence(references))
+  )
+  handle(retrievalChannels.cancel, (tabId) => retrievalTasks.cancel(workspaceId(tabId)))
   registerNavigationIpc(handle, request)
   handle(backendChannels.appearance, appearance.get)
   handle(backendChannels.setAppearance, appearance.set)
@@ -200,7 +245,9 @@ export function registerBackendIpc(
     const active = Object.values(tasks.snapshot()).some((task) =>
       ['starting', 'queued', 'running'].includes(task.status)
     )
-    const pending = ingestionQueue.snapshot().items.some((item) => item.status === 'pending')
+    const pending =
+      ingestionQueue.snapshot().items.some((item) => item.status === 'pending') ||
+      retrievalTasks.snapshot().some((workspace) => retrievalTasks.busy(workspace.tabId))
     const { response } = await dialog.showMessageBox({
       type: 'question',
       title: 'Restart Raven',

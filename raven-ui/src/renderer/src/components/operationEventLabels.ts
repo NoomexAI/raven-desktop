@@ -74,3 +74,29 @@ export function describeIngestionEvent(event: OperationEvent): string {
   }
   return event.type.replace(/^operation\./, 'ingestion ').replace(/[._]/g, ' ')
 }
+
+export function describeRetrievalEvent(event: OperationEvent): string {
+  const labels: Record<string, string> = {
+    'operation.queued': 'Operation queued',
+    'operation.started': 'Operation started',
+    'operation.completed': 'Operation completed',
+    'operation.cancelled': 'Operation cancelled',
+    'operation.failed': 'Operation failed',
+    'retrieval.embedded.started': 'Searching document embeddings',
+    'retrieval.embedded.completed': 'Embedding search finished',
+    'retrieval.hierarchical.started': 'Ranking document metadata',
+    'retrieval.hierarchical.read': 'Scoring candidate sections',
+    'retrieval.hierarchical.completed': 'Metadata ranking finished',
+    'retrieval.vector_conditioned.started': 'Shortlisting documents and ranking sections',
+    'retrieval.vector_conditioned.completed': 'Section ranking finished',
+    'retrieval.agreement.started': 'Comparing retrieval methods',
+    'retrieval.agreement.completed': 'Retrieval comparison finished',
+    'retrieval.result': 'Results received',
+    'reconstruction.started': 'Reconstructing sources',
+    'reconstruction.file': 'Source file reconstructed',
+    'reconstruction.completed': 'Source reconstruction finished'
+  }
+  return (
+    labels[event.type] ?? event.type.replace(/^operation\.task\./, 'Task ').replace(/[._]/g, ' ')
+  )
+}

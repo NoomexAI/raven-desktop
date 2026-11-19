@@ -39,8 +39,24 @@
   font-weight: 600;
 }
 
-.configuration-page__row > :is(input:not([type='checkbox']), select, textarea) {
+.configuration-page__row
+  > :is(input:not([type='checkbox']), .configuration-page__select, textarea) {
   width: min(320px, 50%);
+}
+.configuration-page__select {
+  position: relative;
+}
+.configuration-page .configuration-page__select select {
+  appearance: none;
+  width: 100%;
+  padding-right: 32px;
+}
+.configuration-page__select > svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .configuration-page :is(button, input:not([type='checkbox']), select, textarea) {

@@ -126,7 +126,8 @@ export function TaskProgress({
 }): React.JSX.Element {
   const latest = task.events?.findLast(({ type }) => !type.startsWith('operation.task.'))
   const outcome = /^operation\.(completed|failed|cancelled)$/.exec(latest?.type ?? '')?.[1]
-  const state = outcome ?? task.status
+  const state =
+    task.status === 'failed' || task.status === 'cancelled' ? task.status : (outcome ?? task.status)
   const completed = state === 'completed'
   const showProgress = taskIsActive(task) && !outcome
   const status =

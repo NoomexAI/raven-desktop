@@ -42,22 +42,26 @@
 
 .resource-panel__search {
   flex: none;
-  display: flex;
-  gap: 4px;
   padding: 0 8px 8px;
+  font-size: 13px;
 }
 
-.resource-panel__search input {
-  flex: 1;
-  width: 0;
-  min-width: 0;
-  padding: 4px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  background: var(--color-background);
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
+.resource-panel__search .search-field {
+  height: 28px;
+  padding: 3px 6px;
+  gap: 6px;
+}
+
+.resource-panel__search .search-field input {
+  padding: 0;
+  line-height: 20px;
+}
+
+.resource-panel__search .search-field > .resource-panel__filter {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  padding: 2px;
 }
 
 .resource-panel__filter {
@@ -159,7 +163,7 @@
 .conversation-scope__sources .resource-card__file-list {
   --file-row-height: 24px;
   padding-inline-start: 8px;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
 }
 
 .conversation-scope__sources .resource-card__file-list label {
@@ -230,7 +234,7 @@
 }
 
 .resource-card mark {
-  background: color-mix(in srgb, #f4b740 40%, transparent);
+  background: color-mix(in srgb, var(--color-resize-highlight) 40%, transparent);
   color: inherit;
 }
 
@@ -435,16 +439,7 @@
 }
 
 :is(.resource-card__files, .conversation-scope__sources) summary::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-right: 1px solid currentColor;
-  border-top: 1px solid currentColor;
-  transform: rotate(45deg);
-}
-
-:is(.resource-card__files[open], .conversation-scope__sources details[open]) > summary::before {
-  transform: rotate(135deg);
+  margin-inline-end: 0;
 }
 
 .resource-card__file {

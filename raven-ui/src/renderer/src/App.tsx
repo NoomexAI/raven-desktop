@@ -11,6 +11,9 @@ import { ToolsPanel } from './components/ToolsPanel'
 import { WorkspaceTabs } from './components/WorkspaceTabs'
 import { NavigationBrowser } from './components/NavigationBrowser'
 import { workspaceTabsReducer } from './workspace/tabs'
+import { RetrievalPage } from './components/RetrievalPage'
+import { useRetrievalWorkspaces } from './backend/useRetrievalWorkspaces'
+import { taskIsActive } from '../../shared/backend'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
 const navigationItems = ['Conversations', 'Tools', 'Library', 'Settings', 'Help'] as const
@@ -123,6 +126,10 @@ function App(): React.JSX.Element {
   const backend = useBackendStatus()
   const models = useModels(backend.state === 'connected')
   const ingestionQueue = useIngestionQueue()
+  const retrievalWorkspaces = useRetrievalWorkspaces()
+  const activeInvestigations = [...retrievalWorkspaces.values()].filter(
+    (item) => taskIsActive(item.retrieval) || taskIsActive(item.reconstruction)
+  ).length
   const ingesting =
     ingestionQueue.mode === 'running' ||
     ingestionQueue.items.some(
@@ -167,6 +174,12 @@ function App(): React.JSX.Element {
         title: 'Navigate',
         kind: 'navigation'
       }
+    })
+  }
+  function openRetrievalTool(): void {
+    dispatchWorkspace({
+      type: 'open',
+      tab: { id: crypto.randomUUID(), title: 'Retrieve', kind: 'retrieval' }
     })
   }
 
@@ -295,7 +308,9 @@ function App(): React.JSX.Element {
               {activeView === 'Library' && (
                 <LibraryPanel connected={backend.state === 'connected'} />
               )}
-              {activeView === 'Tools' && <ToolsPanel onOpen={openNavigationTool} />}
+              {activeView === 'Tools' && (
+                <ToolsPanel onOpen={openNavigationTool} onRetrieve={openRetrievalTool} />
+              )}
             </div>
           </aside>
           {!isFullPage && leftPanelOpen && (
@@ -314,13 +329,18 @@ function App(): React.JSX.Element {
             onReorder={(id, targetId, side) =>
               dispatchWorkspace({ type: 'move', id, targetId, side })
             }
-            onOpen={() => {
-              setActiveView('Tools')
-              setLeftPanelOpen(true)
-              openNavigationTool()
-            }}
           >
-            {() => <NavigationBrowser connected={backend.state === 'connected'} />}
+            {(id) =>
+              workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
+                <RetrievalPage
+                  tabId={id}
+                  connected={backend.state === 'connected'}
+                  workspace={retrievalWorkspaces.get(id)}
+                />
+              ) : (
+                <NavigationBrowser connected={backend.state === 'connected'} />
+              )
+            }
           </WorkspaceTabs>
           {!isFullPage && rightPanelOpen && (
             <PanelResizeHandle
@@ -354,6 +374,16 @@ function App(): React.JSX.Element {
             </div>
           )}
           {backend.state === 'connected' && <span>Backend connected</span>}
+          {activeInvestigations > 0 && (
+            <div className="status-bar__item">
+              <StatusActivityIcon />
+              <span>
+                {activeInvestigations === 1
+                  ? 'Retrieval / reconstruction running…'
+                  : `${activeInvestigations} investigations running…`}
+              </span>
+            </div>
+          )}
           {backend.state === 'connected' && (
             <button
               className="status-bar__models"

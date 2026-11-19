@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import './search-field.css'
 
 const labels = {
   all: 'All',
@@ -17,19 +18,23 @@ const fieldIcons: Record<SearchFieldFilterValue, string> = {
     'M5 5h10a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5ZM7 3.5v3M13 3.5v3M3.5 9h13'
 }
 
-export function SearchFieldFilter({
+export type FieldFilterOption<Value extends string> = { value: Value; label: string; icon?: string }
+
+export function FieldFilterMenu<Value extends string>({
   value,
-  includeSummary,
+  options,
   onChange
 }: {
-  value: SearchFieldFilterValue
-  includeSummary: boolean
-  onChange: (value: SearchFieldFilterValue) => void
+  value: Value
+  options: readonly FieldFilterOption<Value>[]
+  onChange: (value: Value) => void
 }): React.JSX.Element {
   const menuId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const selected = options.find((option) => option.value === value)
+  const label = selected?.label ?? 'All'
 
   function positionMenu(): void {
     const menu = menuRef.current
@@ -49,16 +54,16 @@ export function SearchFieldFilter({
         ref={triggerRef}
         className="icon-button resource-panel__filter"
         type="button"
-        aria-label={`Filter by field: ${labels[value]}`}
+        aria-label={`Filter by field: ${label}`}
         aria-controls={menuId}
         aria-expanded={open}
-        data-tooltip={`Filter by field: ${labels[value]}`}
+        data-tooltip={`Filter by field: ${label}`}
         data-active={value !== 'all'}
         popoverTarget={menuId}
       >
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
           <path
-            d={fieldIcons[value]}
+            d={selected?.icon ?? fieldIcons.all}
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"
@@ -79,27 +84,46 @@ export function SearchFieldFilter({
           if (isOpen) positionMenu()
         }}
       >
-        {fields
-          .filter((field) => includeSummary || field !== 'summary')
-          .map((field) => (
-            <button
-              key={field}
-              type="button"
-              aria-pressed={value === field}
-              onClick={() => {
-                onChange(field)
-                menuRef.current?.hidePopover()
-              }}
-            >
-              {labels[field]}
-              {value === field && (
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                  <path d="m3.5 8 3 3 6-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              )}
-            </button>
-          ))}
+        {options.map((field) => (
+          <button
+            key={field.value}
+            type="button"
+            aria-pressed={value === field.value}
+            onClick={() => {
+              onChange(field.value)
+              menuRef.current?.hidePopover()
+              triggerRef.current?.focus()
+            }}
+          >
+            {field.label}
+            {value === field.value && (
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path d="m3.5 8 3 3 6-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            )}
+          </button>
+        ))}
       </div>
     </>
+  )
+}
+
+export function SearchFieldFilter({
+  value,
+  includeSummary,
+  onChange
+}: {
+  value: SearchFieldFilterValue
+  includeSummary: boolean
+  onChange: (value: SearchFieldFilterValue) => void
+}): React.JSX.Element {
+  return (
+    <FieldFilterMenu
+      value={value}
+      onChange={onChange}
+      options={fields
+        .filter((field) => includeSummary || field !== 'summary')
+        .map((field) => ({ value: field, label: labels[field], icon: fieldIcons[field] }))}
+    />
   )
 }

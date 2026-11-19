@@ -195,7 +195,7 @@ function ScopeSources({
   )
 }
 
-export function ConversationScope(): React.JSX.Element {
+export function DocumentScope(): React.JSX.Element {
   const [all, setAll] = useState(true)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<SelectedSources>(() => new Map())
@@ -261,3 +261,5 @@ export function ConversationScope(): React.JSX.Element {
     </div>
   )
 }
+
+export { DocumentScope as ConversationScope }

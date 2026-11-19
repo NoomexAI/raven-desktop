@@ -5,6 +5,7 @@ import { OperationEventList } from './OperationEventList'
 import {
   describeIngestionEvent,
   describeModelEvent,
+  describeRetrievalEvent,
   modelEventDetail
 } from './operationEventLabels'
 import './status-history.css'
@@ -78,7 +79,7 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
     .reverse()
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt))
   const selected = entries.get(selectedId ?? '') ?? newestFirst[0]
-  const selectedEntryId = selected?.id
+  const selectedEntryId = selected ? String(selected.id) : undefined
   const toggle = useCallback(() => {
     if (!open && selectedEntryId) setSelectedId(selectedEntryId)
     setOpen((isOpen) => !isOpen)
@@ -89,7 +90,9 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
       ? describeModelEvent
       : selected?.kind === 'ingestion'
         ? describeIngestionEvent
-        : ({ type }: { type: string }) => startupLabels[type] ?? type
+        : selected?.kind === 'retrieval' || selected?.kind === 'reconstruction'
+          ? describeRetrievalEvent
+          : ({ type }: { type: string }) => startupLabels[type] ?? type
 
   return (
     <div

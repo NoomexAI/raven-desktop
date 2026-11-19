@@ -117,6 +117,22 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.knowledge-select__field {
+  position: relative;
+}
+.knowledge-select .knowledge-select__field input {
+  padding-right: 32px;
+}
+.knowledge-select__field > svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.knowledge-select__field:has(input:disabled) > svg {
+  opacity: 0.5;
+}
 
 .knowledge-select__options {
   position: absolute;

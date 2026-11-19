@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import ravenIcon from '../../../../resources/icon.svg'
 import type { WorkspaceTabsState } from '../workspace/tabs'
 import { useTabDrag } from '../workspace/useTabDrag'
 import './workspace-tabs.css'
@@ -10,7 +11,6 @@ export function WorkspaceTabs({
   onSelect,
   onClose,
   onReorder,
-  onOpen,
   children
 }: {
   state: WorkspaceTabsState
@@ -18,7 +18,6 @@ export function WorkspaceTabs({
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onReorder: (id: string, targetId: string, side: 'before' | 'after') => void
-  onOpen: () => void
   children: (id: string) => ReactNode
 }): React.JSX.Element {
   const bar = useRef<HTMLDivElement>(null)
@@ -139,11 +138,7 @@ export function WorkspaceTabs({
         </>
       ) : (
         <div className="workspace-tabs__empty">
-          <h1>Explore your documents</h1>
-          <p>Open Navigate to browse knowledges, files, and sections.</p>
-          <button type="button" onClick={onOpen}>
-            Navigate
-          </button>
+          <img src={ravenIcon} width={384} height={384} alt="Raven" draggable={false} />
         </div>
       )}
       {drag.preview &&

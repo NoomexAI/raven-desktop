@@ -1,13 +1,25 @@
-import { useId } from 'react'
+import { useEffect, useId, useMemo } from 'react'
 import { useNavigationBrowser } from '../backend/useNavigationBrowser'
 import { FileSections } from './FileSections'
 import { formatResourceDate } from './resourceDate'
+import { NavigationMatch, NavigationSearchBar } from './NavigationSearchBar'
+import { filterBrowseData } from '../workspace/navigation-search'
 import './navigation-tools.css'
 
 export function NavigationBrowser({ connected }: { connected: boolean }): React.JSX.Element {
   const id = useId()
   const browser = useNavigationBrowser(connected)
-  const { location, data, expandedFiles, error } = browser.snapshot
+  const { location, data: loadedData, expandedFiles, error, search } = browser.snapshot
+  const data = useMemo(
+    () => (loadedData ? filterBrowseData(loadedData, location, search) : undefined),
+    [loadedData, location, search]
+  )
+  const searching = Boolean(search.query.trim())
+  const hasUnsearched = Boolean(searching && loadedData && loadedData.page.next_cursor !== null)
+  const { loadMore, loadingMore } = browser
+  useEffect(() => {
+    if (connected && hasUnsearched && !loadingMore && !error) void loadMore()
+  }, [connected, hasUnsearched, loadingMore, error, loadMore])
   return (
     <div className="navigation-tool">
       <header className="navigation-tool__header">
@@ -87,13 +99,16 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
           </button>
         </div>
       </header>
+      <NavigationSearchBar location={location} search={search} onChange={browser.setSearch} />
       <div className="navigation-tool__toolbar">
-        <p className="navigation-tool__muted">
-          {data?.kind === 'files'
-            ? `${data.stats.file_count} files · ${data.stats.vector_count} vectors`
-            : data
-              ? `${data.page.items.length} ${data.kind} shown${data.page.next_cursor !== null ? ' · More available' : ''}`
-              : ''}
+        <p className="navigation-tool__muted" role="status">
+          {searching && data && loadedData
+            ? `${data.page.items.length} matches · ${loadedData.page.items.length} ${data.kind} searched${hasUnsearched ? ' · More to search' : ''}`
+            : data?.kind === 'files'
+              ? `${data.stats.file_count} files · ${data.stats.vector_count} vectors`
+              : data
+                ? `${data.page.items.length} ${data.kind} shown${data.page.next_cursor !== null ? ' · More available' : ''}`
+                : ''}
         </p>
         <button
           type="button"
@@ -145,7 +160,7 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                     onClick={() => browser.navigate({ kind: 'files', knowledge: item.name })}
                   >
                     <strong>
-                      {item.name}
+                      <NavigationMatch text={item.name} field="name" search={search} />
                       <svg
                         width="16"
                         height="16"
@@ -158,9 +173,19 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                         <path d="m6 3 5 5-5 5" />
                       </svg>
                     </strong>
-                    {item.user_summary && <p>{item.user_summary}</p>}
+                    {item.user_summary && (
+                      <p>
+                        <NavigationMatch text={item.user_summary} field="summary" search={search} />
+                      </p>
+                    )}
                     <small>
-                      Created: {formatResourceDate(item.created_at)} · {item.count} vectors
+                      Created:{' '}
+                      <NavigationMatch
+                        text={formatResourceDate(item.created_at)}
+                        field="createdAt"
+                        search={search}
+                      />{' '}
+                      · {item.count} vectors
                     </small>
                   </button>
                 </li>
@@ -193,10 +218,21 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                         <path d={expanded ? 'm3 6 5 5 5-5' : 'm6 3 5 5-5 5'} />
                       </svg>
                       <span>
-                        <strong>{item.file_name}</strong>
+                        <strong>
+                          <NavigationMatch text={item.file_name} field="name" search={search} />
+                        </strong>
                         <small>
-                          {item.section_count} sections · Ingested:{' '}
-                          {formatResourceDate(item.ingested_at)}
+                          <NavigationMatch
+                            text={String(item.section_count)}
+                            field="sectionCount"
+                            search={search}
+                          />{' '}
+                          sections · Ingested:{' '}
+                          <NavigationMatch
+                            text={formatResourceDate(item.ingested_at)}
+                            field="ingestedAt"
+                            search={search}
+                          />
                         </small>
                       </span>
                     </button>
@@ -252,19 +288,33 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                   ))}
                 </div>
               </div>
-              <FileSections sections={data.page.items} file={location.file} view={location.view} />
+              <FileSections
+                sections={data.page.items}
+                file={location.file}
+                view={location.view}
+                search={search}
+              />
             </>
           )}
           {data.page.items.length === 0 && (
             <p className="navigation-tool__muted">
-              {data.kind === 'knowledges'
-                ? 'No knowledges yet. Create one in Library to get started.'
-                : data.kind === 'files'
-                  ? 'No files yet. Ingest a document into this knowledge to get started.'
-                  : 'No stored sections found for this file.'}
+              {searching
+                ? hasUnsearched && connected && !error
+                  ? 'Searching remaining items…'
+                  : `No matches for “${search.query.trim()}”.`
+                : data.kind === 'knowledges'
+                  ? 'No knowledges yet. Create one in Library to get started.'
+                  : data.kind === 'files'
+                    ? 'No files yet. Ingest a document into this knowledge to get started.'
+                    : 'No stored sections found for this file.'}
             </p>
           )}
-          {data.page.next_cursor !== null && (
+          {hasUnsearched && data.page.items.length > 0 && connected && !error && (
+            <p role="status" className="navigation-tool__muted navigation-tool__searching">
+              Searching remaining items…
+            </p>
+          )}
+          {!searching && data.page.next_cursor !== null && (
             <button
               type="button"
               className="navigation-tool__more"

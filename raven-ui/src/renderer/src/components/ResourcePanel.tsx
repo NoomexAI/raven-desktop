@@ -242,29 +242,43 @@ export function ResourcePanel<T>({
       </div>
       {searchOpen && (
         <div className="resource-panel__search" id={searchId} ref={searchRef}>
-          <input
-            type="search"
-            aria-label={`Filter ${title === 'Library' ? 'knowledges' : 'conversations'}`}
-            placeholder={title === 'Library' ? 'Name, summary, or date' : 'Title or date'}
-            autoFocus
-            value={query}
-            onChange={(event) => updateQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape') return
-              event.preventDefault()
-              updateQuery('')
-              setSearchOpen(false)
-              searchButtonRef.current?.focus()
-            }}
-          />
-          <SearchFieldFilter
-            value={searchField}
-            includeSummary={resource === 'knowledge'}
-            onChange={(field) => {
-              setSearchField(field)
-              updateQuery(query)
-            }}
-          />
+          <div className="search-field">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              aria-hidden="true"
+            >
+              <circle cx="8.5" cy="8.5" r="5" />
+              <path d="m12 12 4.5 4.5" />
+            </svg>
+            <input
+              type="search"
+              aria-label={`Filter ${title === 'Library' ? 'knowledges' : 'conversations'}`}
+              placeholder={title === 'Library' ? 'Name, summary, or date' : 'Title or date'}
+              autoFocus
+              value={query}
+              onChange={(event) => updateQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return
+                event.preventDefault()
+                updateQuery('')
+                setSearchOpen(false)
+                searchButtonRef.current?.focus()
+              }}
+            />
+            <SearchFieldFilter
+              value={searchField}
+              includeSummary={resource === 'knowledge'}
+              onChange={(field) => {
+                setSearchField(field)
+                updateQuery(query)
+              }}
+            />
+          </div>
         </div>
       )}
       <div
