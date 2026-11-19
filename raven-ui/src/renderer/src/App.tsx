@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import ravenIcon from '../../../resources/icon.svg'
 import { useBackendStatus } from './backend/useBackendStatus'
 import { useIngestionQueue } from './backend/useIngestionQueue'
@@ -7,12 +7,16 @@ import { CommandPalette } from './components/CommandPalette'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
 import { StatusHistory } from './components/StatusHistory'
+import { ToolsPanel } from './components/ToolsPanel'
+import { WorkspaceTabs } from './components/WorkspaceTabs'
+import { NavigationBrowser } from './components/NavigationBrowser'
+import { workspaceTabsReducer } from './workspace/tabs'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
-const navigationItems = ['Conversations', 'Search', 'Library', 'Settings', 'Help'] as const
+const navigationItems = ['Conversations', 'Tools', 'Library', 'Settings', 'Help'] as const
 const navigationIcons: Record<(typeof navigationItems)[number], string> = {
   Library: 'M3 4h3v12H3z M8.5 4h3v12h-3z M13.5 5l2.7-.8 3 11.2-2.7.8z',
-  Search: 'M13.5 8.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 12l4.5 4.5',
+  Tools: 'M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z',
   Conversations:
     'M4 4h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8l-4 3v-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M6.5 8h7 M6.5 11h5',
   Settings: 'M3 5h14 M3 10h14 M3 15h14 M7 3v4 M13 8v4 M8 13v4',
@@ -133,6 +137,7 @@ function App(): React.JSX.Element {
   const [rightPanelOverride, setRightPanelWidth] = useState<number>()
   const [activeView, setActiveView] = useState<(typeof navigationItems)[number]>(navigationItems[0])
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('Models')
+  const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
   const isFullPage = activeView === 'Settings' || activeView === 'Help'
   const defaultPanelWidth = Math.max(panelMinWidth, windowWidth * panelDefaultWidthRatio)
   const maxPanelWidth = Math.min(
@@ -152,6 +157,17 @@ function App(): React.JSX.Element {
   function openModels(): void {
     setSettingsSection('Models')
     setActiveView('Settings')
+  }
+
+  function openNavigationTool(): void {
+    dispatchWorkspace({
+      type: 'open',
+      tab: {
+        id: crypto.randomUUID(),
+        title: 'Navigate',
+        kind: 'navigation'
+      }
+    })
   }
 
   return (
@@ -186,7 +202,7 @@ function App(): React.JSX.Element {
                 aria-label="Left panel"
                 aria-controls="left-panel"
                 aria-expanded={leftPanelOpen}
-                title={leftPanelOpen ? 'Hide left panel' : 'Show left panel'}
+                data-tooltip={leftPanelOpen ? 'Hide left panel' : 'Show left panel'}
                 onClick={() => setLeftPanelOpen((open) => !open)}
               >
                 <PanelIcon side="left" />
@@ -197,7 +213,7 @@ function App(): React.JSX.Element {
                 aria-label="Right panel"
                 aria-controls="right-panel"
                 aria-expanded={rightPanelOpen}
-                title={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
+                data-tooltip={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
                 onClick={() => setRightPanelOpen((open) => !open)}
               >
                 <PanelIcon side="right" />
@@ -225,10 +241,10 @@ function App(): React.JSX.Element {
               type="button"
               aria-label={item}
               aria-pressed={activeView === item && (isFullPage || leftPanelOpen)}
-              title={item}
+              data-tooltip={item}
               onClick={() => {
                 setActiveView(item)
-                if (item === 'Conversations' || item === 'Search' || item === 'Library') {
+                if (item === 'Conversations' || item === 'Tools' || item === 'Library') {
                   setLeftPanelOpen((open) => item !== activeView || !open)
                 }
               }}
@@ -261,57 +277,73 @@ function App(): React.JSX.Element {
           <main className="workspace full-page" aria-labelledby="full-page-title">
             <h1 id="full-page-title">{activeView}</h1>
           </main>
-        ) : (
-          <>
-            <aside
-              id="left-panel"
-              className="side-panel side-panel--left"
-              style={{ '--panel-width': `${leftPanelWidth}px` } as React.CSSProperties}
-              aria-label={activeView}
-              data-open={leftPanelOpen}
-              inert={!leftPanelOpen}
-            >
-              <div className="side-panel__content">
-                {activeView === 'Conversations' && (
-                  <ConversationsPanel connected={backend.state === 'connected'} />
-                )}
-                {activeView === 'Library' && (
-                  <LibraryPanel connected={backend.state === 'connected'} />
-                )}
-                {activeView === 'Search' && <h2>Search</h2>}
-              </div>
-            </aside>
-            {leftPanelOpen && (
-              <PanelResizeHandle
-                side="left"
-                width={leftPanelWidth}
-                maxWidth={maxPanelWidth}
-                onResize={setLeftPanelWidth}
-              />
-            )}
-            <main className="workspace" aria-label="Workspace" />
-            {rightPanelOpen && (
-              <PanelResizeHandle
-                side="right"
-                width={rightPanelWidth}
-                maxWidth={maxPanelWidth}
-                onResize={setRightPanelWidth}
-              />
-            )}
-            <aside
-              id="right-panel"
-              className="side-panel side-panel--right"
-              style={{ '--panel-width': `${rightPanelWidth}px` } as React.CSSProperties}
-              aria-label="Details"
-              data-open={rightPanelOpen}
-              inert={!rightPanelOpen}
-            >
-              <div className="side-panel__content">
-                <h2>Details</h2>
-              </div>
-            </aside>
-          </>
-        )}
+        ) : null}
+        <>
+          <aside
+            id="left-panel"
+            className="side-panel side-panel--left"
+            style={{ '--panel-width': `${leftPanelWidth}px` } as React.CSSProperties}
+            aria-label={activeView}
+            data-open={leftPanelOpen}
+            inert={!leftPanelOpen}
+            hidden={isFullPage}
+          >
+            <div className="side-panel__content">
+              {activeView === 'Conversations' && (
+                <ConversationsPanel connected={backend.state === 'connected'} />
+              )}
+              {activeView === 'Library' && (
+                <LibraryPanel connected={backend.state === 'connected'} />
+              )}
+              {activeView === 'Tools' && <ToolsPanel onOpen={openNavigationTool} />}
+            </div>
+          </aside>
+          {!isFullPage && leftPanelOpen && (
+            <PanelResizeHandle
+              side="left"
+              width={leftPanelWidth}
+              maxWidth={maxPanelWidth}
+              onResize={setLeftPanelWidth}
+            />
+          )}
+          <WorkspaceTabs
+            state={workspace}
+            hidden={isFullPage}
+            onSelect={(id) => dispatchWorkspace({ type: 'select', id })}
+            onClose={(id) => dispatchWorkspace({ type: 'close', id })}
+            onReorder={(id, targetId, side) =>
+              dispatchWorkspace({ type: 'move', id, targetId, side })
+            }
+            onOpen={() => {
+              setActiveView('Tools')
+              setLeftPanelOpen(true)
+              openNavigationTool()
+            }}
+          >
+            {() => <NavigationBrowser connected={backend.state === 'connected'} />}
+          </WorkspaceTabs>
+          {!isFullPage && rightPanelOpen && (
+            <PanelResizeHandle
+              side="right"
+              width={rightPanelWidth}
+              maxWidth={maxPanelWidth}
+              onResize={setRightPanelWidth}
+            />
+          )}
+          <aside
+            id="right-panel"
+            className="side-panel side-panel--right"
+            style={{ '--panel-width': `${rightPanelWidth}px` } as React.CSSProperties}
+            aria-label="Details"
+            data-open={rightPanelOpen}
+            inert={!rightPanelOpen}
+            hidden={isFullPage}
+          >
+            <div className="side-panel__content">
+              <h2>Details</h2>
+            </div>
+          </aside>
+        </>
       </div>
       <footer className="status-bar">
         <div className="status-bar__statuses" role="status" aria-label="Application status">
@@ -326,7 +358,7 @@ function App(): React.JSX.Element {
             <button
               className="status-bar__models"
               type="button"
-              title="Open model settings"
+              data-tooltip="Open model settings"
               onClick={openModels}
             >
               {(models.applying || checkingModels) && <StatusActivityIcon />}
@@ -354,7 +386,7 @@ function App(): React.JSX.Element {
             </div>
           )}
           {backend.state === 'unavailable' && (
-            <span title={backend.message}>Backend unavailable. {backend.message}</span>
+            <span data-tooltip={backend.message}>Backend unavailable. {backend.message}</span>
           )}
         </div>
         <StatusHistory

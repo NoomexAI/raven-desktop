@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, Menu, MenuItem, nativeTheme } from 'electron'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../build/icon.png?asset'
@@ -185,7 +185,11 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  const appearanceDirectory = app.isPackaged ? app.getPath('userData') : join(projectRoot, '.raven')
+  const appearanceDirectory = join(
+    app.isPackaged ? dirname(app.getPath('exe')) : projectRoot,
+    '.raven',
+    'appearence'
+  )
   appearance.load(join(appearanceDirectory, 'appearance.json'))
   const menu = Menu.getApplicationMenu() ?? new Menu()
   const viewMenu = menu.items.find(
@@ -240,7 +244,8 @@ app.whenReady().then(() => {
     python,
     app.isPackaged
       ? join(app.getPath('userData'), 'raven-home')
-      : join(projectRoot, 'raven-dev-home')
+        : join(projectRoot, 'raven-dev-home'),
+      join(app.isPackaged ? dirname(app.getPath('exe')) : projectRoot, '.raven', 'logs')
   )
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')

@@ -35,7 +35,7 @@ function ScopeFiles({
               disabled={selection === null}
               onChange={(event) => onSelect(file_id, file_name, event.currentTarget.checked)}
             />
-            <span title={file_name}>{file_name}</span>
+            <span data-tooltip={file_name}>{file_name}</span>
           </label>
         </li>
       ))}
@@ -154,7 +154,7 @@ function ScopeSources({
                   })
                 }}
               />
-              <span title={name}>{name}</span>
+              <span data-tooltip={name}>{name}</span>
             </label>
             <details
               open={expanded === name}

@@ -171,7 +171,7 @@ export function ConversationCard({
           type="button"
           aria-label={pinLabel}
           aria-pressed={conversation.pinned}
-          title={pinLabel}
+          data-tooltip={pinLabel}
           disabled={!connected || saving || renaming}
           onClick={() => void togglePin()}
         >
@@ -308,15 +308,15 @@ function KnowledgeFiles({
       {result.files.map((file) => (
         <li key={file.file_id} className="resource-card__file">
           <span>
-            <span title={file.file_name}>{file.file_name}</span>
-            <small title={file.file_id}>{file.file_id}</small>
+            <span data-tooltip={file.file_name}>{file.file_name}</span>
+            <small data-tooltip={file.file_id}>{file.file_id}</small>
           </span>
           <button
             className="resource-card__file-action resource-card__file-remove"
             type="button"
             disabled={busy}
             aria-label={`Remove ${file.file_name}`}
-            title={`Remove ${file.file_name}`}
+            data-tooltip={`Remove ${file.file_name}`}
             onClick={() => onRemove(file)}
           >
             <svg

@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { BackendStatus } from '../../shared/backend'
 import launcher from './serve.py?asset&asarUnpack'
+import configuration from './configuration.py?asset&asarUnpack'
 
 type Connection = { baseUrl: string; token: string }
 
@@ -21,11 +22,11 @@ export class RavenProcess {
     return this.requestLifetime.signal
   }
 
-  start(python: string, home: string): void {
+  start(python: string, home: string, logs: string): void {
     const env = { ...process.env }
     // TLS key logging is a debugging feature and may point to an inaccessible system pipe.
     delete env.SSLKEYLOGFILE
-    const child = spawn(python, ['-B', launcher, home], { env, windowsHide: true })
+    const child = spawn(python, ['-B', launcher, home, configuration, logs], { env, windowsHide: true })
     this.child = child
     child.stdin.on('error', () => {})
     child.stderr.on('data', (chunk: Buffer) => process.stderr.write(chunk))
@@ -40,7 +41,7 @@ export class RavenProcess {
       }
       this.child = undefined
       if (!this.stopping && this.status.state !== 'unavailable') {
-        this.fail('The RAVEN server exited. Check the Electron console for details.')
+        this.fail(`The RAVEN server exited. Check the logs in ${logs} for details.`)
       }
     })
     let receivedConnection = false

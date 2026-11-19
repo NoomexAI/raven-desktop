@@ -1,6 +1,14 @@
 import type { Appearance, AppearanceSelection, ThemeDraft } from './appearance'
+import type { ConfigurationValues, RuntimeSettings, SystemSettingsSnapshot } from './configuration'
+import type { NavigationApi } from './navigation'
 
 export const backendChannels = {
+  runtimeSettings: 'backend:runtime-settings',
+  updateRuntimeSettings: 'backend:update-runtime-settings',
+  resetRuntimeSettings: 'backend:reset-runtime-settings',
+  systemSettings: 'backend:system-settings',
+  updateSystemSettings: 'backend:update-system-settings',
+  restartApplication: 'desktop:restart-application',
   appearance: 'desktop:appearance',
   setAppearance: 'desktop:set-appearance',
   setThemeWeight: 'desktop:set-theme-weight',
@@ -95,7 +103,7 @@ export type KnowledgeFile = {
 export type KnowledgeFileSelection = { id: string; path: string }
 
 export type QuickAccessTaskSection = 'models' | 'ingestion'
-export type QuickAccessSection = QuickAccessTaskSection | 'themes'
+export type QuickAccessSection = QuickAccessTaskSection | 'themes' | 'configuration'
 export type QuickAccessRoute = { section: QuickAccessSection; knowledge?: string; revision: number }
 export type OperationEvent = {
   id: string
@@ -155,7 +163,16 @@ export function taskIsActive(task?: QuickAccessTask): boolean {
   return task?.status === 'starting' || task?.status === 'queued' || task?.status === 'running'
 }
 
-export interface BackendApi {
+export interface BackendApi extends NavigationApi {
+  getRuntimeSettings(): Promise<RuntimeSettings>
+  updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
+  resetRuntimeSettings(revision: number): Promise<RuntimeSettings>
+  getSystemSettings(): Promise<SystemSettingsSnapshot>
+  updateSystemSettings(
+    changes: ConfigurationValues,
+    revision: string
+  ): Promise<SystemSettingsSnapshot>
+  restartApplication(): Promise<void>
   getAppearance(): Promise<Appearance>
   setAppearance(value: AppearanceSelection): Promise<Appearance>
   setThemeWeight(weight: number): Promise<Appearance>

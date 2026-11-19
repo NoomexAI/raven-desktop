@@ -166,7 +166,7 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
                   aria-current={entry.id === selected?.id ? 'true' : undefined}
                   onClick={() => setSelectedId(entry.id)}
                 >
-                  <span title={label}>{label}</span>
+                  <span data-tooltip={label}>{label}</span>
                   <small>
                     {statusLabels[entry.status]}
                     {entry.knowledge && ` · ${entry.knowledge}`}

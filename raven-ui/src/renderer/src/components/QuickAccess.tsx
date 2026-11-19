@@ -5,9 +5,15 @@ import { useModels } from '../backend/useModels'
 import { IngestionPage } from './IngestionPage'
 import { ModelsPage } from './ModelsPage'
 import { ThemesPage } from './ThemesPage'
+import { ConfigurationPage } from './ConfigurationPage'
 import './quick-access.css'
 
-const sections = { models: 'Models', ingestion: 'Ingestion', themes: 'Themes' } as const
+const sections = {
+  configuration: 'Configuration',
+  models: 'Models',
+  themes: 'Themes',
+  ingestion: 'Ingestion'
+} as const
 
 export function QuickAccess(): React.JSX.Element {
   const connected = useBackendStatus().state === 'connected'
@@ -66,6 +72,9 @@ export function QuickAccess(): React.JSX.Element {
         </nav>
         <main aria-labelledby="quick-access-section">
           <h2 id="quick-access-section">{sections[section]}</h2>
+          <div hidden={section !== 'configuration'}>
+            <ConfigurationPage connected={connected} />
+          </div>
           <div hidden={section !== 'models'}>
             <ModelsPage connected={connected} configuration={configuration} layout="rows" />
           </div>

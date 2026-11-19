@@ -107,18 +107,14 @@ export function IngestionPage({
           className="ingestion-page__knowledge"
           disabled={!connected || busy || queueRunning}
         >
-          <KnowledgeSelect
-            value={knowledge}
-            options={knowledges}
-            onChange={setKnowledge}
-          />
+          <KnowledgeSelect value={knowledge} options={knowledges} onChange={setKnowledge} />
         </fieldset>
         <div className="ingestion-page__file">
           <label className="ingestion-page__field">
             File paths
             <textarea
               value={paths}
-              title={paths || undefined}
+              data-tooltip={paths || undefined}
               rows={Math.min(3, Math.max(1, files.length))}
               readOnly
             />
@@ -126,7 +122,7 @@ export function IngestionPage({
           <button
             type="button"
             aria-label="Browse files"
-            title="Browse files"
+            data-tooltip="Browse files"
             disabled={!connected || busy}
             onClick={() =>
               void perform(async () => {

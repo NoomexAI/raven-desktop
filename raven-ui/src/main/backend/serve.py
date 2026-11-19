@@ -5,6 +5,8 @@ from functools import lru_cache
 from importlib.util import find_spec
 from pathlib import Path
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import socket
@@ -12,6 +14,7 @@ import sys
 from threading import Thread
 
 import uvicorn
+import runpy
 from fastapi import HTTPException
 from llama_index.core.node_parser.text.utils import split_by_sentence_tokenizer
 from nraven.core.config import load_system_config
@@ -55,17 +58,43 @@ def litellm_catalog() -> dict:
 
 def main() -> None:
     home = Path(sys.argv[1]).resolve()
+    logging_path = home / "system_settings" / "desktop_logging.json"
+    logging_disabled = (
+        json.loads(logging_path.read_text(encoding="utf-8")).get("disabled", True)
+        if logging_path.exists() else True
+    )
+    logs = Path(sys.argv[3]).resolve()
+    handlers = [logging.NullHandler()]
+    if not logging_disabled:
+        logs.mkdir(parents=True, exist_ok=True)
+        handlers = [RotatingFileHandler(
+            logs / "raven.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
+        ), logging.StreamHandler()]
+    logging.disable(sys.maxsize if logging_disabled else logging.NOTSET)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+        handlers=handlers,
+        force=True,
+    )
     lock = ServerOwnershipLock(home / "temp" / "server_auth" / "server.lock")
     lock.acquire()
     try:
         # Initialize the sentence tokenizer before Uvicorn loads its HTTP protocol.
         split_by_sentence_tokenizer()("RAVEN is ready.")
         settings = replace(load_system_config(home), host="127.0.0.1")
+        logging.getLogger().setLevel(settings.log_level.upper())
         app = create_app(home, settings)
+        configuration_path = sys.argv[2] if len(sys.argv) > 2 else str(Path(__file__).with_name("configuration.py"))
+        configuration = runpy.run_path(configuration_path)
+        configuration["install_configuration_routes"](app, home, settings, logging_disabled)
         app.add_api_route(
             "/api/v1/desktop/litellm-catalog", litellm_catalog, methods=["GET"]
         )
-        server = uvicorn.Server(uvicorn.Config(app, access_log=False, timeout_graceful_shutdown=5))
+        server = uvicorn.Server(uvicorn.Config(
+            app, access_log=False, log_config=None, log_level=settings.log_level,
+            timeout_graceful_shutdown=5,
+        ))
 
         def listen_to_parent() -> None:
             for line in sys.stdin.buffer:
@@ -93,6 +122,9 @@ def main() -> None:
                 flush=True,
             )
             server.run(sockets=[listener])
+    except Exception:
+        logging.getLogger(__name__).exception("RAVEN server failed")
+        raise
     finally:
         lock.release()
 

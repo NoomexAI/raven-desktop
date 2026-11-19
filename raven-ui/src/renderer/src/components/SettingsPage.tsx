@@ -1,9 +1,10 @@
 import type { ModelConfiguration } from '../backend/useModels'
 import { ModelsPage } from './ModelsPage'
 import { ThemesPage } from './ThemesPage'
+import { ConfigurationPage } from './ConfigurationPage'
 import './settings-page.css'
 
-const sections = ['General', 'Themes', 'Models'] as const
+const sections = ['General', 'Configuration', 'Models', 'Themes'] as const
 export type SettingsSection = (typeof sections)[number]
 
 export function SettingsPage({
@@ -44,6 +45,7 @@ export function SettingsPage({
           <ModelsPage connected={connected} configuration={configuration} layout="rows" />
         )}
         {section === 'Themes' && <ThemesPage />}
+        {section === 'Configuration' && <ConfigurationPage connected={connected} />}
       </div>
     </main>
   )

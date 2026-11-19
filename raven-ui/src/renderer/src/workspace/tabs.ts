@@ -1,0 +1,36 @@
+export type WorkspaceTab = { id: string; title: string; kind: 'navigation' }
+export type WorkspaceTabsState = { tabs: WorkspaceTab[]; activeId?: string }
+export type WorkspaceTabsAction =
+  | { type: 'open'; tab: WorkspaceTab }
+  | { type: 'select'; id: string }
+  | { type: 'close'; id: string }
+  | { type: 'move'; id: string; targetId: string; side: 'before' | 'after' }
+
+export function workspaceTabsReducer(
+  state: WorkspaceTabsState,
+  action: WorkspaceTabsAction
+): WorkspaceTabsState {
+  if (action.type === 'open') return { tabs: [...state.tabs, action.tab], activeId: action.tab.id }
+  if (action.type === 'select') {
+    return state.tabs.some((tab) => tab.id === action.id)
+      ? { ...state, activeId: action.id }
+      : state
+  }
+  if (action.type === 'move') {
+    if (action.id === action.targetId) return state
+    const tab = state.tabs.find((item) => item.id === action.id)
+    const tabs = state.tabs.filter((item) => item.id !== action.id)
+    const target = tabs.findIndex((item) => item.id === action.targetId)
+    if (!tab || target < 0) return state
+    tabs.splice(target + (action.side === 'after' ? 1 : 0), 0, tab)
+    return tabs.every((item, index) => item === state.tabs[index]) ? state : { ...state, tabs }
+  }
+  const index = state.tabs.findIndex((tab) => tab.id === action.id)
+  if (index < 0) return state
+  const tabs = state.tabs.filter((tab) => tab.id !== action.id)
+  return {
+    tabs,
+    activeId:
+      state.activeId === action.id ? tabs[Math.min(index, tabs.length - 1)]?.id : state.activeId
+  }
+}

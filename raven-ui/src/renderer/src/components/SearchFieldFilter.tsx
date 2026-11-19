@@ -13,7 +13,8 @@ const fieldIcons: Record<SearchFieldFilterValue, string> = {
   all: 'M3 5h14M5.5 10h9M8 15h4',
   title: 'M4.5 5h11M10 5v10M7.5 15h5',
   summary: 'M4 5h12M4 8.5h12M4 12h12M4 15.5h7',
-  createdAt: 'M5 5h10a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5ZM7 3.5v3M13 3.5v3M3.5 9h13'
+  createdAt:
+    'M5 5h10a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5ZM7 3.5v3M13 3.5v3M3.5 9h13'
 }
 
 export function SearchFieldFilter({
@@ -51,7 +52,7 @@ export function SearchFieldFilter({
         aria-label={`Filter by field: ${labels[value]}`}
         aria-controls={menuId}
         aria-expanded={open}
-        title={`Filter by field: ${labels[value]}`}
+        data-tooltip={`Filter by field: ${labels[value]}`}
         data-active={value !== 'all'}
         popoverTarget={menuId}
       >

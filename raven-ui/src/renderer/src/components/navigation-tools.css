@@ -1,0 +1,287 @@
+.tools-panel > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.tools-panel > button:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.navigation-tool {
+  min-width: 0;
+  padding: 24px;
+  font-size: 13px;
+}
+.navigation-tool button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.navigation-tool button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.navigation-tool__header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.navigation-tool__heading {
+  min-width: 0;
+}
+.navigation-tool__heading h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.navigation-tool__history {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.navigation-tool__history button,
+.navigation-tool__toolbar > button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+.navigation-tool__history button:enabled:hover,
+.navigation-tool__toolbar > button:enabled:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.navigation-tool__breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.navigation-tool__breadcrumbs button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.navigation-tool__breadcrumbs button:hover {
+  color: var(--color-resize-highlight);
+}
+.navigation-tool__breadcrumbs > span:not([aria-current]) {
+  opacity: 0.4;
+}
+.navigation-tool__breadcrumbs [aria-current='page'] {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.navigation-tool__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 12px;
+  min-height: 32px;
+}
+.navigation-tool__muted {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 12px;
+}
+.navigation-tool__knowledges {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.navigation-tool__knowledges,
+.navigation-tool__files {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.navigation-tool__knowledge {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.navigation-tool__knowledge:hover,
+.navigation-file:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+.navigation-tool__knowledge strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.navigation-tool__knowledge svg {
+  flex: none;
+}
+.navigation-tool__knowledge p {
+  white-space: pre-wrap;
+}
+.navigation-tool__knowledge small,
+.navigation-file small {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 11px;
+}
+.navigation-tool__files {
+  display: grid;
+  gap: 10px;
+}
+.navigation-file {
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.navigation-file__toggle {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.navigation-file__chevron {
+  flex: none;
+}
+.navigation-file__toggle > span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.navigation-file strong {
+  font-weight: 600;
+}
+.navigation-file__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 4px 16px 16px;
+}
+.navigation-file__actions button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--color-resize-highlight);
+}
+.navigation-tool__view-switch button {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: transparent;
+}
+.navigation-file__actions button:hover,
+.navigation-tool__view-switch button:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.navigation-tool__file-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.navigation-tool__file-heading h3 {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.navigation-tool__view-switch {
+  display: flex;
+  gap: 6px;
+}
+.navigation-tool__view-switch [aria-pressed='true'] {
+  color: var(--color-resize-highlight);
+  border-color: var(--color-resize-highlight);
+}
+.file-sections {
+  display: grid;
+  gap: 16px;
+}
+.file-sections__section {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.file-sections__section > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.file-sections h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.file-sections dl {
+  display: grid;
+  gap: 12px;
+}
+.file-sections dt {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  margin-bottom: -8px;
+}
+.file-sections dd {
+  margin-inline-start: 0;
+  white-space: pre-wrap;
+}
+.file-sections code {
+  font-size: 11px;
+}
+.file-sections__text {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  user-select: text;
+}
+.navigation-tool__more,
+.navigation-tool__error button {
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-background-soft);
+}
+.navigation-tool__more {
+  width: 100%;
+  margin-top: 16px;
+}
+.navigation-tool__error {
+  margin-bottom: 16px;
+}
+.navigation-tool [role='alert'] {
+  color: light-dark(#a32626, #ff9999);
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}

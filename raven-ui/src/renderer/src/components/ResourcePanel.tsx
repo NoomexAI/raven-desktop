@@ -186,7 +186,7 @@ export function ResourcePanel<T>({
           type="button"
           aria-label={`New ${resource}`}
           aria-expanded={formOpen}
-          title={`New ${resource}`}
+          data-tooltip={`New ${resource}`}
           disabled={!connected || creating}
           onClick={() => {
             setCreateError('')
@@ -204,7 +204,7 @@ export function ResourcePanel<T>({
           aria-label={`Search ${title === 'Library' ? 'knowledges' : 'conversations'}`}
           aria-expanded={searchOpen}
           aria-controls={searchOpen ? searchId : undefined}
-          title={`Search ${title === 'Library' ? 'knowledges' : 'conversations'}`}
+          data-tooltip={`Search ${title === 'Library' ? 'knowledges' : 'conversations'}`}
           onClick={() => {
             if (searchOpen) updateQuery('')
             setSearchOpen(!searchOpen)
@@ -224,7 +224,7 @@ export function ResourcePanel<T>({
           className="icon-button"
           type="button"
           aria-label={`Refresh ${title.toLowerCase()}`}
-          title={`Refresh ${title.toLowerCase()}`}
+          data-tooltip={`Refresh ${title.toLowerCase()}`}
           disabled={!connected || loading || creating}
           onClick={refresh}
         >

@@ -127,7 +127,7 @@ export function ThemesPage({ manageThemes = true }: { manageThemes?: boolean }):
                   className="themes-page__delete"
                   type="button"
                   aria-label={`Delete ${theme.label} theme`}
-                  title={`Delete ${theme.label} theme`}
+                  data-tooltip={`Delete ${theme.label} theme`}
                   onClick={() => void save(() => window.api.deleteTheme(theme.id))}
                 >
                   <svg

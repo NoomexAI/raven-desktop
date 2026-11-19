@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
 import { basename } from 'node:path'
@@ -21,6 +21,8 @@ import { readOperationEvents } from './operation-events'
 import { createIngestionQueue } from './ingestion-queue'
 import type { createStatusHistory } from './status-history'
 import type { createAppearancePreferences } from '../appearance'
+import { desktopUserId } from '../../shared/configuration'
+import { registerNavigationIpc } from './navigation'
 
 const operationStatusTimeout = 60_000
 
@@ -108,7 +110,8 @@ export function registerBackendIpc(
       section !== undefined &&
       section !== 'models' &&
       section !== 'ingestion' &&
-      section !== 'themes'
+      section !== 'themes' &&
+      section !== 'configuration'
     ) {
       throw new Error('Unknown Quick Access section.')
     }
@@ -131,7 +134,10 @@ export function registerBackendIpc(
     const connection = server.connection
     if (!connection) throw new Error('The RAVEN backend is unavailable.')
     const multipart = mutation?.body instanceof FormData ? mutation.body : undefined
-    const headers = new Headers({ Authorization: `Bearer ${connection.token}` })
+    const headers = new Headers({
+      Authorization: `Bearer ${connection.token}`,
+      'X-Raven-User-ID': desktopUserId
+    })
     if (mutation?.body && !multipart) headers.set('Content-Type', 'application/json')
     const response = await fetch(`${connection.baseUrl}${path}`, {
       method: mutation?.method ?? 'GET',
@@ -145,7 +151,11 @@ export function registerBackendIpc(
     })
     if (!response.ok) {
       const payload = await response.json().catch(() => null)
-      throw new Error(payload?.error?.message ?? `RAVEN returned HTTP ${response.status}.`)
+      throw new Error(
+        payload?.error?.message ??
+          (typeof payload?.detail === 'string' ? payload.detail : undefined) ??
+          `RAVEN returned HTTP ${response.status}.`
+      )
     }
     return response.json() as Promise<T>
   }
@@ -162,12 +172,52 @@ export function registerBackendIpc(
     return items
   }
 
+  registerNavigationIpc(handle, request)
   handle(backendChannels.appearance, appearance.get)
   handle(backendChannels.setAppearance, appearance.set)
   handle(backendChannels.setThemeWeight, appearance.setWeight)
   handle(backendChannels.createTheme, appearance.createTheme)
   handle(backendChannels.deleteTheme, appearance.deleteTheme)
   handle(backendChannels.status, () => server.status)
+  handle(backendChannels.runtimeSettings, () => request('/runtime/settings'))
+  handle(backendChannels.updateRuntimeSettings, (changes, revision) =>
+    request('/runtime/settings', {
+      method: 'PATCH',
+      body: { ...(changes as object), expected_revision: revision }
+    })
+  )
+  handle(backendChannels.resetRuntimeSettings, (revision) =>
+    request('/runtime/settings/reset', { method: 'POST', body: { expected_revision: revision } })
+  )
+  handle(backendChannels.systemSettings, () => request('/desktop/system-settings'))
+  handle(backendChannels.updateSystemSettings, (changes, revision) =>
+    request('/desktop/system-settings', {
+      method: 'PATCH',
+      body: { changes, expected_revision: revision }
+    })
+  )
+  handle(backendChannels.restartApplication, async () => {
+    const active = Object.values(tasks.snapshot()).some((task) =>
+      ['starting', 'queued', 'running'].includes(task.status)
+    )
+    const pending = ingestionQueue.snapshot().items.some((item) => item.status === 'pending')
+    const { response } = await dialog.showMessageBox({
+      type: 'question',
+      title: 'Restart Raven',
+      message: 'Restart Raven to apply system settings?',
+      detail:
+        active || pending
+          ? 'Work is running or queued. Restarting stops active work and clears the ingestion queue.'
+          : 'The app will reopen. Model configuration and the session history will be cleared.',
+      buttons: ['Cancel', 'Restart Raven'],
+      defaultId: 0,
+      cancelId: 0
+    })
+    if (response === 1) {
+      app.relaunch()
+      app.quit()
+    }
+  })
   handle(backendChannels.statusHistory, history.snapshot)
   handle(backendChannels.modelStatus, async () => {
     const runtime = await request<ModelStatus>('/runtime')

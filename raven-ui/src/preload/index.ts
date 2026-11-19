@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { backendChannels, type BackendApi } from '../shared/backend'
+import { navigationChannels } from '../shared/navigation'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -10,6 +11,22 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  browseKnowledges: (after) => ipcRenderer.invoke(navigationChannels.knowledges, after),
+  browseFiles: (knowledge, after) => ipcRenderer.invoke(navigationChannels.files, knowledge, after),
+  browseSections: (knowledge, file, after) =>
+    ipcRenderer.invoke(navigationChannels.sections, knowledge, file, after),
+  readSection: (knowledge, file, id) =>
+    ipcRenderer.invoke(navigationChannels.section, knowledge, file, id),
+  getKnowledgeStats: (knowledge) => ipcRenderer.invoke(navigationChannels.stats, knowledge),
+  getRuntimeSettings: () => ipcRenderer.invoke(backendChannels.runtimeSettings),
+  updateRuntimeSettings: (changes, revision) =>
+    ipcRenderer.invoke(backendChannels.updateRuntimeSettings, changes, revision),
+  resetRuntimeSettings: (revision) =>
+    ipcRenderer.invoke(backendChannels.resetRuntimeSettings, revision),
+  getSystemSettings: () => ipcRenderer.invoke(backendChannels.systemSettings),
+  updateSystemSettings: (changes, revision) =>
+    ipcRenderer.invoke(backendChannels.updateSystemSettings, changes, revision),
+  restartApplication: () => ipcRenderer.invoke(backendChannels.restartApplication),
   getAppearance: () => ipcRenderer.invoke(backendChannels.appearance),
   setAppearance: (value) => ipcRenderer.invoke(backendChannels.setAppearance, value),
   setThemeWeight: (weight) => ipcRenderer.invoke(backendChannels.setThemeWeight, weight),
