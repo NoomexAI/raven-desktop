@@ -1,4 +1,5 @@
 import type { QuickAccessTask, RetrievalSelection } from './backend'
+import type { EvidenceDocument, ImportedEvidence } from './evidence'
 
 export const retrievalMethods = {
   embedded: 'Embedded',
@@ -42,13 +43,17 @@ export type RetrievalWorkspace = {
 export const retrievalChannels = {
   start: 'retrieval:start',
   reconstruct: 'retrieval:reconstruct',
+  reconstructEvidence: 'retrieval:reconstruct-evidence',
   cancel: 'retrieval:cancel',
   snapshot: 'retrieval:snapshot',
   changed: 'retrieval:changed'
 } as const
 export interface RetrievalApi {
+  exportEvidence(document: EvidenceDocument): Promise<string | null>
+  openEvidence(): Promise<ImportedEvidence | null>
   retrieve(tabId: string, input: RetrievalInput): Promise<void>
   reconstruct(tabId: string, references: EvidenceReference[]): Promise<void>
+  reconstructEvidence(tabId: string, references: EvidenceReference[]): Promise<void>
   cancelRetrieval(tabId: string): Promise<void>
   getRetrievalWorkspaces(): Promise<RetrievalWorkspace[]>
   onRetrievalWorkspace(listener: (workspace: RetrievalWorkspace) => void): () => void

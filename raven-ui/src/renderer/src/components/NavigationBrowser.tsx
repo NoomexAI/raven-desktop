@@ -1,13 +1,15 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useNavigationBrowser } from '../backend/useNavigationBrowser'
 import { FileSections } from './FileSections'
 import { formatResourceDate } from './resourceDate'
 import { NavigationMatch, NavigationSearchBar } from './NavigationSearchBar'
+import { NavigationMatchNavigation } from './NavigationMatchNavigation'
 import { filterBrowseData } from '../workspace/navigation-search'
 import './navigation-tools.css'
 
 export function NavigationBrowser({ connected }: { connected: boolean }): React.JSX.Element {
   const browser = useNavigationBrowser(connected)
+  const container = useRef<HTMLDivElement>(null)
   const { location, data: loadedData, error, search } = browser.snapshot
   const data = useMemo(
     () => (loadedData ? filterBrowseData(loadedData, location, search) : undefined),
@@ -20,10 +22,10 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
     if (connected && hasUnsearched && !loadingMore && !error) void loadMore()
   }, [connected, hasUnsearched, loadingMore, error, loadMore])
   return (
-    <div className="navigation-tool">
+    <div className="navigation-tool" ref={container}>
       <header className="navigation-tool__header">
         <div className="navigation-tool__heading">
-          <h2>Browse</h2>
+          <h2>Navigate</h2>
           {location.kind !== 'knowledges' && (
             <nav className="navigation-tool__breadcrumbs" aria-label="Document navigation">
               <button type="button" onClick={() => browser.navigate({ kind: 'knowledges' })}>
@@ -98,7 +100,12 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
           </button>
         </div>
       </header>
-      <NavigationSearchBar location={location} search={search} onChange={browser.setSearch} />
+      <div className="navigation-tool__search-row">
+        <NavigationSearchBar location={location} search={search} onChange={browser.setSearch} />
+        {location.kind === 'sections' && (
+          <NavigationMatchNavigation container={container} revision={data} />
+        )}
+      </div>
       <div className="navigation-tool__toolbar">
         <p className="navigation-tool__muted" role="status">
           {searching && data && loadedData

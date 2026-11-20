@@ -44,11 +44,13 @@ function ScopeFiles({
 }
 
 function ScopeSources({
+  connected,
   all,
   selected,
   setSelected,
   term
 }: {
+  connected: boolean
   all: boolean
   selected: SelectedSources
   setSelected: React.Dispatch<React.SetStateAction<SelectedSources>>
@@ -62,6 +64,7 @@ function ScopeSources({
   const searching = Boolean(term)
 
   useEffect(() => {
+    if (!connected) return
     let current = true
     void window.api.listKnowledges().then(
       (items) => {
@@ -74,9 +77,10 @@ function ScopeSources({
     return () => {
       current = false
     }
-  }, [])
+  }, [connected])
 
   useEffect(() => {
+    if (!connected) return
     let current = true
     const names = searching
       ? [
@@ -108,8 +112,9 @@ function ScopeSources({
     return () => {
       current = false
     }
-  }, [expanded, knowledges, searching])
+  }, [connected, expanded, knowledges, searching])
 
+  if (!connected) return <p role="status">Waiting for RAVEN…</p>
   if (error) return <p role="alert">{error}</p>
   if (!knowledges) return <p role="status">Loading knowledges…</p>
   if (!knowledges.length) return <p>No knowledges yet.</p>
@@ -195,7 +200,7 @@ function ScopeSources({
   )
 }
 
-export function DocumentScope(): React.JSX.Element {
+export function DocumentScope({ connected }: { connected: boolean }): React.JSX.Element {
   const [all, setAll] = useState(true)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<SelectedSources>(() => new Map())
@@ -243,6 +248,8 @@ export function DocumentScope(): React.JSX.Element {
       <input type="hidden" name="scope-mode" value={all ? 'all' : 'selected'} />
       <input type="hidden" name="scope-selections" value={JSON.stringify(selections)} />
       <ScopeSources
+        key={String(connected)}
+        connected={connected}
         all={all}
         selected={selected}
         setSelected={setSelected}

@@ -3,6 +3,8 @@ import { electronAPI } from '@electron-toolkit/preload'
 import { backendChannels, type BackendApi } from '../shared/backend'
 import { navigationChannels } from '../shared/navigation'
 import { retrievalChannels } from '../shared/retrieval'
+import { evidenceChannels } from '../shared/evidence'
+import { activityChannels } from '../shared/activities'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -12,9 +14,20 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  listActivities: (id, after) => ipcRenderer.invoke(activityChannels.list, id, after),
+  runActivity: (id, card, input) => ipcRenderer.invoke(activityChannels.run, id, card, input),
+  cancelActivity: (id) => ipcRenderer.invoke(activityChannels.cancel, id),
+  removeActivity: (conversationId, activityId, runId) =>
+    ipcRenderer.invoke(activityChannels.remove, conversationId, activityId, runId),
+  getActivityRuns: () => ipcRenderer.invoke(activityChannels.snapshot),
+  onActivityRun: (listener) => subscribe(activityChannels.changed, listener),
+  exportEvidence: (document) => ipcRenderer.invoke(evidenceChannels.save, document),
+  openEvidence: () => ipcRenderer.invoke(evidenceChannels.open),
   retrieve: (tabId, input) => ipcRenderer.invoke(retrievalChannels.start, tabId, input),
   reconstruct: (tabId, references) =>
     ipcRenderer.invoke(retrievalChannels.reconstruct, tabId, references),
+  reconstructEvidence: (tabId, references) =>
+    ipcRenderer.invoke(retrievalChannels.reconstructEvidence, tabId, references),
   cancelRetrieval: (tabId) => ipcRenderer.invoke(retrievalChannels.cancel, tabId),
   getRetrievalWorkspaces: () => ipcRenderer.invoke(retrievalChannels.snapshot),
   onRetrievalWorkspace: (listener) => subscribe(retrievalChannels.changed, listener),

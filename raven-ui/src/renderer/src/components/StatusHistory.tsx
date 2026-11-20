@@ -90,7 +90,9 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
       ? describeModelEvent
       : selected?.kind === 'ingestion'
         ? describeIngestionEvent
-        : selected?.kind === 'retrieval' || selected?.kind === 'reconstruction'
+        : selected?.kind === 'retrieval' ||
+            selected?.kind === 'reconstruction' ||
+            selected?.kind === 'activity'
           ? describeRetrievalEvent
           : ({ type }: { type: string }) => startupLabels[type] ?? type
 

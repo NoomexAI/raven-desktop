@@ -5,7 +5,6 @@ import {
   type EvidenceReference,
   type RetrievalInput,
   type RetrievalMethod,
-  type RetrievalOperation,
   type RetrievalWorkspace
 } from '../../../shared/retrieval'
 import { retrievalOptionNames, validateRetrievalInput } from '../../../shared/retrieval-input'
@@ -13,7 +12,7 @@ import { errorMessage } from '../backend/errorMessage'
 import { DocumentScope } from './ConversationScope'
 import { ModelSelect } from './ModelSelect'
 import { RetrievalOptions } from './RetrievalOptions'
-import { RetrievalProgress } from './RetrievalProgress'
+import { RetrievalOperationStatus as OperationStatus } from './RetrievalOperationStatus'
 import { RetrievalResults } from './RetrievalResults'
 import { ReconstructedSources } from './ReconstructedSources'
 import './retrieval-page.css'
@@ -24,28 +23,6 @@ const descriptions: Record<RetrievalMethod, string> = {
   'vector-conditioned':
     'Shortlist files with embeddings, then rank their sections with the language model.',
   agreement: 'Compare embedded and hierarchical retrieval, showing where their results agree.'
-}
-
-function OperationStatus({
-  operation,
-  onCancel
-}: {
-  operation: RetrievalOperation
-  onCancel: () => void
-}): React.JSX.Element {
-  return (
-    <div className="retrieval-page__operation">
-      <RetrievalProgress key={operation.id} operation={operation} />
-      {operation.error && <p role="alert">{operation.error}</p>}
-      {taskIsActive(operation) && (
-        <div className="retrieval-page__actions">
-          <button type="button" disabled={operation.cancelling} onClick={onCancel}>
-            {operation.cancelling ? 'Cancelling…' : 'Cancel'}
-          </button>
-        </div>
-      )}
-    </div>
-  )
 }
 
 export function RetrievalPage({
@@ -135,7 +112,7 @@ export function RetrievalPage({
           </label>
           <section className="retrieval-page__scope" aria-label="Scope">
             <h3>Scope</h3>
-            <DocumentScope />
+            <DocumentScope connected={connected} />
           </section>
           <RetrievalOptions method={method} connected={connected} />
           <div className="retrieval-page__actions">

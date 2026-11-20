@@ -12,7 +12,10 @@ import { WorkspaceTabs } from './components/WorkspaceTabs'
 import { NavigationBrowser } from './components/NavigationBrowser'
 import { workspaceTabsReducer } from './workspace/tabs'
 import { RetrievalPage } from './components/RetrievalPage'
+import { ReconstructionPage } from './components/ReconstructionPage'
 import { FindPage } from './components/FindPage'
+import { ActivityNotebook } from './components/ActivityNotebook'
+import { useActivityRuns } from './backend/useActivityRuns'
 import { useRetrievalWorkspaces } from './backend/useRetrievalWorkspaces'
 import { taskIsActive } from '../../shared/backend'
 
@@ -128,6 +131,8 @@ function App(): React.JSX.Element {
   const models = useModels(backend.state === 'connected')
   const ingestionQueue = useIngestionQueue()
   const retrievalWorkspaces = useRetrievalWorkspaces()
+  const activityRuns = useActivityRuns()
+  const activeActivities = activityRuns.filter(taskIsActive).length
   const activeRetrievals = [...retrievalWorkspaces.values()].filter((item) =>
     taskIsActive(item.retrieval)
   ).length
@@ -307,7 +312,24 @@ function App(): React.JSX.Element {
           >
             <div className="side-panel__content">
               {activeView === 'Conversations' && (
-                <ConversationsPanel connected={backend.state === 'connected'} />
+                <ConversationsPanel
+                  connected={backend.state === 'connected'}
+                  onOpen={(conversation) =>
+                    dispatchWorkspace({
+                      type: 'open',
+                      tab: {
+                        id: `conversation-${conversation.conversation_id}`,
+                        title: conversation.title || 'Untitled conversation',
+                        kind: 'activity',
+                        conversation
+                      }
+                    })
+                  }
+                  onUpdate={(conversation) =>
+                    dispatchWorkspace({ type: 'update-conversation', conversation })
+                  }
+                  onDelete={(id) => dispatchWorkspace({ type: 'close', id: `conversation-${id}` })}
+                />
               )}
               {activeView === 'Library' && (
                 <LibraryPanel connected={backend.state === 'connected'} />
@@ -316,6 +338,12 @@ function App(): React.JSX.Element {
                 <ToolsPanel
                   onOpen={openNavigationTool}
                   onRetrieve={openRetrievalTool}
+                  onReconstruct={() =>
+                    dispatchWorkspace({
+                      type: 'open',
+                      tab: { id: crypto.randomUUID(), title: 'Reconstruct', kind: 'reconstruction' }
+                    })
+                  }
                   onFind={() =>
                     dispatchWorkspace({
                       type: 'open',
@@ -352,6 +380,18 @@ function App(): React.JSX.Element {
                 />
               ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'find' ? (
                 <FindPage connected={backend.state === 'connected'} />
+              ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'reconstruction' ? (
+                <ReconstructionPage
+                  tabId={id}
+                  connected={backend.state === 'connected'}
+                  workspace={retrievalWorkspaces.get(id)}
+                />
+              ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
+                <ActivityNotebook
+                  conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
+                  connected={backend.state === 'connected'}
+                  runs={activityRuns}
+                />
               ) : (
                 <NavigationBrowser connected={backend.state === 'connected'} />
               )
@@ -407,6 +447,16 @@ function App(): React.JSX.Element {
                     ? 'Model status unavailable'
                     : 'Checking models…'}
             </button>
+          )}
+          {activeActivities > 0 && (
+            <div className="status-bar__item status-bar__investigation">
+              <StatusActivityIcon />
+              <span>
+                {activeActivities === 1
+                  ? 'Activity running…'
+                  : `${activeActivities} activities running…`}
+              </span>
+            </div>
           )}
           {activeRetrievals > 0 && (
             <div className="status-bar__item status-bar__investigation">

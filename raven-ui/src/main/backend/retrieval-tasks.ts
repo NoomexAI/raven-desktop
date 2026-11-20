@@ -34,6 +34,7 @@ export type RetrievalTasks = {
   cancel: (tabId: string) => Promise<void>
   retrieve: (tabId: string, input: RetrievalInput) => Promise<void>
   reconstruct: (tabId: string, references: EvidenceReference[]) => Promise<void>
+  reconstructEvidence: (tabId: string, references: EvidenceReference[]) => Promise<void>
 }
 
 export function createRetrievalTasks(deps: Dependencies): RetrievalTasks {
@@ -217,6 +218,11 @@ export function createRetrievalTasks(deps: Dependencies): RetrievalTasks {
         { query: input.query, scope: { selections: input.selections }, ...input.options },
         input
       ),
+    reconstructEvidence(tabId: string, references: EvidenceReference[]): Promise<void> {
+      const unique = new Map(references.map((reference) => [evidenceKey(reference), reference]))
+      if (!unique.size) throw new Error('Choose an evidence file with at least one section.')
+      return run(tabId, 'reconstruction', '/reconstruction', { sections: [...unique.values()] })
+    },
     reconstruct(tabId: string, references: EvidenceReference[]): Promise<void> {
       const retrieval = get(tabId).retrieval
       if (retrieval?.status !== 'completed' || !retrieval.result)

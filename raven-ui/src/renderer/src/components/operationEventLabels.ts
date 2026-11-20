@@ -82,6 +82,7 @@ export function describeRetrievalEvent(event: OperationEvent): string {
     'operation.completed': 'Operation completed',
     'operation.cancelled': 'Operation cancelled',
     'operation.failed': 'Operation failed',
+    'conversation.activity.recorded': 'Activity recorded in the conversation',
     'retrieval.embedded.started': 'Searching document embeddings',
     'retrieval.embedded.completed': 'Embedding search finished',
     'retrieval.hierarchical.started': 'Ranking document metadata',

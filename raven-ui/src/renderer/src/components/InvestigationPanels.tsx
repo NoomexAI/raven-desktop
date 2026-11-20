@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RetrievalSelection } from '../../../shared/backend'
+import type { Conversation, RetrievalSelection } from '../../../shared/backend'
 import { useIngestionQueue } from '../backend/useIngestionQueue'
 import { ResourcePanel } from './ResourcePanel'
 import { ConversationScope } from './ConversationScope'
@@ -9,7 +9,17 @@ import './resource-panel.css'
 
 const recentPageSize = 20
 
-export function ConversationsPanel({ connected }: { connected: boolean }): React.JSX.Element {
+export function ConversationsPanel({
+  connected,
+  onOpen,
+  onUpdate,
+  onDelete
+}: {
+  connected: boolean
+  onOpen: (conversation: Conversation) => void
+  onUpdate: (conversation: Conversation) => void
+  onDelete: (id: string) => void
+}): React.JSX.Element {
   const [recentLimit, setRecentLimit] = useState(recentPageSize)
 
   return (
@@ -67,9 +77,18 @@ export function ConversationsPanel({ connected }: { connected: boolean }): React
                       searchTerms={searchTerms}
                       selected={selection === item.conversation_id}
                       connected={connected}
-                      onSelect={() => select(item.conversation_id)}
-                      onUpdate={replaceItem}
-                      onDelete={() => removeItem(item.conversation_id)}
+                      onSelect={() => {
+                        select(item.conversation_id)
+                        onOpen(item)
+                      }}
+                      onUpdate={(item) => {
+                        replaceItem(item)
+                        onUpdate(item)
+                      }}
+                      onDelete={() => {
+                        removeItem(item.conversation_id)
+                        onDelete(item.conversation_id)
+                      }}
                     />
                   ))}
                 </ul>
@@ -93,7 +112,7 @@ export function ConversationsPanel({ connected }: { connected: boolean }): React
             Name (optional)
             <input name="name" maxLength={500} />
           </label>
-          <ConversationScope />
+          <ConversationScope connected={connected} />
         </>
       }
     />
@@ -121,7 +140,15 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
         summary: item.user_summary,
         createdAt: `${formatResourceDate(item.created_at)} ${item.created_at}`
       })}
-      renderList={({ items, searchTerms, selection, select, revision, replaceItem, removeItem }) => (
+      renderList={({
+        items,
+        searchTerms,
+        selection,
+        select,
+        revision,
+        replaceItem,
+        removeItem
+      }) => (
         <ul className="resource-panel__list resource-panel__list--library">
           {items.map((item) => (
             <KnowledgeCard

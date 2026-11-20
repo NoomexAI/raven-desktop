@@ -83,6 +83,7 @@ export function RetrievalOptions({
         if (current) {
           setRuntime(settings)
           setSystem(limits.active)
+          setError('')
         }
       },
       (failure) => {

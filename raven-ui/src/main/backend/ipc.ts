@@ -26,6 +26,15 @@ import { registerNavigationIpc } from './navigation'
 import { createRetrievalTasks } from './retrieval-tasks'
 import { retrievalChannels } from '../../shared/retrieval'
 import { validateEvidence, validateRetrievalInput } from '../../shared/retrieval-input'
+import { registerEvidenceFiles } from './evidence-files'
+import { createActivityTasks } from './activity-tasks'
+import {
+  activityChannels,
+  activityCursor,
+  activityIdentifier,
+  activityTools,
+  validateActivityInput
+} from '../../shared/activities'
 
 const operationStatusTimeout = 60_000
 
@@ -58,6 +67,7 @@ export function registerBackendIpc(
     })
   }
 
+  registerEvidenceFiles(handle)
   const tasks = createQuickAccessTasks(
     (id) => request(`/operations/${encodeURIComponent(id)}`, undefined, operationStatusTimeout),
     (id) => request(`/operations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
@@ -175,6 +185,58 @@ export function registerBackendIpc(
     return items
   }
 
+  const activityTasks = createActivityTasks({
+    remove: (conversationId, id) =>
+      request(
+        `/conversations/${encodeURIComponent(conversationId)}/activities/${encodeURIComponent(id)}`,
+        { method: 'DELETE' }
+      ),
+    submit: (path, body) => request(path, { method: 'POST', body }),
+    status: (id) =>
+      request(`/operations/${encodeURIComponent(id)}`, undefined, operationStatusTimeout),
+    cancel: (id) => request(`/operations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    lifetime: () => server.requestSignal,
+    events: (id, cursor, signal, onEvent, onPayload) => {
+      if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
+      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload)
+    },
+    publish: (run) => {
+      for (const window of BrowserWindow.getAllWindows())
+        window.webContents.send(activityChannels.changed, run)
+      if (run.id && run.startedAt)
+        history.record({
+          id: run.id,
+          kind: 'activity',
+          label: `Activity - ${activityTools[run.input.kind].label}`,
+          startedAt: run.startedAt,
+          status: run.status,
+          events: run.events ?? [],
+          error: run.error,
+          eventsUnavailable: run.eventsUnavailable
+        })
+    }
+  })
+  handle(activityChannels.list, (id, after) =>
+    request(
+      `/conversations/${activityIdentifier(id)}/activities?after_sequence=${activityCursor(after)}&limit=50`
+    )
+  )
+  handle(activityChannels.snapshot, activityTasks.snapshot)
+  handle(activityChannels.run, (id, card, input) =>
+    activityTasks.run(
+      activityIdentifier(id),
+      activityIdentifier(card),
+      validateActivityInput(input)
+    )
+  )
+  handle(activityChannels.cancel, (id) => activityTasks.cancel(activityIdentifier(id)))
+  handle(activityChannels.remove, (conversationId, activityId, runId) =>
+    activityTasks.remove(
+      activityIdentifier(conversationId),
+      activityId === undefined ? undefined : activityIdentifier(activityId),
+      runId === undefined ? undefined : activityIdentifier(runId)
+    )
+  )
   const retrievalTasks = createRetrievalTasks({
     submit: (path, body) => request(path, { method: 'POST', body }),
     status: (id) =>
@@ -215,6 +277,9 @@ export function registerBackendIpc(
   )
   handle(retrievalChannels.reconstruct, (tabId, references) =>
     retrievalTasks.reconstruct(workspaceId(tabId), validateEvidence(references))
+  )
+  handle(retrievalChannels.reconstructEvidence, (tabId, references) =>
+    retrievalTasks.reconstructEvidence(workspaceId(tabId), validateEvidence(references))
   )
   handle(retrievalChannels.cancel, (tabId) => retrievalTasks.cancel(workspaceId(tabId)))
   registerNavigationIpc(handle, request)

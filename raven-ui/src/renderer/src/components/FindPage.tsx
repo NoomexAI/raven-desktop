@@ -145,7 +145,7 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
           </div>
           <section className="retrieval-page__scope">
             <h3>Scope</h3>
-            <DocumentScope />
+            <DocumentScope connected={connected} />
           </section>
           <div className="retrieval-page__actions">
             <button type="submit">Find</button>

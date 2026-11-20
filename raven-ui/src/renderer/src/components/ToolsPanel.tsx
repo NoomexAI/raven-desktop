@@ -3,11 +3,13 @@ import './navigation-tools.css'
 export function ToolsPanel({
   onOpen,
   onRetrieve,
-  onFind
+  onFind,
+  onReconstruct
 }: {
   onOpen: () => void
   onRetrieve: () => void
   onFind: () => void
+  onReconstruct: () => void
 }): React.JSX.Element {
   return (
     <div className="tools-panel">
@@ -68,6 +70,24 @@ export function ToolsPanel({
           <path d="m13 13 4 4M6 7h5M6 10h4" />
         </svg>
         <span>Retrieve</span>
+      </button>
+      <button
+        type="button"
+        onClick={onReconstruct}
+        data-tooltip="Reconstruct source files from an evidence JSON export"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          aria-hidden="true"
+        >
+          <path d="M5 2.5h7l3 3V10M12 2.5v4h4M5 2.5v15h6M8 9h4M8 12h2M13 14h5m-2-2 2 2-2 2" />
+        </svg>
+        <span>Reconstruct</span>
       </button>
     </div>
   )

@@ -1,8 +1,16 @@
-export type WorkspaceTab = { id: string; title: string; kind: 'navigation' | 'retrieval' | 'find' }
+import type { Conversation } from '../../../shared/backend'
+
+export type WorkspaceTab = {
+  id: string
+  title: string
+  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity'
+  conversation?: Conversation
+}
 export type WorkspaceTabsState = { tabs: WorkspaceTab[]; activeId?: string }
 export type WorkspaceTabsAction =
   | { type: 'open'; tab: WorkspaceTab }
   | { type: 'select'; id: string }
+  | { type: 'update-conversation'; conversation: Conversation }
   | { type: 'close'; id: string }
   | { type: 'move'; id: string; targetId: string; side: 'before' | 'after' }
 
@@ -10,7 +18,26 @@ export function workspaceTabsReducer(
   state: WorkspaceTabsState,
   action: WorkspaceTabsAction
 ): WorkspaceTabsState {
-  if (action.type === 'open') return { tabs: [...state.tabs, action.tab], activeId: action.tab.id }
+  if (action.type === 'open')
+    return {
+      tabs: state.tabs.some((tab) => tab.id === action.tab.id)
+        ? state.tabs.map((tab) => (tab.id === action.tab.id ? action.tab : tab))
+        : [...state.tabs, action.tab],
+      activeId: action.tab.id
+    }
+  if (action.type === 'update-conversation')
+    return {
+      ...state,
+      tabs: state.tabs.map((tab) =>
+        tab.conversation?.conversation_id === action.conversation.conversation_id
+          ? {
+              ...tab,
+              title: action.conversation.title || 'Untitled conversation',
+              conversation: action.conversation
+            }
+          : tab
+      )
+    }
   if (action.type === 'select') {
     return state.tabs.some((tab) => tab.id === action.id)
       ? { ...state, activeId: action.id }

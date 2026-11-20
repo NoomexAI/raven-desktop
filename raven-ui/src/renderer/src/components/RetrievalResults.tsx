@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { errorMessage } from '../backend/errorMessage'
 import { ResultSectionHeader } from './ResultSectionHeader'
 import { ScrollableResultSection } from './ScrollableResultSection'
 import {
@@ -20,8 +21,32 @@ export function RetrievalResults({
 }): React.JSX.Element {
   const [selected, setSelected] = useState(() => new Set(result.sections.map(evidenceKey)))
   const [expanded, setExpanded] = useState(true)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const [exportPath, setExportPath] = useState('')
   const bodyId = useId()
   const all = selected.size === result.sections.length
+  async function exportEvidence(): Promise<void> {
+    setExporting(true)
+    setExportError('')
+    setExportPath('')
+    try {
+      const path = await window.api.exportEvidence({
+        sections: result.sections
+          .filter((section) => selected.has(evidenceKey(section)))
+          .map(({ knowledge_name, file_name, section_id }) => ({
+            knowledge_name,
+            file_name,
+            section_id
+          }))
+      })
+      if (path) setExportPath(path)
+    } catch (error) {
+      setExportError(errorMessage(error))
+    } finally {
+      setExporting(false)
+    }
+  }
   return (
     <ScrollableResultSection>
       <ResultSectionHeader
@@ -108,6 +133,13 @@ export function RetrievalResults({
             <div className="retrieval-page__actions">
               <button
                 type="button"
+                disabled={exporting || !selected.size}
+                onClick={() => void exportEvidence()}
+              >
+                {exporting ? 'Exporting…' : 'Export evidence'}
+              </button>
+              <button
+                type="button"
                 disabled={!connected || busy || !selected.size}
                 onClick={() =>
                   onReconstruct(
@@ -124,6 +156,12 @@ export function RetrievalResults({
                 Reconstruct selected ({selected.size})
               </button>
             </div>
+            {exportError && <p role="alert">{exportError}</p>}
+            {exportPath && (
+              <p className="retrieval-page__muted" role="status">
+                Evidence saved to {exportPath}
+              </p>
+            )}
           </>
         )}
       </section>
