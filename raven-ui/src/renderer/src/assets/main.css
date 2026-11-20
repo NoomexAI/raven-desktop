@@ -329,6 +329,7 @@
 }
 
 .status-bar__models,
+.status-bar__investigation,
 .status-bar__ingestion {
   margin-inline-start: 12px;
   padding-inline-start: 12px;

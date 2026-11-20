@@ -2,14 +2,35 @@ import './navigation-tools.css'
 
 export function ToolsPanel({
   onOpen,
-  onRetrieve
+  onRetrieve,
+  onFind
 }: {
   onOpen: () => void
   onRetrieve: () => void
+  onFind: () => void
 }): React.JSX.Element {
   return (
     <div className="tools-panel">
       <h2>Tools</h2>
+      <button
+        type="button"
+        onClick={onFind}
+        data-tooltip="Find exact text in documents without a model"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          aria-hidden="true"
+        >
+          <circle cx="8.5" cy="8.5" r="5.5" />
+          <path d="m13 13 4 4" />
+        </svg>
+        <span>Find</span>
+      </button>
       <button
         type="button"
         onClick={onOpen}

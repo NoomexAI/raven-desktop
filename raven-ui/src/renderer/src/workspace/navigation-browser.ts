@@ -22,7 +22,6 @@ export type BrowseData =
 export type BrowseSnapshot = {
   location: BrowseLocation
   data?: BrowseData
-  expandedFiles: string[]
   error: string
   search: NavigationSearch
 }
@@ -69,7 +68,6 @@ export function browseSnapshot(
   return {
     location,
     data: activeSections ?? cached?.data ?? sectionCache?.data,
-    expandedFiles: cached?.expandedFiles ?? [],
     search: cached?.search ?? { query: '', field: 'all' },
     error: ''
   }

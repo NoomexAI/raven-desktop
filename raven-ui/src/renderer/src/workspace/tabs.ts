@@ -1,4 +1,4 @@
-export type WorkspaceTab = { id: string; title: string; kind: 'navigation' | 'retrieval' }
+export type WorkspaceTab = { id: string; title: string; kind: 'navigation' | 'retrieval' | 'find' }
 export type WorkspaceTabsState = { tabs: WorkspaceTab[]; activeId?: string }
 export type WorkspaceTabsAction =
   | { type: 'open'; tab: WorkspaceTab }

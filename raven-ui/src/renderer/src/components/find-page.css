@@ -1,0 +1,126 @@
+.find-page__options {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.find-page__options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.find-page__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block: 24px;
+}
+.find-page__status > div {
+  display: grid;
+  gap: 6px;
+}
+.find-page__status small,
+.find-result__count {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.find-page__errors {
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+.find-page__status button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.find-page__status button:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.find-results {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  margin-top: 24px;
+}
+.find-result {
+  --find-card-max-height: 560px;
+  min-width: 0;
+  max-height: var(--find-card-max-height);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.find-result[open] {
+  display: flex;
+  flex-direction: column;
+}
+.find-result[open]::details-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.find-result > summary {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.find-result:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.find-result__title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.find-result__count {
+  flex: none;
+}
+.find-result__navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.find-result__navigation button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.find-result__navigation button:enabled:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.find-result__content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 0 16px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  user-select: text;
+}
+.find-result mark {
+  background: color-mix(in srgb, var(--color-resize-highlight) 35%, transparent);
+  color: inherit;
+  font-weight: inherit;
+  border-radius: 2px;
+}
+.find-result mark[data-active='true'] {
+  outline: 2px solid var(--color-resize-highlight);
+  outline-offset: 1px;
+}

@@ -12,6 +12,7 @@ import { WorkspaceTabs } from './components/WorkspaceTabs'
 import { NavigationBrowser } from './components/NavigationBrowser'
 import { workspaceTabsReducer } from './workspace/tabs'
 import { RetrievalPage } from './components/RetrievalPage'
+import { FindPage } from './components/FindPage'
 import { useRetrievalWorkspaces } from './backend/useRetrievalWorkspaces'
 import { taskIsActive } from '../../shared/backend'
 
@@ -127,8 +128,11 @@ function App(): React.JSX.Element {
   const models = useModels(backend.state === 'connected')
   const ingestionQueue = useIngestionQueue()
   const retrievalWorkspaces = useRetrievalWorkspaces()
-  const activeInvestigations = [...retrievalWorkspaces.values()].filter(
-    (item) => taskIsActive(item.retrieval) || taskIsActive(item.reconstruction)
+  const activeRetrievals = [...retrievalWorkspaces.values()].filter((item) =>
+    taskIsActive(item.retrieval)
+  ).length
+  const activeReconstructions = [...retrievalWorkspaces.values()].filter((item) =>
+    taskIsActive(item.reconstruction)
   ).length
   const ingesting =
     ingestionQueue.mode === 'running' ||
@@ -309,7 +313,16 @@ function App(): React.JSX.Element {
                 <LibraryPanel connected={backend.state === 'connected'} />
               )}
               {activeView === 'Tools' && (
-                <ToolsPanel onOpen={openNavigationTool} onRetrieve={openRetrievalTool} />
+                <ToolsPanel
+                  onOpen={openNavigationTool}
+                  onRetrieve={openRetrievalTool}
+                  onFind={() =>
+                    dispatchWorkspace({
+                      type: 'open',
+                      tab: { id: crypto.randomUUID(), title: 'Find', kind: 'find' }
+                    })
+                  }
+                />
               )}
             </div>
           </aside>
@@ -337,6 +350,8 @@ function App(): React.JSX.Element {
                   connected={backend.state === 'connected'}
                   workspace={retrievalWorkspaces.get(id)}
                 />
+              ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'find' ? (
+                <FindPage connected={backend.state === 'connected'} />
               ) : (
                 <NavigationBrowser connected={backend.state === 'connected'} />
               )
@@ -374,16 +389,6 @@ function App(): React.JSX.Element {
             </div>
           )}
           {backend.state === 'connected' && <span>Backend connected</span>}
-          {activeInvestigations > 0 && (
-            <div className="status-bar__item">
-              <StatusActivityIcon />
-              <span>
-                {activeInvestigations === 1
-                  ? 'Retrieval / reconstruction running…'
-                  : `${activeInvestigations} investigations running…`}
-              </span>
-            </div>
-          )}
           {backend.state === 'connected' && (
             <button
               className="status-bar__models"
@@ -402,6 +407,26 @@ function App(): React.JSX.Element {
                     ? 'Model status unavailable'
                     : 'Checking models…'}
             </button>
+          )}
+          {activeRetrievals > 0 && (
+            <div className="status-bar__item status-bar__investigation">
+              <StatusActivityIcon />
+              <span>
+                {activeRetrievals === 1
+                  ? 'Retrieval running…'
+                  : `${activeRetrievals} retrievals running…`}
+              </span>
+            </div>
+          )}
+          {activeReconstructions > 0 && (
+            <div className="status-bar__item status-bar__investigation">
+              <StatusActivityIcon />
+              <span>
+                {activeReconstructions === 1
+                  ? 'Reconstruction running…'
+                  : `${activeReconstructions} reconstructions running…`}
+              </span>
+            </div>
           )}
           {backend.state === 'connected' && ingesting && (
             <div className="status-bar__item status-bar__ingestion">

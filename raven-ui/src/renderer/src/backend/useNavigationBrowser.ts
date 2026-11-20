@@ -19,7 +19,6 @@ type NavigationBrowser = {
   navigate: (location: BrowseLocation) => void
   goBack: () => void
   goForward: () => void
-  toggleFile: (id: string) => void
   setSearch: (search: NavigationSearch) => void
   refresh: () => void
   loadMore: () => Promise<void>
@@ -30,7 +29,6 @@ export function useNavigationBrowser(connected: boolean): NavigationBrowser {
     entries: [
       {
         location: { kind: 'knowledges' },
-        expandedFiles: [],
         error: '',
         search: { query: '', field: 'all' }
       }
@@ -87,7 +85,7 @@ export function useNavigationBrowser(connected: boolean): NavigationBrowser {
       recordNavigation(
         state,
         browseSnapshot(state, location),
-        (a, b) => browseLocationKey(a.location) === browseLocationKey(b.location)
+        (a, b) => browseLocationKey(a.location, false) === browseLocationKey(b.location, false)
       )
     )
   }
@@ -96,21 +94,6 @@ export function useNavigationBrowser(connected: boolean): NavigationBrowser {
     if (!history.entries[index]) return
     invalidate()
     setHistory({ ...history, index })
-  }
-  function toggleFile(id: string): void {
-    setHistory((state) => ({
-      ...state,
-      entries: state.entries.map((entry, index) =>
-        index === state.index
-          ? {
-              ...entry,
-              expandedFiles: entry.expandedFiles.includes(id)
-                ? entry.expandedFiles.filter((value) => value !== id)
-                : [...entry.expandedFiles, id]
-            }
-          : entry
-      )
-    }))
   }
   function refresh(): void {
     invalidate()
@@ -157,7 +140,6 @@ export function useNavigationBrowser(connected: boolean): NavigationBrowser {
     navigate,
     goBack: () => travel(-1),
     goForward: () => travel(1),
-    toggleFile,
     setSearch: (search) =>
       setHistory((state) => ({
         ...state,

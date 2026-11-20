@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useNavigationBrowser } from '../backend/useNavigationBrowser'
 import { FileSections } from './FileSections'
 import { formatResourceDate } from './resourceDate'
@@ -7,9 +7,8 @@ import { filterBrowseData } from '../workspace/navigation-search'
 import './navigation-tools.css'
 
 export function NavigationBrowser({ connected }: { connected: boolean }): React.JSX.Element {
-  const id = useId()
   const browser = useNavigationBrowser(connected)
-  const { location, data: loadedData, expandedFiles, error, search } = browser.snapshot
+  const { location, data: loadedData, error, search } = browser.snapshot
   const data = useMemo(
     () => (loadedData ? filterBrowseData(loadedData, location, search) : undefined),
     [loadedData, location, search]
@@ -195,15 +194,19 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
           {data.kind === 'files' && location.kind === 'files' && (
             <ul className="navigation-tool__files">
               {data.page.items.map((item) => {
-                const expanded = expandedFiles.includes(item.file_id)
                 return (
-                  <li key={item.file_id} className="navigation-file" data-expanded={expanded}>
+                  <li key={item.file_id} className="navigation-file">
                     <button
                       type="button"
-                      className="navigation-file__toggle"
-                      aria-expanded={expanded}
-                      aria-controls={expanded ? `${id}-file-${item.file_id}` : undefined}
-                      onClick={() => browser.toggleFile(item.file_id)}
+                      className="navigation-file__open"
+                      onClick={() =>
+                        browser.navigate({
+                          kind: 'sections',
+                          knowledge: location.knowledge,
+                          file: item,
+                          view: 'metadata'
+                        })
+                      }
                     >
                       <svg
                         width="16"
@@ -215,7 +218,7 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                         aria-hidden="true"
                         className="navigation-file__chevron"
                       >
-                        <path d={expanded ? 'm3 6 5 5 5-5' : 'm6 3 5 5-5 5'} />
+                        <path d="m6 3 5 5-5 5" />
                       </svg>
                       <span>
                         <strong>
@@ -236,36 +239,6 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                         </small>
                       </span>
                     </button>
-                    {expanded && (
-                      <div id={`${id}-file-${item.file_id}`} className="navigation-file__actions">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            browser.navigate({
-                              kind: 'sections',
-                              knowledge: location.knowledge,
-                              file: item,
-                              view: 'metadata'
-                            })
-                          }
-                        >
-                          Metadata
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            browser.navigate({
-                              kind: 'sections',
-                              knowledge: location.knowledge,
-                              file: item,
-                              view: 'content'
-                            })
-                          }
-                        >
-                          Content
-                        </button>
-                      </div>
-                    )}
                   </li>
                 )
               })}
