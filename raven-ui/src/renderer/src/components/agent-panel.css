@@ -1,0 +1,191 @@
+.agent-panel {
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.agent-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  flex-shrink: 0;
+}
+.agent-panel .agent-panel__header h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agent-panel button {
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.agent-panel button:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.agent-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.agent-panel__messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 16px 20px;
+  overflow-wrap: anywhere;
+}
+.agent-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 36px;
+}
+.agent-query {
+  align-self: flex-end;
+  max-width: 90%;
+  border: 0;
+  border-radius: 16px 16px 4px 16px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--color-text) 4%, var(--color-background));
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.agent-reply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.6;
+}
+.agent-reply__text {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.agent-reply details {
+  font-size: 12px;
+}
+.agent-reply__thinking > .agent-reply__text {
+  margin-top: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--color-border);
+}
+.agent-reply summary {
+  cursor: pointer;
+  opacity: 0.65;
+}
+.agent-reply > details > ul {
+  padding-left: 18px;
+}
+.agent-panel__composer {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 8px 12px 10px;
+}
+.agent-composer__surface {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-background);
+  transition: border-color 150ms ease;
+}
+.agent-composer__surface:focus-within {
+  border-color: var(--color-resize-highlight);
+}
+.agent-panel__composer textarea {
+  display: block;
+  box-sizing: border-box;
+  resize: none;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  max-height: 180px;
+  padding: 2px 2px 8px;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  border-radius: 0;
+  font: inherit;
+  line-height: 1.6;
+}
+.agent-panel__composer textarea::placeholder {
+  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.agent-composer__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+}
+.agent-composer__context {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color-text) 50%, transparent);
+}
+.agent-panel .agent-composer__send {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--color-background);
+  background: var(--color-text);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+.agent-panel .agent-composer__send:hover:not(:disabled) {
+  background: var(--color-text);
+  opacity: 0.8;
+}
+.agent-panel .agent-composer__send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.agent-panel .agent-composer__send:disabled {
+  opacity: 0.2;
+}
+.agent-composer__shortcut {
+  margin: 7px 0 0;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--color-text) 42%, transparent);
+}
+.agent-composer__shortcut span {
+  padding-inline: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-composer__surface,
+  .agent-panel .agent-composer__send {
+    transition: none;
+  }
+}
+.agent-panel__hint,
+.agent-panel__empty {
+  opacity: 0.6;
+  font-size: 12px;
+  margin: 8px 0;
+}
+.agent-panel__empty {
+  padding: 0 16px;
+}
+.agent-panel__error {
+  color: light-dark(#b52331, #ff8992);
+  font-size: 12px;
+  white-space: pre-wrap;
+}

@@ -77,6 +77,13 @@ export function describeIngestionEvent(event: OperationEvent): string {
 
 export function describeRetrievalEvent(event: OperationEvent): string {
   const labels: Record<string, string> = {
+    'chat.response_delta': 'Receiving response',
+    'chat.thinking_delta': 'Agent thinking',
+    'chat.tool_call': 'Agent calling a tool',
+    'chat.tool_result': 'Tool returned a result',
+    'chat.completed': 'Response generated',
+    'conversation.turn_commit.started': 'Saving conversation turn',
+    'conversation.turn_commit.completed': 'Conversation turn saved',
     'operation.queued': 'Operation queued',
     'operation.started': 'Operation started',
     'operation.completed': 'Operation completed',

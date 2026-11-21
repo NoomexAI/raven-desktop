@@ -94,6 +94,7 @@ export function ActivityCommandMenu({
   return (
     <div
       className="activity-editor__text-block"
+      data-empty={value.length === 0}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           input.current?.focus()

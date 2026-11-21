@@ -7,7 +7,7 @@ export async function readOperationEvents(
   cursor: string | undefined,
   signal: AbortSignal,
   onEvent: (event: OperationEvent) => void,
-  onPayload?: (type: string, data: Record<string, unknown>) => void
+  onPayload?: (type: string, data: Record<string, unknown>, id: string) => void
 ): Promise<boolean> {
   const headers = new Headers({
     Authorization: `Bearer ${connection.token}`,
@@ -41,7 +41,7 @@ export async function readOperationEvents(
       const envelope = JSON.parse(data)
       if (envelope.operation_id !== operationId) continue
       const details = envelope.data ?? {}
-      onPayload?.(envelope.type, details)
+      onPayload?.(envelope.type, details, id)
       onEvent({
         id,
         type: envelope.type,

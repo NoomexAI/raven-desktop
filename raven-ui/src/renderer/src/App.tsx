@@ -16,6 +16,8 @@ import { ReconstructionPage } from './components/ReconstructionPage'
 import { FindPage } from './components/FindPage'
 import { ActivityNotebook } from './components/ActivityNotebook'
 import { useActivityRuns } from './backend/useActivityRuns'
+import { useAgentRuns } from './backend/useAgentRuns'
+import { AgentPanel } from './components/AgentPanel'
 import { useRetrievalWorkspaces } from './backend/useRetrievalWorkspaces'
 import { taskIsActive } from '../../shared/backend'
 
@@ -132,6 +134,12 @@ function App(): React.JSX.Element {
   const ingestionQueue = useIngestionQueue()
   const retrievalWorkspaces = useRetrievalWorkspaces()
   const activityRuns = useActivityRuns()
+  const agentRuns = useAgentRuns()
+  const completedAgents = agentRuns
+    .filter((run) => run.status === 'completed')
+    .map((run) => run.id)
+    .join(',')
+  const appliedAgentTitles = useRef(new Set<string>())
   const activeActivities = activityRuns.filter(taskIsActive).length
   const activeRetrievals = [...retrievalWorkspaces.values()].filter((item) =>
     taskIsActive(item.retrieval)
@@ -154,6 +162,16 @@ function App(): React.JSX.Element {
   const [activeView, setActiveView] = useState<(typeof navigationItems)[number]>(navigationItems[0])
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('Models')
   const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
+  const activeConversation = workspace.tabs.find(
+    (tab) => tab.id === workspace.activeId
+  )?.conversation
+  useEffect(() => {
+    for (const run of agentRuns) {
+      if (!run.conversation || appliedAgentTitles.current.has(run.id)) continue
+      appliedAgentTitles.current.add(run.id)
+      dispatchWorkspace({ type: 'update-conversation', conversation: run.conversation })
+    }
+  }, [agentRuns])
   const isFullPage = activeView === 'Settings' || activeView === 'Help'
   const defaultPanelWidth = Math.max(panelMinWidth, windowWidth * panelDefaultWidthRatio)
   const maxPanelWidth = Math.min(
@@ -313,7 +331,12 @@ function App(): React.JSX.Element {
             <div className="side-panel__content">
               {activeView === 'Conversations' && (
                 <ConversationsPanel
+                  refreshKey={completedAgents}
                   connected={backend.state === 'connected'}
+                  activeConversationId={
+                    workspace.tabs.find((tab) => tab.id === workspace.activeId)?.conversation
+                      ?.conversation_id
+                  }
                   onOpen={(conversation) =>
                     dispatchWorkspace({
                       type: 'open',
@@ -388,6 +411,20 @@ function App(): React.JSX.Element {
                 />
               ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
                 <ActivityNotebook
+                  agentRevision={agentRuns
+                    .filter(
+                      (run) =>
+                        run.conversationId ===
+                        workspace.tabs.find((tab) => tab.id === id)?.conversation?.conversation_id
+                    )
+                    .map((run) => `${run.id}:${run.status}`)
+                    .join(',')}
+                  agentBusy={agentRuns.some(
+                    (run) =>
+                      run.conversationId ===
+                        workspace.tabs.find((tab) => tab.id === id)?.conversation
+                          ?.conversation_id && taskIsActive(run)
+                  )}
                   conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
                   connected={backend.state === 'connected'}
                   runs={activityRuns}
@@ -409,13 +446,27 @@ function App(): React.JSX.Element {
             id="right-panel"
             className="side-panel side-panel--right"
             style={{ '--panel-width': `${rightPanelWidth}px` } as React.CSSProperties}
-            aria-label="Details"
+            aria-label="Agent"
             data-open={rightPanelOpen}
             inert={!rightPanelOpen}
             hidden={isFullPage}
           >
             <div className="side-panel__content">
-              <h2>Details</h2>
+              <AgentPanel
+                llmModel={
+                  backend.state === 'connected' && models.status?.models_loaded
+                    ? models.status.models.llm?.model
+                    : undefined
+                }
+                conversation={activeConversation}
+                connected={backend.state === 'connected'}
+                runs={agentRuns}
+                modelsReady={models.status?.models_loaded === true && !models.applying}
+                activityBusy={activityRuns.some(
+                  (run) =>
+                    run.conversationId === activeConversation?.conversation_id && taskIsActive(run)
+                )}
+              />
             </div>
           </aside>
         </>
@@ -447,6 +498,12 @@ function App(): React.JSX.Element {
                     ? 'Model status unavailable'
                     : 'Checking models…'}
             </button>
+          )}
+          {agentRuns.some(taskIsActive) && (
+            <div className="status-bar__item status-bar__investigation">
+              <StatusActivityIcon />
+              <span>Agent running…</span>
+            </div>
           )}
           {activeActivities > 0 && (
             <div className="status-bar__item status-bar__investigation">

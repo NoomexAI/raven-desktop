@@ -28,6 +28,9 @@ import { retrievalChannels } from '../../shared/retrieval'
 import { validateEvidence, validateRetrievalInput } from '../../shared/retrieval-input'
 import { registerEvidenceFiles } from './evidence-files'
 import { createActivityTasks } from './activity-tasks'
+import { createAgentTasks } from './agent-tasks'
+import { agentChannels } from '../../shared/agent'
+import { taskIsActive } from '../../shared/backend'
 import {
   activityChannels,
   activityCursor,
@@ -222,13 +225,45 @@ export function registerBackendIpc(
     )
   )
   handle(activityChannels.snapshot, activityTasks.snapshot)
-  handle(activityChannels.run, (id, card, input) =>
-    activityTasks.run(
+  const agentTasks = createAgentTasks({
+    request: (path, mutation) => request(path, mutation, operationStatusTimeout),
+    lifetime: () => server.requestSignal,
+    activityBusy: (id) =>
+      activityTasks.snapshot().some((run) => run.conversationId === id && taskIsActive(run)),
+    events: (id, cursor, signal, onEvent, onPayload) => {
+      if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
+      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload)
+    },
+    publish: (run) => {
+      for (const window of BrowserWindow.getAllWindows())
+        window.webContents.send(agentChannels.changed, run)
+      history.record({
+        id: run.id,
+        kind: 'agent',
+        label: `Agent - ${run.query}`,
+        startedAt: run.startedAt!,
+        status: run.status,
+        events: run.events ?? [],
+        error: run.error
+      })
+    }
+  })
+  handle(agentChannels.send, (id, query) => {
+    if (typeof query !== 'string') throw new Error('Enter a message.')
+    return agentTasks.send(activityIdentifier(id), query)
+  })
+  handle(agentChannels.cancel, (id) => agentTasks.cancel(activityIdentifier(id)))
+  handle(agentChannels.history, (id) => agentTasks.history(activityIdentifier(id)))
+  handle(agentChannels.snapshot, agentTasks.snapshot)
+  handle(activityChannels.run, (id, card, input) => {
+    if (agentTasks.busy(activityIdentifier(id)))
+      throw new Error('Wait for the agent turn to finish.')
+    return activityTasks.run(
       activityIdentifier(id),
       activityIdentifier(card),
       validateActivityInput(input)
     )
-  )
+  })
   handle(activityChannels.cancel, (id) => activityTasks.cancel(activityIdentifier(id)))
   handle(activityChannels.remove, (conversationId, activityId, runId) =>
     activityTasks.remove(

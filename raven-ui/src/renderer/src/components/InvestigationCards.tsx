@@ -152,7 +152,11 @@ export function ConversationCard({
   }
 
   return (
-    <li className="resource-card resource-card--conversation" onContextMenu={openMenu}>
+    <li
+      className="resource-card resource-card--conversation"
+      data-selected={selected}
+      onContextMenu={openMenu}
+    >
       <div className="resource-card__row">
         <button
           className="resource-card__main"

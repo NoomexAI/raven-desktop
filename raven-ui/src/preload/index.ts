@@ -5,6 +5,7 @@ import { navigationChannels } from '../shared/navigation'
 import { retrievalChannels } from '../shared/retrieval'
 import { evidenceChannels } from '../shared/evidence'
 import { activityChannels } from '../shared/activities'
+import { agentChannels } from '../shared/agent'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -14,6 +15,11 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  sendAgentMessage: (id, query) => ipcRenderer.invoke(agentChannels.send, id, query),
+  cancelAgentRun: (id) => ipcRenderer.invoke(agentChannels.cancel, id),
+  getAgentRuns: () => ipcRenderer.invoke(agentChannels.snapshot),
+  onAgentRun: (listener) => subscribe(agentChannels.changed, listener),
+  getAgentHistory: (id) => ipcRenderer.invoke(agentChannels.history, id),
   listActivities: (id, after) => ipcRenderer.invoke(activityChannels.list, id, after),
   runActivity: (id, card, input) => ipcRenderer.invoke(activityChannels.run, id, card, input),
   cancelActivity: (id) => ipcRenderer.invoke(activityChannels.cancel, id),

@@ -7,6 +7,7 @@ type SearchField = Exclude<SearchFieldFilterValue, 'all'>
 export type ResourceSearchTerms = Record<SearchField, readonly string[]>
 
 type ResourcePanelProps<T> = {
+  refreshKey?: string
   title: string
   resource: string
   connected: boolean
@@ -30,6 +31,7 @@ type ResourcePanelProps<T> = {
 }
 
 export function ResourcePanel<T>({
+  refreshKey,
   title,
   resource,
   connected,
@@ -147,7 +149,7 @@ export function ResourcePanel<T>({
     return () => {
       cancelled = true
     }
-  }, [connected, list, revision])
+  }, [connected, list, revision, refreshKey])
 
   function refresh(): void {
     setListError('')

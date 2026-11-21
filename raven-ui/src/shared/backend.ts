@@ -3,6 +3,7 @@ import type { ConfigurationValues, RuntimeSettings, SystemSettingsSnapshot } fro
 import type { NavigationApi } from './navigation'
 import type { RetrievalApi } from './retrieval'
 import type { ActivitiesApi } from './activities'
+import type { AgentApi } from './agent'
 
 export const backendChannels = {
   runtimeSettings: 'backend:runtime-settings',
@@ -135,7 +136,7 @@ export type QuickAccessTask = {
 }
 export type StatusHistoryEntry = {
   id: string
-  kind: 'startup' | QuickAccessTaskSection | 'retrieval' | 'reconstruction' | 'activity'
+  kind: 'startup' | QuickAccessTaskSection | 'retrieval' | 'reconstruction' | 'activity' | 'agent'
   label: string
   knowledge?: string
   startedAt: string
@@ -165,7 +166,7 @@ export function taskIsActive(task?: QuickAccessTask): boolean {
   return task?.status === 'starting' || task?.status === 'queued' || task?.status === 'running'
 }
 
-export interface BackendApi extends NavigationApi, RetrievalApi, ActivitiesApi {
+export interface BackendApi extends NavigationApi, RetrievalApi, ActivitiesApi, AgentApi {
   getRuntimeSettings(): Promise<RuntimeSettings>
   updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
   resetRuntimeSettings(revision: number): Promise<RuntimeSettings>

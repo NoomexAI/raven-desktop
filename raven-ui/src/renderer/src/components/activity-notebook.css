@@ -1,4 +1,5 @@
 .activity-notebook {
+  --activity-tool-width: 480px;
   min-width: 0;
   min-height: 100%;
   display: flex;
@@ -86,12 +87,19 @@
   outline: none;
 }
 .activity-editor__tool {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
+  margin-bottom: 24px;
   cursor: auto;
 }
 .activity-result {
-  margin-top: 16px;
+  width: 100%;
   min-width: 0;
+}
+.activity-editor__text-block[data-empty='true']:not(:last-child) {
+  display: none;
 }
 .activity-notebook[data-tool-locked='true']::after {
   content: '';
@@ -100,18 +108,11 @@
   height: 100vh;
 }
 .activity-editor__tool[data-locked='true'] > .activity-card {
-  border-color: var(--color-resize-highlight);
+  --activity-card-border: var(--color-resize-highlight);
 }
 .activity-editor__tool[data-locked='true']
   :is(.activity-output__items, .retrieval-results ul, .reconstructed-sources__list) {
   max-height: var(--activity-locked-result-height, 300px);
-}
-.activity-card__header .activity-card__lock {
-  display: grid;
-  place-items: center;
-  padding: 4px;
-  border: 0;
-  background: transparent;
 }
 .activity-card__header .activity-card__lock[aria-pressed='true'] {
   color: var(--color-resize-highlight);
@@ -146,22 +147,45 @@
   margin-block: 12px;
 }
 .activity-card {
+  --activity-card-border: var(--color-border);
+  position: relative;
+  align-self: flex-end;
+  width: var(--activity-tool-width);
+  max-width: calc(100% - 10px);
+  margin-right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--activity-card-border);
   border-radius: 12px;
-  padding: 16px;
+  padding: 8px 12px;
+  background: var(--color-background-soft);
+}
+.activity-card::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  right: -7px;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  border-top: 1px solid var(--activity-card-border);
+  border-right: 1px solid var(--activity-card-border);
+  background: var(--color-background-soft);
+  pointer-events: none;
 }
 .activity-card__header {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 28px;
+  padding: 0;
   cursor: pointer;
 }
 .activity-card__header h3 {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
+  font-size: inherit;
   font-weight: 600;
 }
 .activity-card__header .activity-card__toggle {
@@ -175,6 +199,11 @@
   text-align: left;
   font-weight: 600;
 }
+.activity-card__header > button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
 .activity-card__toggle svg {
   flex: none;
 }
@@ -182,15 +211,27 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.activity-card__header .activity-card__run {
+.activity-card__header :is(.activity-card__run, .activity-card__lock, .activity-card__remove) {
   display: grid;
   place-items: center;
-  padding: 4px;
+  flex: none;
+  padding: 0;
   border: 0;
   background: transparent;
 }
 .activity-card__body {
-  margin-top: 12px;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.activity-card__body > *,
+.activity-card__body > [role='alert'],
+.activity-fields > [role='alert'] {
+  margin: 0;
+}
+.activity-card__body > .task-progress:empty {
+  display: none;
 }
 .activity-card__body[hidden] {
   display: none;
@@ -203,7 +244,6 @@
 .activity-card__status[data-status='queued'] {
   color: var(--color-resize-highlight);
 }
-.activity-card__header button,
 .activity-card__actions button,
 .activity-card__restore > button {
   padding: 5px 10px;
@@ -218,10 +258,6 @@
   background: transparent;
 }
 .activity-card__header .activity-card__remove {
-  display: grid;
-  place-items: center;
-  padding: 4px;
-  border: 0;
   color: light-dark(#c52b2b, #ff9999);
 }
 .activity-card__meta {
@@ -230,11 +266,9 @@
   gap: 12px;
   font-size: 11px;
   color: color-mix(in srgb, var(--color-text) 60%, transparent);
-  margin-bottom: 10px;
 }
 .activity-card__summary {
   overflow-wrap: anywhere;
-  margin-bottom: 12px;
 }
 .activity-card__actions {
   display: flex;
@@ -243,6 +277,7 @@
   margin-top: 16px;
 }
 .activity-card fieldset {
+  margin: 0;
   border: 0;
   padding: 0;
   min-width: 0;
@@ -292,9 +327,6 @@
   padding: 4px 0;
   background: transparent;
   color: var(--color-resize-highlight) !important;
-}
-.activity-card__inputs {
-  margin-bottom: 16px;
 }
 .activity-details {
   display: grid;

@@ -10,12 +10,16 @@ import './resource-panel.css'
 const recentPageSize = 20
 
 export function ConversationsPanel({
+  refreshKey,
   connected,
+  activeConversationId,
   onOpen,
   onUpdate,
   onDelete
 }: {
+  refreshKey?: string
   connected: boolean
+  activeConversationId?: string
   onOpen: (conversation: Conversation) => void
   onUpdate: (conversation: Conversation) => void
   onDelete: (id: string) => void
@@ -24,6 +28,7 @@ export function ConversationsPanel({
 
   return (
     <ResourcePanel
+      refreshKey={refreshKey}
       title="Conversations"
       resource="conversation"
       createInDialog
@@ -56,7 +61,7 @@ export function ConversationsPanel({
         title: item.title || 'Untitled conversation',
         createdAt: `${formatResourceDate(item.created_at)} ${item.created_at}`
       })}
-      renderList={({ items, searchTerms, selection, select, replaceItem, removeItem }) => (
+      renderList={({ items, searchTerms, replaceItem, removeItem }) => (
         <>
           {[true, false].map((pinned) => {
             const group = items.filter((item) => item.pinned === pinned)
@@ -75,12 +80,9 @@ export function ConversationsPanel({
                       key={item.conversation_id}
                       conversation={item}
                       searchTerms={searchTerms}
-                      selected={selection === item.conversation_id}
+                      selected={activeConversationId === item.conversation_id}
                       connected={connected}
-                      onSelect={() => {
-                        select(item.conversation_id)
-                        onOpen(item)
-                      }}
+                      onSelect={() => onOpen(item)}
                       onUpdate={(item) => {
                         replaceItem(item)
                         onUpdate(item)

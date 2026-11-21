@@ -191,19 +191,19 @@ export function ActivityHistoryCard({
             onClick={() => onInsert(input)}
           />
           <ActivityLockButton locked={locked} onClick={onToggleLock} />
-          <ActivityRemoveButton
-            label={
-              activity?.turn_id
-                ? 'Activity already used in an agent turn'
-                : removing
+          {!activity?.turn_id && (
+            <ActivityRemoveButton
+              label={
+                removing
                   ? 'Removing activity…'
                   : running
                     ? 'Cancel the activity before removing it'
                     : 'Remove activity'
-            }
-            disabled={!connected || running || removing || Boolean(activity?.turn_id)}
-            onClick={() => void remove()}
-          />
+              }
+              disabled={!connected || running || removing}
+              onClick={() => void remove()}
+            />
+          )}
         </ActivityCardHeader>
         <div className="activity-card__body" id={bodyId} hidden={!expanded}>
           <div className="activity-card__meta">

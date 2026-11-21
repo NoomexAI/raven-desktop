@@ -35,11 +35,15 @@ function toolInput(kind: ActivityKind): ActivityInput {
 export function ActivityNotebook({
   conversation,
   connected,
-  runs
+  runs,
+  agentRevision = '',
+  agentBusy = false
 }: {
   conversation: Conversation
   connected: boolean
   runs: ActivityRun[]
+  agentRevision?: string
+  agentBusy?: boolean
 }): React.JSX.Element {
   const [blocks, setBlocks] = useState<ActivityEditorBlock[]>(() => [
     { id: crypto.randomUUID(), type: 'text', text: '' }
@@ -54,9 +58,9 @@ export function ActivityNotebook({
   }
   const allRuns = runs.filter((run) => run.conversationId === conversation.conversation_id)
   const ownRuns = allRuns.filter((run) => !run.removed)
-  const revision = ownRuns.map((run) => run.activityId ?? '').join(',')
+  const revision = ownRuns.map((run) => run.activityId ?? '').join(',') + agentRevision
   const history = useActivityHistory(conversation.conversation_id, connected, revision)
-  const busy = ownRuns.some(taskIsActive)
+  const busy = agentBusy || ownRuns.some(taskIsActive)
   function focusTool(id: string): void {
     requestAnimationFrame(() => {
       const card = document.getElementById(`activity-draft-${id}`)

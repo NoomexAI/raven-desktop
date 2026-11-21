@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from 'react'
+import type { AgentRun, AgentTurn } from '../../../shared/agent'
+import { taskIsActive, type Conversation } from '../../../shared/backend'
+import { AgentComposer } from './AgentComposer'
+import { ChatMarkdown } from './ChatMarkdown'
+import './agent-panel.css'
+
+function Reply({
+  response,
+  thinking,
+  tools
+}: {
+  response: string
+  thinking: string
+  tools: { call_id: string; name: string; ok?: boolean | null }[]
+}): React.JSX.Element {
+  return (
+    <div className="agent-reply">
+      {thinking && (
+        <details className="agent-reply__thinking">
+          <summary>Thinking</summary>
+          <div className="agent-reply__text">
+            <ChatMarkdown>{thinking}</ChatMarkdown>
+          </div>
+        </details>
+      )}
+      {!!tools.length && (
+        <details>
+          <summary>Tools · {tools.length}</summary>
+          <ul>
+            {tools.map((tool) => (
+              <li key={tool.call_id}>
+                {tool.name.replaceAll('_', ' ')}
+                {tool.ok === true ? ' · Done' : tool.ok === false ? ' · Failed' : ' · Running'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {response && (
+        <div className="agent-reply__text">
+          <ChatMarkdown>{response}</ChatMarkdown>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AgentPanel({
+  conversation,
+  connected,
+  runs,
+  activityBusy,
+  modelsReady,
+  llmModel
+}: {
+  conversation?: Conversation
+  connected: boolean
+  runs: AgentRun[]
+  activityBusy: boolean
+  modelsReady: boolean
+  llmModel?: string
+}): React.JSX.Element {
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [history, setHistory] = useState<{ id: string; turns: AgentTurn[] }>()
+  const [loadedKey, setLoadedKey] = useState('')
+  const [failure, setFailure] = useState<{ id?: string; message: string }>()
+  const [refresh, setRefresh] = useState(0)
+  const scroll = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const id = conversation?.conversation_id
+  const ownRuns = runs.filter((run) => run.conversationId === id)
+  const active = ownRuns.find(taskIsActive)
+  const revision = ownRuns
+    .filter((run) => run.status === 'completed')
+    .map((run) => run.id)
+    .join(',')
+  const turns = history && history.id === id ? history.turns : []
+  const saved = new Set(turns.map((turn) => turn.turn_id))
+  const pending = ownRuns.filter((run) => !run.turnId || !saved.has(run.turnId))
+  const loadKey = `${id}:${revision}:${refresh}`
+  const loading = connected && !!id && loadedKey !== loadKey
+  const error = failure?.id === id ? failure?.message : ''
+  useEffect(() => {
+    if (!id || !connected) return
+    let current = true
+    void window.api.getAgentHistory(id).then(
+      (turns) => {
+        if (current) {
+          setHistory({ id, turns })
+          setLoadedKey(loadKey)
+          setFailure(undefined)
+        }
+      },
+      (error) => {
+        if (current) {
+          setFailure({ id, message: String(error) })
+          setLoadedKey(loadKey)
+        }
+      }
+    )
+    return () => {
+      current = false
+    }
+  }, [id, connected, loadKey])
+  useEffect(() => {
+    follow.current = true
+  }, [id])
+  useEffect(() => {
+    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+  }, [history, runs, id])
+  async function send(): Promise<void> {
+    if (!id || active || activityBusy || !connected || !modelsReady || !drafts[id]?.trim()) return
+    const query = drafts[id]
+    setFailure(undefined)
+    try {
+      await window.api.sendAgentMessage(id, query)
+      setDrafts((previous) => ({ ...previous, [id]: previous[id] === query ? '' : previous[id] }))
+    } catch (error) {
+      setFailure({ id, message: String(error) })
+    }
+  }
+  return (
+    <section className="agent-panel" aria-label="Agent">
+      <header className="agent-panel__header">
+        <h2>Agent</h2>
+        {id && (
+          <button
+            type="button"
+            data-tooltip="Refresh conversation"
+            aria-label="Refresh conversation"
+            onClick={() => setRefresh((value) => value + 1)}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden="true"
+            >
+              <path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5" />
+            </svg>
+          </button>
+        )}
+      </header>
+      {!id ? (
+        <p className="agent-panel__empty">Open a conversation to work with the agent.</p>
+      ) : (
+        <>
+          <div
+            className="agent-panel__messages"
+            ref={scroll}
+            onScroll={() => {
+              const node = scroll.current!
+              follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 60
+            }}
+            aria-live="polite"
+            aria-relevant="additions text"
+          >
+            {loading && <p className="agent-panel__hint">Loading conversation…</p>}
+            {!loading && !turns.length && !pending.length && (
+              <p className="agent-panel__hint">
+                Ask the agent to investigate this conversation’s documents.
+              </p>
+            )}
+            {turns.map((turn) => (
+              <article className="agent-turn" key={turn.turn_id}>
+                <div className="agent-query">
+                  <ChatMarkdown>{turn.user_query}</ChatMarkdown>
+                </div>
+                {turn.result && (
+                  <Reply
+                    response={turn.result.response}
+                    thinking={turn.result.thinking}
+                    tools={turn.result.tool_calls}
+                  />
+                )}
+                {turn.result?.iteration_limit_reached && (
+                  <p className="agent-panel__hint">The agent reached its iteration limit.</p>
+                )}
+              </article>
+            ))}
+            {pending.map((run) => (
+              <article className="agent-turn" key={run.id}>
+                <div className="agent-query">
+                  <ChatMarkdown>{run.query}</ChatMarkdown>
+                </div>
+                <Reply response={run.response} thinking={run.thinking} tools={run.tools} />
+                {taskIsActive(run) && (
+                  <p className="agent-panel__hint">
+                    {run.cancelling ? 'Stopping…' : run.response ? 'Responding…' : 'Working…'}
+                  </p>
+                )}
+                {run.status === 'cancelled' && <p className="agent-panel__hint">Cancelled</p>}
+                {(run.error || run.statusError) && (
+                  <p className="agent-panel__error">{run.error || run.statusError}</p>
+                )}
+              </article>
+            ))}
+          </div>
+          <AgentComposer
+            modelName={llmModel}
+            value={drafts[id] ?? ''}
+            onChange={(value) => setDrafts((previous) => ({ ...previous, [id]: value }))}
+            onSend={() => void send()}
+            onStop={() => {
+              if (active)
+                void window.api
+                  .cancelAgentRun(active.id)
+                  .catch((error) => setFailure({ id, message: String(error) }))
+            }}
+            running={!!active}
+            stopping={active?.cancelling === true}
+            disabled={!connected || !modelsReady || activityBusy || !drafts[id]?.trim()}
+          >
+            {error && (
+              <p className="agent-panel__error" role="alert">
+                {error}
+              </p>
+            )}
+            {!connected && <p className="agent-panel__hint">Backend unavailable</p>}
+            {connected && !modelsReady && (
+              <p className="agent-panel__hint">Configure models to use the agent.</p>
+            )}
+            {activityBusy && (
+              <p className="agent-panel__hint">Waiting for the manual activity to finish.</p>
+            )}
+          </AgentComposer>
+        </>
+      )}
+    </section>
+  )
+}
