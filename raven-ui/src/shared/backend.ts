@@ -4,6 +4,8 @@ import type { NavigationApi } from './navigation'
 import type { RetrievalApi } from './retrieval'
 import type { ActivitiesApi } from './activities'
 import type { AgentApi } from './agent'
+import type { ConversationAccessApi } from './conversation-access'
+import type { ProfilesApi } from './profiles'
 
 export const backendChannels = {
   runtimeSettings: 'backend:runtime-settings',
@@ -26,6 +28,7 @@ export const backendChannels = {
   statusHistoryChanged: 'desktop:status-history-changed',
   modelStatus: 'backend:model-status',
   ollamaModels: 'backend:ollama-models',
+  ollamaCapabilities: 'backend:ollama-capabilities',
   liteLLMCatalog: 'backend:litellm-catalog',
   configureModels: 'backend:configure-models',
   openQuickAccess: 'desktop:open-quick-access',
@@ -166,7 +169,8 @@ export function taskIsActive(task?: QuickAccessTask): boolean {
   return task?.status === 'starting' || task?.status === 'queued' || task?.status === 'running'
 }
 
-export interface BackendApi extends NavigationApi, RetrievalApi, ActivitiesApi, AgentApi {
+export interface BackendApi
+  extends NavigationApi, RetrievalApi, ActivitiesApi, AgentApi, ConversationAccessApi, ProfilesApi {
   getRuntimeSettings(): Promise<RuntimeSettings>
   updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
   resetRuntimeSettings(revision: number): Promise<RuntimeSettings>
@@ -190,6 +194,7 @@ export interface BackendApi extends NavigationApi, RetrievalApi, ActivitiesApi, 
   onStatusHistory(listener: (entry: StatusHistoryEntry) => void): () => void
   getModelStatus(): Promise<ModelStatus>
   listOllamaModels(): Promise<string[]>
+  getOllamaModelCapabilities(model: string): Promise<string[]>
   getLiteLLMCatalog(): Promise<LiteLLMCatalog>
   configureModels(pair: ModelPair): Promise<void>
   openQuickAccess(section?: QuickAccessSection, knowledge?: string): Promise<void>

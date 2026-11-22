@@ -1,0 +1,119 @@
+.profiles-page {
+  padding: 28px 36px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.profiles-page > header {
+  margin-bottom: 36px;
+}
+.profiles-page h1 {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.profiles-page h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.profiles-page > section + section {
+  margin-top: 36px;
+}
+.profiles-page p {
+  line-height: 1.6;
+}
+.profiles-page__hint,
+.profiles-page > header p {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.profiles-page__hint {
+  margin: 8px 0 14px;
+  font-size: 12px;
+}
+.profiles-page__list {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+}
+.profiles-page__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.profiles-page__identity {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.profiles-page__identity strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.profiles-page__identity span {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color-text) 50%, transparent);
+  overflow-wrap: anywhere;
+}
+.profiles-page__active {
+  border-radius: 5px;
+  padding: 4px 8px;
+  color: var(--color-resize-highlight);
+  background: color-mix(in srgb, var(--color-resize-highlight) 10%, transparent);
+  font-size: 12px;
+}
+.profiles-page button {
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-background-soft);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.profiles-page button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 6%, var(--color-background-soft));
+}
+.profiles-page :is(button, input):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.profiles-page__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 24px 0;
+}
+.profiles-page__field input {
+  width: min(320px, 55%);
+  padding: 8px 10px;
+  background: var(--color-background);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font: inherit;
+}
+.profiles-page__field input:focus {
+  outline: 1px solid var(--color-resize-highlight);
+}
+.profiles-page__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.profiles-page__checkbox input {
+  accent-color: var(--color-resize-highlight);
+}
+.profiles-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.profiles-page__error {
+  color: light-dark(#a32626, #ff9999);
+  overflow-wrap: anywhere;
+}

@@ -20,6 +20,7 @@ import { describeRetrievalEvent } from './operationEventLabels'
 import { formatResourceDate } from './resourceDate'
 
 export function ActivityDraftCard({
+  hideRemove = false,
   id,
   initial,
   connected,
@@ -29,6 +30,7 @@ export function ActivityDraftCard({
   locked,
   onToggleLock
 }: {
+  hideRemove?: boolean
   id: string
   initial: ActivityInput
   connected: boolean
@@ -83,7 +85,9 @@ export function ActivityDraftCard({
           onClick={runTool}
         />
         <ActivityLockButton locked={locked} onClick={onToggleLock} />
-        <ActivityRemoveButton label="Remove draft" onClick={onRemove} disabled={submitting} />
+        {!hideRemove && (
+          <ActivityRemoveButton label="Remove draft" onClick={onRemove} disabled={submitting} />
+        )}
       </ActivityCardHeader>
       <div className="activity-card__body" id={bodyId} hidden={!expanded}>
         <form ref={form} onSubmit={(event) => void submit(event)}>
@@ -102,6 +106,7 @@ export function ActivityDraftCard({
 }
 
 export function ActivityHistoryCard({
+  readOnly = false,
   activity,
   run,
   connected,
@@ -111,6 +116,7 @@ export function ActivityHistoryCard({
   locked,
   onToggleLock
 }: {
+  readOnly?: boolean
   activity?: ActivityRecord
   run?: ActivityRun
   connected: boolean
@@ -191,7 +197,7 @@ export function ActivityHistoryCard({
             onClick={() => onInsert(input)}
           />
           <ActivityLockButton locked={locked} onClick={onToggleLock} />
-          {!activity?.turn_id && (
+          {!activity?.turn_id && !readOnly && (
             <ActivityRemoveButton
               label={
                 removing

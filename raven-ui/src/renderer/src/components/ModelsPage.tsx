@@ -9,7 +9,7 @@ import './models-page.css'
 
 type Catalog =
   | { state: 'checking' }
-  | { state: 'available'; models: string[] }
+  | { state: 'available'; models: string[]; capabilities: Record<string, string[]> }
   | { state: 'unavailable'; message: string }
 
 const roles = ['llm', 'embedding'] as const
@@ -69,8 +69,18 @@ export function ModelsPage({
       }
     )
     void window.api.listOllamaModels().then(
-      (models) => {
-        if (active) setCatalog({ state: 'available', models })
+      async (models) => {
+        const capabilities: Record<string, string[]> = {}
+        for (let index = 0; index < models.length && active; index += 4) {
+          await Promise.all(
+            models.slice(index, index + 4).map(async (model) => {
+              capabilities[model] = await window.api
+                .getOllamaModelCapabilities(model)
+                .catch(() => [])
+            })
+          )
+        }
+        if (active) setCatalog({ state: 'available', models, capabilities })
       },
       (failure) => {
         if (active) setCatalog({ state: 'unavailable', message: errorMessage(failure) })
@@ -121,7 +131,12 @@ export function ModelsPage({
           const missing = roles.find(
             (role) =>
               pair[role].provider === 'ollama' &&
-              (catalog.state !== 'available' || !catalog.models.includes(pair[role].model))
+              (catalog.state !== 'available' ||
+                !catalog.models.includes(pair[role].model) ||
+                (catalog.capabilities[pair[role].model]?.length > 0 &&
+                  !catalog.capabilities[pair[role].model].includes(
+                    role === 'llm' ? 'completion' : 'embedding'
+                  )))
           )
           if (missing) {
             setSelectionError(
@@ -153,7 +168,17 @@ export function ModelsPage({
               key={role}
               role={role}
               active={status?.models[role]}
-              ollamaModels={catalog.state === 'available' ? catalog.models : []}
+              ollamaModels={
+                catalog.state === 'available'
+                  ? catalog.models.filter(
+                      (model) =>
+                        !catalog.capabilities[model]?.length ||
+                        catalog.capabilities[model].includes(
+                          role === 'llm' ? 'completion' : 'embedding'
+                        )
+                    )
+                  : []
+              }
               liteLLMModels={liteLLMCatalog?.[role]}
               disabled={!connected || applying || checking}
             />

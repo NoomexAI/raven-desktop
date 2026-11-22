@@ -1,0 +1,59 @@
+.viewer-page {
+  padding: 24px;
+  min-width: 0;
+  font-size: 13px;
+}
+.viewer-page__header {
+  margin-bottom: 24px;
+}
+.viewer-page__header > span {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.viewer-page__header h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.viewer-page__content {
+  min-width: 0;
+}
+.viewer-page .activity-output__text {
+  max-height: none;
+  overflow: visible;
+}
+.viewer-page .activity-result-tree__file-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -24px 12px;
+  padding: 12px 24px;
+  background: var(--color-background);
+}
+.viewer-open-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.viewer-open-button:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.activity-result-tree__arrows .viewer-open-button {
+  display: inline-flex;
+  gap: 6px;
+}
+.activity-result-tree__box-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px -4px 8px;
+}

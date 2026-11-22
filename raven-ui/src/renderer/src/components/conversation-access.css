@@ -1,0 +1,22 @@
+.conversation-access-notice {
+  padding: 10px 12px;
+  margin: 8px 0 12px;
+  border-left: 2px solid var(--color-resize-highlight);
+  background: var(--color-background-soft);
+  border-radius: 0 6px 6px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.conversation-access-notice strong {
+  font-weight: 600;
+}
+.conversation-access-notice p {
+  margin: 6px 0;
+}
+.conversation-access-notice ul {
+  list-style: disc;
+  padding-left: 18px;
+  margin: 6px 0 0;
+  max-height: 100px;
+  overflow-y: auto;
+}

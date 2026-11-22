@@ -5,6 +5,7 @@ import type { RetrievalWorkspace } from '../../../shared/retrieval'
 import { errorMessage } from '../backend/errorMessage'
 import { RetrievalOperationStatus } from './RetrievalOperationStatus'
 import { ReconstructedSources } from './ReconstructedSources'
+import { ActivityResultDisclosure } from './ActivityResultDisclosure'
 import './retrieval-page.css'
 
 export function ReconstructionPage({
@@ -111,7 +112,17 @@ export function ReconstructionPage({
       )}
       <div className="retrieval-page__outputs">
         {operation?.status === 'completed' && operation.files && (
-          <ReconstructedSources key={operation.id} files={operation.files} />
+          <ActivityResultDisclosure
+            kind="reconstruction"
+            title={`Reconstructed ${operation.files.length} source ${operation.files.length === 1 ? 'file' : 'files'}`}
+            root
+          >
+            <ReconstructedSources
+              key={operation.id}
+              sourceKey={operation.id ?? tabId}
+              files={operation.files}
+            />
+          </ActivityResultDisclosure>
         )}
       </div>
     </div>

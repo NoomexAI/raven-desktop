@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
+import { operationErrorMessage } from '../../shared/operation-error'
 import {
   taskIsActive,
   type OperationEvent,
@@ -10,7 +11,7 @@ import {
 
 type Operation = {
   status: Exclude<QuickAccessTask['status'], 'starting'>
-  error?: { message?: string } | null
+  error?: { message?: string; details?: { model?: string } } | null
 }
 
 export function createQuickAccessTasks(
@@ -49,7 +50,7 @@ export function createQuickAccessTasks(
       next.cancelling = false
       next.error =
         operation.status === 'failed'
-          ? (operation.error?.message ?? 'RAVEN reported a failure.')
+          ? (operationErrorMessage(operation.error) ?? 'RAVEN reported a failure.')
           : undefined
     }
     if (next.status !== task.status || task.statusError) update(section, next)

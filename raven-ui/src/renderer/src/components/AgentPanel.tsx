@@ -4,6 +4,8 @@ import { taskIsActive, type Conversation } from '../../../shared/backend'
 import { AgentComposer } from './AgentComposer'
 import { ChatMarkdown } from './ChatMarkdown'
 import './agent-panel.css'
+import type { ConversationAccessState } from '../../../shared/conversation-access'
+import { ConversationAccessNotice } from './ConversationAccessNotice'
 
 function Reply({
   response,
@@ -52,7 +54,10 @@ export function AgentPanel({
   runs,
   activityBusy,
   modelsReady,
-  llmModel
+  llmModel,
+  access,
+  submitting = false,
+  onSubmissionChange
 }: {
   conversation?: Conversation
   connected: boolean
@@ -60,6 +65,9 @@ export function AgentPanel({
   activityBusy: boolean
   modelsReady: boolean
   llmModel?: string
+  access?: ConversationAccessState
+  submitting?: boolean
+  onSubmissionChange?: (conversationId: string, pending: boolean) => void
 }): React.JSX.Element {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [history, setHistory] = useState<{ id: string; turns: AgentTurn[] }>()
@@ -68,7 +76,9 @@ export function AgentPanel({
   const [refresh, setRefresh] = useState(0)
   const scroll = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
+  const pendingSubmissions = useRef(new Set<string>())
   const id = conversation?.conversation_id
+  const scopeBlocked = access?.access?.readOnly === true || (connected && !access?.access)
   const ownRuns = runs.filter((run) => run.conversationId === id)
   const active = ownRuns.find(taskIsActive)
   const revision = ownRuns
@@ -110,14 +120,30 @@ export function AgentPanel({
     if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
   }, [history, runs, id])
   async function send(): Promise<void> {
-    if (!id || active || activityBusy || !connected || !modelsReady || !drafts[id]?.trim()) return
+    if (scopeBlocked) return
+    if (
+      !id ||
+      active ||
+      submitting ||
+      pendingSubmissions.current.has(id) ||
+      activityBusy ||
+      !connected ||
+      !modelsReady ||
+      !drafts[id]?.trim()
+    )
+      return
     const query = drafts[id]
+    pendingSubmissions.current.add(id)
+    onSubmissionChange?.(id, true)
     setFailure(undefined)
     try {
       await window.api.sendAgentMessage(id, query)
       setDrafts((previous) => ({ ...previous, [id]: previous[id] === query ? '' : previous[id] }))
     } catch (error) {
       setFailure({ id, message: String(error) })
+    } finally {
+      pendingSubmissions.current.delete(id)
+      onSubmissionChange?.(id, false)
     }
   }
   return (
@@ -201,6 +227,7 @@ export function AgentPanel({
             ))}
           </div>
           <AgentComposer
+            readOnly={scopeBlocked}
             modelName={llmModel}
             value={drafts[id] ?? ''}
             onChange={(value) => setDrafts((previous) => ({ ...previous, [id]: value }))}
@@ -213,8 +240,16 @@ export function AgentPanel({
             }}
             running={!!active}
             stopping={active?.cancelling === true}
-            disabled={!connected || !modelsReady || activityBusy || !drafts[id]?.trim()}
+            disabled={
+              submitting ||
+              scopeBlocked ||
+              !connected ||
+              !modelsReady ||
+              activityBusy ||
+              !drafts[id]?.trim()
+            }
           >
+            <ConversationAccessNotice state={access} connected={connected} />
             {error && (
               <p className="agent-panel__error" role="alert">
                 {error}

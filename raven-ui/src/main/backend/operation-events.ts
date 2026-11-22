@@ -1,5 +1,6 @@
 import type { OperationEvent } from '../../shared/backend'
 import { desktopUserId } from '../../shared/configuration'
+import { operationErrorMessage } from '../../shared/operation-error'
 
 export async function readOperationEvents(
   connection: { baseUrl: string; token: string },
@@ -7,11 +8,12 @@ export async function readOperationEvents(
   cursor: string | undefined,
   signal: AbortSignal,
   onEvent: (event: OperationEvent) => void,
-  onPayload?: (type: string, data: Record<string, unknown>, id: string) => void
+  onPayload?: (type: string, data: Record<string, unknown>, id: string) => void,
+  userId = desktopUserId
 ): Promise<boolean> {
   const headers = new Headers({
     Authorization: `Bearer ${connection.token}`,
-    'X-Raven-User-ID': desktopUserId,
+    'X-Raven-User-ID': userId,
     Accept: 'text/event-stream'
   })
   if (cursor) headers.set('Last-Event-ID', cursor)
@@ -56,7 +58,7 @@ export async function readOperationEvents(
         total: typeof details.total === 'number' ? details.total : undefined,
         finalError:
           envelope.is_final && typeof details.error?.message === 'string'
-            ? details.error.message
+            ? operationErrorMessage(details.error)
             : undefined
       })
       if (envelope.is_final) return true

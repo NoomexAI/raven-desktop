@@ -1,9 +1,11 @@
 import type { Conversation } from '../../../shared/backend'
+import type { ViewerDocument } from './viewer'
 
 export type WorkspaceTab = {
   id: string
   title: string
-  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity'
+  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'viewer'
+  viewer?: ViewerDocument
   conversation?: Conversation
 }
 export type WorkspaceTabsState = { tabs: WorkspaceTab[]; activeId?: string }

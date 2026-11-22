@@ -10,6 +10,7 @@ import { backendChannels, type QuickAccessRoute, type QuickAccessSection } from 
 import { configureDevelopmentPaths } from './development-paths'
 import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
+import { createProfiles } from './profiles'
 
 const projectRoot = join(app.getAppPath(), '..')
 if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
@@ -96,6 +97,7 @@ function openQuickAccess(section?: QuickAccessSection, knowledge?: string): void
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.once('ready-to-show', () => window.show())
   window.on('close', (event) => {
+    if (shutdownStarted) return
     event.preventDefault()
     closeQuickAccess()
   })
@@ -185,6 +187,15 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  const storageRoot = app.isPackaged ? dirname(app.getPath('exe')) : projectRoot
+  const ravenHome = app.isPackaged
+    ? join(app.getPath('userData'), 'raven-home')
+    : join(projectRoot, 'raven-dev-home')
+  const profiles = createProfiles(
+    join(storageRoot, '.raven', 'profiles', 'profiles.json'),
+    ravenHome
+  )
+  statusHistory.selectProfile(profiles.activeId())
   const appearanceDirectory = join(
     app.isPackaged ? dirname(app.getPath('exe')) : projectRoot,
     '.raven',
@@ -223,10 +234,15 @@ app.whenReady().then(() => {
     {
       open: openQuickAccess,
       close: closeQuickAccess,
+      reset: () => {
+        closeQuickAccess()
+        quickAccessRoute = { section: 'models', revision: quickAccessRoute.revision + 1 }
+      },
       route: () => quickAccessRoute
     },
     statusHistory,
-    appearance
+    appearance,
+    profiles
   )
   const python =
     process.env.RAVEN_PYTHON ??
@@ -242,10 +258,8 @@ app.whenReady().then(() => {
   statusHistory.recordStartup(backend.status)
   backend.start(
     python,
-    app.isPackaged
-      ? join(app.getPath('userData'), 'raven-home')
-        : join(projectRoot, 'raven-dev-home'),
-      join(app.isPackaged ? dirname(app.getPath('exe')) : projectRoot, '.raven', 'logs')
+    ravenHome,
+    join(app.isPackaged ? dirname(app.getPath('exe')) : projectRoot, '.raven', 'logs')
   )
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')

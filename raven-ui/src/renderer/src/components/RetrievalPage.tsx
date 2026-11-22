@@ -15,6 +15,7 @@ import { RetrievalOptions } from './RetrievalOptions'
 import { RetrievalOperationStatus as OperationStatus } from './RetrievalOperationStatus'
 import { RetrievalResults } from './RetrievalResults'
 import { ReconstructedSources } from './ReconstructedSources'
+import { ActivityResultDisclosure } from './ActivityResultDisclosure'
 import './retrieval-page.css'
 
 const descriptions: Record<RetrievalMethod, string> = {
@@ -127,23 +128,34 @@ export function RetrievalPage({
       {retrieval && <OperationStatus operation={retrieval} onCancel={cancel} />}
       <div className="retrieval-page__outputs">
         {retrieval?.status === 'completed' && retrieval.result && (
-          <>
-            <p className="retrieval-page__muted">
-              Results for “{retrieval.input?.query}” ·{' '}
-              {retrievalMethods[retrieval.input?.method ?? 'embedded']}
-            </p>
+          <ActivityResultDisclosure
+            kind="retrieval"
+            title={`Retrieved sections for “${retrieval.input?.query ?? ''}” using ${retrievalMethods[retrieval.input?.method ?? 'embedded']}`}
+            root
+          >
             <RetrievalResults
+              sourceKey={retrieval.id ?? tabId}
               key={retrieval.id}
               result={retrieval.result}
               busy={busy}
               connected={connected}
               onReconstruct={(references) => void reconstruct(references)}
             />
-          </>
+          </ActivityResultDisclosure>
         )}
         {reconstruction && <OperationStatus operation={reconstruction} onCancel={cancel} />}
         {reconstruction?.status === 'completed' && reconstruction.files && (
-          <ReconstructedSources files={reconstruction.files} />
+          <ActivityResultDisclosure
+            kind="reconstruction"
+            title={`Reconstructed ${reconstruction.files.length} source ${reconstruction.files.length === 1 ? 'file' : 'files'}`}
+            root
+          >
+            <ReconstructedSources
+              key={reconstruction.id}
+              sourceKey={reconstruction.id ?? tabId}
+              files={reconstruction.files}
+            />
+          </ActivityResultDisclosure>
         )}
       </div>
     </div>

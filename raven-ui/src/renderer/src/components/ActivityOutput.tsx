@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { ActivityInput, ActivityRecord, ActivityRun } from '../../../shared/activities'
+import {
+  type ActivityInput,
+  type ActivityRecord,
+  type ActivityRun
+} from '../../../shared/activities'
 import {
   activityInputFromRecord,
+  activityResultTitle,
   liveActivityContent,
   restoreActivityContent,
   type ActivityContent
@@ -9,29 +14,38 @@ import {
 import { errorMessage } from '../backend/errorMessage'
 import { RetrievalResults } from './RetrievalResults'
 import { ReconstructedSources } from './ReconstructedSources'
+import { ActivityResultDisclosure } from './ActivityResultDisclosure'
+import { MetadataContent } from './ResultContent'
 
-function valueText(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (Array.isArray(value)) return value.map(valueText).join('\n') || 'None'
-  if (typeof value === 'object')
-    return Object.entries(value)
-      .map(([key, value]) => `${key.replaceAll('_', ' ')}: ${valueText(value)}`)
-      .join('\n')
-  return String(value)
-}
-export function ActivityOutput({
-  activity,
-  run,
-  connected,
-  busy,
-  onInsert
-}: {
+type Props = {
   activity?: ActivityRecord
   run?: ActivityRun
   connected: boolean
   busy: boolean
   onInsert: (input: ActivityInput) => void
-}): React.JSX.Element | null {
+}
+export function ActivityOutput(props: Props): React.JSX.Element | null {
+  const kind = props.run?.input.kind ?? props.activity?.kind
+  if (!kind) return null
+  const input = props.run?.input ?? activityInputFromRecord(props.activity!)
+  return (
+    <ActivityResultDisclosure
+      title={activityResultTitle(input, props.activity, props.run?.result)}
+      kind={kind}
+      root
+    >
+      <ActivityOutputBody {...props} />
+    </ActivityResultDisclosure>
+  )
+}
+
+function ActivityOutputBody({
+  activity,
+  run,
+  connected,
+  busy,
+  onInsert
+}: Props): React.JSX.Element | null {
   const [restored, setRestored] = useState<ActivityContent>()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -83,17 +97,18 @@ export function ActivityOutput({
           {loading ? 'Loading…' : 'Load result'}
         </button>
         {error && <p role="alert">{error}</p>}
-        <details>
-          <summary>Saved references</summary>
-          <dl className="activity-details">
-            {Object.entries(activity.details).map(([key, value]) => (
-              <div key={key}>
-                <dt>{key.replaceAll('_', ' ')}</dt>
-                <dd>{valueText(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
+        <ActivityResultDisclosure
+          title="Saved references"
+          kind="references"
+          viewer={{
+            kind: 'metadata',
+            title: 'Saved references',
+            key: JSON.stringify([activity.activity_id, 'saved-references']),
+            item: activity.details
+          }}
+        >
+          <MetadataContent item={activity.details} />
+        </ActivityResultDisclosure>
       </div>
     )
   if (liveError) return <p role="alert">{liveError}</p>
@@ -112,13 +127,16 @@ export function ActivityOutput({
       )}
       {content.retrieval && (
         <RetrievalResults
+          sourceKey={activity?.activity_id ?? run?.id}
           result={content.retrieval}
           busy={busy}
           connected={connected}
           onReconstruct={(sections) => onInsert({ kind: 'reconstruction', fields: { sections } })}
         />
       )}
-      {content.files && <ReconstructedSources files={content.files} />}
+      {content.files && (
+        <ReconstructedSources files={content.files} sourceKey={activity?.activity_id ?? run?.id} />
+      )}
       {content.items?.length === 0 && <p className="activity-muted">No results.</p>}
       {content.items && (
         <div className="activity-output__items">
@@ -137,38 +155,31 @@ export function ActivityOutput({
                 ''
             )
             return (
-              <details
-                className="activity-output__item"
+              <ActivityResultDisclosure
+                viewer={{
+                  kind: 'metadata',
+                  title,
+                  item,
+                  key: JSON.stringify([
+                    activity?.activity_id ?? run?.id,
+                    kind,
+                    knowledge,
+                    item.section_id ?? item.file_id ?? item.name ?? index
+                  ])
+                }}
+                kind={kind ?? 'list_sections'}
+                title={title}
                 key={String(
                   item.section_id ?? item.file_id ?? item.safe_name ?? item.name ?? index
                 )}
               >
-                <summary>
-                  <span>{title}</span>
-                </summary>
-                <dl className="activity-details">
-                  {Object.entries(item)
-                    .filter(([key]) => key !== 'raw_content')
-                    .map(([key, value]) => (
-                      <div key={key}>
-                        <dt>{key.replaceAll('_', ' ')}</dt>
-                        <dd>{valueText(value)}</dd>
-                      </div>
-                    ))}
-                </dl>
-                {typeof item.raw_content === 'string' && (
-                  <section className="activity-output__content" aria-label="Section content">
-                    <h4>Content</h4>
-                    <div className="activity-output__text">
-                      {item.raw_content || 'No stored content.'}
-                    </div>
-                  </section>
-                )}
+                <MetadataContent item={item} />
                 {(kind === 'list_knowledges' || kind === 'list_files') && (
                   <div className="activity-card__actions">
                     {kind === 'list_knowledges' && (
                       <button
                         type="button"
+                        disabled={busy || !connected}
                         onClick={() =>
                           onInsert({ kind: 'list_files', fields: { knowledge_name: knowledge } })
                         }
@@ -179,6 +190,7 @@ export function ActivityOutput({
                     {kind === 'list_files' && item.file_id !== undefined && (
                       <button
                         type="button"
+                        disabled={busy || !connected}
                         onClick={() =>
                           onInsert({
                             kind: 'list_sections',
@@ -197,7 +209,7 @@ export function ActivityOutput({
                     )}
                   </div>
                 )}
-              </details>
+              </ActivityResultDisclosure>
             )
           })}
         </div>

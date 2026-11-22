@@ -20,10 +20,22 @@ import { useAgentRuns } from './backend/useAgentRuns'
 import { AgentPanel } from './components/AgentPanel'
 import { useRetrievalWorkspaces } from './backend/useRetrievalWorkspaces'
 import { taskIsActive } from '../../shared/backend'
+import { ViewerContext } from './workspace/viewer-context'
+import { ViewerPage } from './components/ViewerPage'
+import { useConversationAccess } from './backend/useConversationAccess'
+import { ProfilesPage } from './components/ProfilesPage'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
-const navigationItems = ['Conversations', 'Tools', 'Library', 'Settings', 'Help'] as const
+const navigationItems = [
+  'Conversations',
+  'Tools',
+  'Library',
+  'Profiles',
+  'Settings',
+  'Help'
+] as const
 const navigationIcons: Record<(typeof navigationItems)[number], string> = {
+  Profiles: 'M13 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M4 17v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2',
   Library: 'M3 4h3v12H3z M8.5 4h3v12h-3z M13.5 5l2.7-.8 3 11.2-2.7.8z',
   Tools: 'M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z',
   Conversations:
@@ -135,6 +147,7 @@ function App(): React.JSX.Element {
   const retrievalWorkspaces = useRetrievalWorkspaces()
   const activityRuns = useActivityRuns()
   const agentRuns = useAgentRuns()
+  const [pendingAgentSubmissions, setPendingAgentSubmissions] = useState(() => new Set<string>())
   const completedAgents = agentRuns
     .filter((run) => run.status === 'completed')
     .map((run) => run.id)
@@ -165,6 +178,10 @@ function App(): React.JSX.Element {
   const activeConversation = workspace.tabs.find(
     (tab) => tab.id === workspace.activeId
   )?.conversation
+  const conversationAccess = useConversationAccess(
+    workspace.tabs.flatMap((tab) => (tab.conversation ? [tab.conversation.conversation_id] : [])),
+    backend.state === 'connected'
+  )
   useEffect(() => {
     for (const run of agentRuns) {
       if (!run.conversation || appliedAgentTitles.current.has(run.id)) continue
@@ -172,7 +189,7 @@ function App(): React.JSX.Element {
       dispatchWorkspace({ type: 'update-conversation', conversation: run.conversation })
     }
   }, [agentRuns])
-  const isFullPage = activeView === 'Settings' || activeView === 'Help'
+  const isFullPage = activeView === 'Settings' || activeView === 'Help' || activeView === 'Profiles'
   const defaultPanelWidth = Math.max(panelMinWidth, windowWidth * panelDefaultWidthRatio)
   const maxPanelWidth = Math.min(
     Math.max(panelMaxWidth, defaultPanelWidth),
@@ -276,7 +293,7 @@ function App(): React.JSX.Element {
             <button
               key={item}
               className={
-                item === 'Settings' ? 'icon-button navigation-rail__bottom' : 'icon-button'
+                item === 'Profiles' ? 'icon-button navigation-rail__bottom' : 'icon-button'
               }
               type="button"
               aria-label={item}
@@ -305,7 +322,9 @@ function App(): React.JSX.Element {
             </button>
           ))}
         </nav>
-        {activeView === 'Settings' ? (
+        {activeView === 'Profiles' ? (
+          <ProfilesPage />
+        ) : activeView === 'Settings' ? (
           <SettingsPage
             sidebarWidth={leftPanelInitialWidth}
             section={settingsSection}
@@ -385,55 +404,80 @@ function App(): React.JSX.Element {
               onResize={setLeftPanelWidth}
             />
           )}
-          <WorkspaceTabs
-            state={workspace}
-            hidden={isFullPage}
-            onSelect={(id) => dispatchWorkspace({ type: 'select', id })}
-            onClose={(id) => dispatchWorkspace({ type: 'close', id })}
-            onReorder={(id, targetId, side) =>
-              dispatchWorkspace({ type: 'move', id, targetId, side })
-            }
+          <ViewerContext.Provider
+            value={(document) => {
+              const existing = workspace.tabs.find((tab) => tab.viewer?.key === document.key)
+              dispatchWorkspace({
+                type: 'open',
+                tab: {
+                  id: existing?.id ?? `viewer-${crypto.randomUUID()}`,
+                  title: `Viewer: ${document.title}`,
+                  kind: 'viewer',
+                  viewer: document
+                }
+              })
+            }}
           >
-            {(id) =>
-              workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
-                <RetrievalPage
-                  tabId={id}
-                  connected={backend.state === 'connected'}
-                  workspace={retrievalWorkspaces.get(id)}
-                />
-              ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'find' ? (
-                <FindPage connected={backend.state === 'connected'} />
-              ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'reconstruction' ? (
-                <ReconstructionPage
-                  tabId={id}
-                  connected={backend.state === 'connected'}
-                  workspace={retrievalWorkspaces.get(id)}
-                />
-              ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
-                <ActivityNotebook
-                  agentRevision={agentRuns
-                    .filter(
-                      (run) =>
-                        run.conversationId ===
-                        workspace.tabs.find((tab) => tab.id === id)?.conversation?.conversation_id
-                    )
-                    .map((run) => `${run.id}:${run.status}`)
-                    .join(',')}
-                  agentBusy={agentRuns.some(
-                    (run) =>
-                      run.conversationId ===
-                        workspace.tabs.find((tab) => tab.id === id)?.conversation
-                          ?.conversation_id && taskIsActive(run)
-                  )}
-                  conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
-                  connected={backend.state === 'connected'}
-                  runs={activityRuns}
-                />
-              ) : (
-                <NavigationBrowser connected={backend.state === 'connected'} />
-              )
-            }
-          </WorkspaceTabs>
+            <WorkspaceTabs
+              state={workspace}
+              hidden={isFullPage}
+              onSelect={(id) => dispatchWorkspace({ type: 'select', id })}
+              onClose={(id) => dispatchWorkspace({ type: 'close', id })}
+              onReorder={(id, targetId, side) =>
+                dispatchWorkspace({ type: 'move', id, targetId, side })
+              }
+            >
+              {(id) =>
+                workspace.tabs.find((tab) => tab.id === id)?.viewer ? (
+                  <ViewerPage document={workspace.tabs.find((tab) => tab.id === id)!.viewer!} />
+                ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
+                  <RetrievalPage
+                    tabId={id}
+                    connected={backend.state === 'connected'}
+                    workspace={retrievalWorkspaces.get(id)}
+                  />
+                ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'find' ? (
+                  <FindPage connected={backend.state === 'connected'} />
+                ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'reconstruction' ? (
+                  <ReconstructionPage
+                    tabId={id}
+                    connected={backend.state === 'connected'}
+                    workspace={retrievalWorkspaces.get(id)}
+                  />
+                ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
+                  <ActivityNotebook
+                    access={conversationAccess.get(
+                      workspace.tabs.find((tab) => tab.id === id)!.conversation!.conversation_id
+                    )}
+                    agentRevision={agentRuns
+                      .filter(
+                        (run) =>
+                          run.conversationId ===
+                          workspace.tabs.find((tab) => tab.id === id)?.conversation?.conversation_id
+                      )
+                      .map((run) => `${run.id}:${run.status}`)
+                      .join(',')}
+                    agentBusy={
+                      pendingAgentSubmissions.has(
+                        workspace.tabs.find((tab) => tab.id === id)!.conversation!.conversation_id
+                      ) ||
+                      agentRuns.some(
+                        (run) =>
+                          run.conversationId ===
+                            workspace.tabs.find((tab) => tab.id === id)?.conversation
+                              ?.conversation_id && taskIsActive(run)
+                      )
+                    }
+                    conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
+                    connected={backend.state === 'connected'}
+                    runs={activityRuns}
+                  />
+                ) : (
+                  <NavigationBrowser connected={backend.state === 'connected'} />
+                )
+              }
+            </WorkspaceTabs>
+          </ViewerContext.Provider>
           {!isFullPage && rightPanelOpen && (
             <PanelResizeHandle
               side="right"
@@ -453,6 +497,23 @@ function App(): React.JSX.Element {
           >
             <div className="side-panel__content">
               <AgentPanel
+                submitting={
+                  !!activeConversation &&
+                  pendingAgentSubmissions.has(activeConversation.conversation_id)
+                }
+                onSubmissionChange={(id, pending) =>
+                  setPendingAgentSubmissions((previous) => {
+                    const next = new Set(previous)
+                    if (pending) next.add(id)
+                    else next.delete(id)
+                    return next
+                  })
+                }
+                access={
+                  activeConversation
+                    ? conversationAccess.get(activeConversation.conversation_id)
+                    : undefined
+                }
                 llmModel={
                   backend.state === 'connected' && models.status?.models_loaded
                     ? models.status.models.llm?.model

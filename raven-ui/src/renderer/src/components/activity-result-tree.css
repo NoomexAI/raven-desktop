@@ -1,0 +1,175 @@
+.activity-result-tree {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.activity-result-tree + .activity-result-tree {
+  margin-top: 4px;
+}
+.activity-result-tree > .activity-result-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.activity-result-tree__row::-webkit-details-marker {
+  display: none;
+}
+.activity-result-tree > .activity-result-tree__row:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+.activity-result-tree__row:focus-visible {
+  outline: 1px solid var(--color-resize-highlight);
+  outline-offset: -1px;
+}
+.activity-result-tree__icon {
+  flex-shrink: 0;
+}
+.activity-result-tree__icon {
+  opacity: 0.65;
+}
+.activity-result-tree__row::before {
+  order: 1;
+  margin-inline-end: 0;
+}
+.activity-result-tree__title {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.activity-result-tree--root > .activity-result-tree__row {
+  font-weight: 600;
+}
+.activity-result-tree__children {
+  margin: 6px 0 0 24px;
+  min-width: 0;
+}
+.activity-result-tree__box {
+  margin: 6px 0 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-background-soft);
+  max-height: 560px;
+  overflow: auto;
+  min-width: 0;
+}
+.activity-editor__tool[data-locked='true']
+  .activity-result-tree--root
+  > .activity-result-tree__children {
+  max-height: var(--activity-locked-result-height, 300px);
+  overflow-y: auto;
+}
+.activity-result-tree__box > :first-child {
+  margin-top: 0;
+}
+.activity-result-tree__box > :last-child {
+  margin-bottom: 0;
+}
+.activity-result-tree__box .activity-output__text {
+  max-height: none;
+  overflow-y: visible;
+  padding-bottom: 0;
+}
+.activity-result-tree__box .activity-output__content {
+  border: 0;
+}
+.activity-output .activity-output__items {
+  display: block;
+  max-height: none;
+  overflow: visible;
+}
+.activity-result-tree__selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 10px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+.activity-result-tree__selection label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.activity-result-tree input[type='checkbox'] {
+  accent-color: var(--color-resize-highlight);
+  flex-shrink: 0;
+}
+.activity-result-tree__arrows {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.activity-result-tree__position {
+  margin-left: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+.activity-result-tree__file-header {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -12px -12px 8px;
+  padding: 10px 12px;
+  background: var(--color-background-soft);
+}
+.activity-result-tree__file-heading {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.activity-result-tree__file-heading small {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.activity-result-tree__arrows button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px;
+  background: transparent;
+}
+.activity-result-tree__arrows button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.activity-result-tree__source-section {
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 6px;
+}
+.activity-result-tree__source-section[data-highlighted='true'] {
+  background: color-mix(in srgb, var(--color-resize-highlight) 10%, transparent);
+}
+.activity-result-tree__source-section[data-current='true'] {
+  outline: 1px solid var(--color-resize-highlight);
+  outline-offset: -1px;
+}
+.activity-result-tree__source-section > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.activity-result-tree__source-section > header :is(span, small) {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}

@@ -9,7 +9,8 @@ export function AgentComposer({
   stopping,
   disabled,
   children,
-  modelName
+  modelName,
+  readOnly = false
 }: {
   value: string
   onChange: (value: string) => void
@@ -20,6 +21,7 @@ export function AgentComposer({
   disabled: boolean
   children?: ReactNode
   modelName?: string
+  readOnly?: boolean
 }): React.JSX.Element {
   const input = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
@@ -52,6 +54,7 @@ export function AgentComposer({
       {children}
       <div className="agent-composer__surface">
         <textarea
+          readOnly={readOnly}
           ref={input}
           rows={1}
           aria-label="Message the agent"

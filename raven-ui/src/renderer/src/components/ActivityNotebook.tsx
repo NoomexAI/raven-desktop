@@ -19,6 +19,8 @@ import { ActivityCommandMenu } from './ActivityCommandMenu'
 import { ActivityDraftCard, ActivityHistoryCard } from './ActivityCard'
 import { ActivityScopeView } from './ActivityScopeView'
 import './activity-notebook.css'
+import type { ConversationAccessState } from '../../../shared/conversation-access'
+import { ConversationAccessNotice } from './ConversationAccessNotice'
 
 function toolInput(kind: ActivityKind): ActivityInput {
   return {
@@ -37,13 +39,15 @@ export function ActivityNotebook({
   connected,
   runs,
   agentRevision = '',
-  agentBusy = false
+  agentBusy = false,
+  access
 }: {
   conversation: Conversation
   connected: boolean
   runs: ActivityRun[]
   agentRevision?: string
   agentBusy?: boolean
+  access?: ConversationAccessState
 }): React.JSX.Element {
   const [blocks, setBlocks] = useState<ActivityEditorBlock[]>(() => [
     { id: crypto.randomUUID(), type: 'text', text: '' }
@@ -60,7 +64,9 @@ export function ActivityNotebook({
   const ownRuns = allRuns.filter((run) => !run.removed)
   const revision = ownRuns.map((run) => run.activityId ?? '').join(',') + agentRevision
   const history = useActivityHistory(conversation.conversation_id, connected, revision)
-  const busy = agentBusy || ownRuns.some(taskIsActive)
+  const deletionLocked = agentBusy || history.loading || Boolean(history.error)
+  const scopeBlocked = access?.access?.readOnly === true || (connected && !access?.access)
+  const busy = scopeBlocked || agentBusy || ownRuns.some(taskIsActive)
   function focusTool(id: string): void {
     requestAnimationFrame(() => {
       const card = document.getElementById(`activity-draft-${id}`)
@@ -73,6 +79,7 @@ export function ActivityNotebook({
     })
   }
   function insertAt(textId: string, command: ActivityCommand, input: ActivityInput): void {
+    if (scopeBlocked) return
     const id = crypto.randomUUID()
     const after = crypto.randomUUID()
     setBlocks((previous) => insertActivityTool(previous, textId, command, input, id, after))
@@ -132,6 +139,7 @@ export function ActivityNotebook({
         <h2>{conversation.title || 'Untitled conversation'}</h2>
         <ActivityScopeView scope={conversation.scope} />
       </header>
+      <ConversationAccessNotice state={access} connected={connected} />
       {history.error && (
         <p role="alert">
           {history.error}{' '}
@@ -159,6 +167,7 @@ export function ActivityNotebook({
             data-locked={lockedId === id}
           >
             <ActivityHistoryCard
+              readOnly={scopeBlocked || deletionLocked}
               activity={activity}
               run={run}
               connected={connected}
@@ -171,6 +180,7 @@ export function ActivityNotebook({
           </div>
         ))}
         {blocks.map((block, index) => {
+          if (block.type === 'text' && scopeBlocked) return null
           if (block.type === 'text')
             return (
               <ActivityCommandMenu
@@ -205,6 +215,7 @@ export function ActivityNotebook({
             >
               {run ? (
                 <ActivityHistoryCard
+                  readOnly={scopeBlocked || deletionLocked}
                   activity={activity}
                   run={run}
                   connected={connected}
@@ -216,6 +227,7 @@ export function ActivityNotebook({
                 />
               ) : (
                 <ActivityDraftCard
+                  hideRemove={deletionLocked}
                   id={block.id}
                   initial={block.input}
                   connected={connected}

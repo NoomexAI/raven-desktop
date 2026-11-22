@@ -21,7 +21,8 @@ import { readOperationEvents } from './operation-events'
 import { createIngestionQueue } from './ingestion-queue'
 import type { createStatusHistory } from './status-history'
 import type { createAppearancePreferences } from '../appearance'
-import { desktopUserId } from '../../shared/configuration'
+import { profileChannels } from '../../shared/profiles'
+import type { createProfiles } from '../profiles'
 import { registerNavigationIpc } from './navigation'
 import { createRetrievalTasks } from './retrieval-tasks'
 import { retrievalChannels } from '../../shared/retrieval'
@@ -30,6 +31,8 @@ import { registerEvidenceFiles } from './evidence-files'
 import { createActivityTasks } from './activity-tasks'
 import { createAgentTasks } from './agent-tasks'
 import { agentChannels } from '../../shared/agent'
+import { createConversationAccess } from './conversation-access'
+import { conversationAccessChannels } from '../../shared/conversation-access'
 import { taskIsActive } from '../../shared/backend'
 import {
   activityChannels,
@@ -47,17 +50,24 @@ export function registerBackendIpc(
   quickAccess: {
     open: (section?: QuickAccessSection, knowledge?: string) => void
     close: () => void
+    reset?: () => void
     route: () => QuickAccessRoute
   },
   history: ReturnType<typeof createStatusHistory>,
-  appearance: ReturnType<typeof createAppearancePreferences>
+  appearance: ReturnType<typeof createAppearancePreferences>,
+  profiles: ReturnType<typeof createProfiles>
 ): void {
+  const userId = profiles.activeId()
+  let runningIpc = 0
+  let retired = false
+  const registeredChannels: string[] = []
   const quickAccessUrl = new URL(rendererUrl)
   quickAccessUrl.hash = 'quick-access'
   let submittedModels: ModelStatus['models'] | undefined
   let confirmedModels: ModelStatus['models'] | undefined
   function handle(channel: string, handler: (...args: unknown[]) => unknown): void {
-    ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+    registeredChannels.push(channel)
+    ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       const window = BrowserWindow.fromWebContents(event.sender)
       if (
         !window ||
@@ -66,7 +76,18 @@ export function registerBackendIpc(
       ) {
         throw new Error('This page cannot access the RAVEN backend.')
       }
-      return handler(...args)
+      if (retired) throw new Error('The active profile changed. Wait for the workspace to refresh.')
+      if (channel !== profileChannels.list) {
+        const context = args.shift() as { profileId?: unknown } | undefined
+        if (context?.profileId !== userId)
+          throw new Error('The active profile changed. Wait for the workspace to refresh.')
+      }
+      runningIpc++
+      try {
+        return await handler(...args)
+      } finally {
+        runningIpc--
+      }
     })
   }
 
@@ -75,6 +96,7 @@ export function registerBackendIpc(
     (id) => request(`/operations/${encodeURIComponent(id)}`, undefined, operationStatusTimeout),
     (id) => request(`/operations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     (snapshot) => {
+      if (retired) return
       history.recordTasks(snapshot)
       if (snapshot.ingestion) ingestionQueue.update(snapshot.ingestion)
       const status = snapshot.models?.status
@@ -96,7 +118,9 @@ export function registerBackendIpc(
         id,
         cursor,
         AbortSignal.any([signal, server.requestSignal]),
-        onEvent
+        onEvent,
+        undefined,
+        userId
       )
     }
   )
@@ -116,6 +140,7 @@ export function registerBackendIpc(
       ),
     cancel: () => tasks.cancel('ingestion'),
     publish: (snapshot) => {
+      if (retired) return
       for (const window of BrowserWindow.getAllWindows()) {
         window.webContents.send(backendChannels.ingestionQueueChanged, snapshot)
       }
@@ -147,12 +172,13 @@ export function registerBackendIpc(
     mutation?: { method: 'POST' | 'PATCH' | 'DELETE'; body?: object },
     timeout?: number
   ): Promise<T> {
+    if (retired) throw new Error('The active profile changed.')
     const connection = server.connection
     if (!connection) throw new Error('The RAVEN backend is unavailable.')
     const multipart = mutation?.body instanceof FormData ? mutation.body : undefined
     const headers = new Headers({
       Authorization: `Bearer ${connection.token}`,
-      'X-Raven-User-ID': desktopUserId
+      'X-Raven-User-ID': userId
     })
     if (mutation?.body && !multipart) headers.set('Content-Type', 'application/json')
     const response = await fetch(`${connection.baseUrl}${path}`, {
@@ -188,6 +214,17 @@ export function registerBackendIpc(
     return items
   }
 
+  const conversationAccess = createConversationAccess({
+    conversation: (id) => request(`/conversations/${encodeURIComponent(id)}`),
+    knowledges: () => list('/knowledges', 'after_name'),
+    files: (name) => list(knowledgeFilesPath(name), 'after_file_id')
+  })
+  handle(conversationAccessChannels.check, (id) => conversationAccess.check(activityIdentifier(id)))
+  function scopeChanged(): void {
+    if (retired) return
+    for (const window of BrowserWindow.getAllWindows())
+      window.webContents.send(conversationAccessChannels.changed)
+  }
   const activityTasks = createActivityTasks({
     remove: (conversationId, id) =>
       request(
@@ -201,9 +238,10 @@ export function registerBackendIpc(
     lifetime: () => server.requestSignal,
     events: (id, cursor, signal, onEvent, onPayload) => {
       if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
-      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload)
+      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload, userId)
     },
     publish: (run) => {
+      if (retired) return
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(activityChannels.changed, run)
       if (run.id && run.startedAt)
@@ -232,9 +270,10 @@ export function registerBackendIpc(
       activityTasks.snapshot().some((run) => run.conversationId === id && taskIsActive(run)),
     events: (id, cursor, signal, onEvent, onPayload) => {
       if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
-      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload)
+      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload, userId)
     },
     publish: (run) => {
+      if (retired) return
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(agentChannels.changed, run)
       history.record({
@@ -248,14 +287,16 @@ export function registerBackendIpc(
       })
     }
   })
-  handle(agentChannels.send, (id, query) => {
+  handle(agentChannels.send, async (id, query) => {
     if (typeof query !== 'string') throw new Error('Enter a message.')
+    await conversationAccess.ensureWritable(activityIdentifier(id))
     return agentTasks.send(activityIdentifier(id), query)
   })
   handle(agentChannels.cancel, (id) => agentTasks.cancel(activityIdentifier(id)))
   handle(agentChannels.history, (id) => agentTasks.history(activityIdentifier(id)))
   handle(agentChannels.snapshot, agentTasks.snapshot)
-  handle(activityChannels.run, (id, card, input) => {
+  handle(activityChannels.run, async (id, card, input) => {
+    await conversationAccess.ensureWritable(activityIdentifier(id))
     if (agentTasks.busy(activityIdentifier(id)))
       throw new Error('Wait for the agent turn to finish.')
     return activityTasks.run(
@@ -265,13 +306,19 @@ export function registerBackendIpc(
     )
   })
   handle(activityChannels.cancel, (id) => activityTasks.cancel(activityIdentifier(id)))
-  handle(activityChannels.remove, (conversationId, activityId, runId) =>
-    activityTasks.remove(
+  handle(activityChannels.remove, async (conversationId, activityId, runId) => {
+    const id = activityIdentifier(conversationId)
+    if (agentTasks.busy(id))
+      throw new Error('Activities cannot be removed while an agent turn is running.')
+    await conversationAccess.ensureWritable(activityIdentifier(conversationId))
+    if (agentTasks.busy(id))
+      throw new Error('Activities cannot be removed while an agent turn is running.')
+    return activityTasks.remove(
       activityIdentifier(conversationId),
       activityId === undefined ? undefined : activityIdentifier(activityId),
       runId === undefined ? undefined : activityIdentifier(runId)
     )
-  )
+  })
   const retrievalTasks = createRetrievalTasks({
     submit: (path, body) => request(path, { method: 'POST', body }),
     status: (id) =>
@@ -279,10 +326,11 @@ export function registerBackendIpc(
     cancel: (id) => request(`/operations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     events: (id, cursor, signal, onEvent, onPayload) => {
       if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
-      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload)
+      return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload, userId)
     },
     lifetime: server.requestSignal,
     publish: (workspace) => {
+      if (retired) return
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(retrievalChannels.changed, workspace)
       for (const task of [workspace.retrieval, workspace.reconstruction]) {
@@ -317,6 +365,40 @@ export function registerBackendIpc(
     retrievalTasks.reconstructEvidence(workspaceId(tabId), validateEvidence(references))
   )
   handle(retrievalChannels.cancel, (tabId) => retrievalTasks.cancel(workspaceId(tabId)))
+  function profileSwitchBlockedReason(): string | undefined {
+    if (
+      Object.values(tasks.snapshot()).some(taskIsActive) ||
+      activityTasks.snapshot().some(taskIsActive) ||
+      agentTasks.snapshot().some(taskIsActive) ||
+      retrievalTasks.snapshot().some((workspace) => retrievalTasks.busy(workspace.tabId)) ||
+      ingestionQueue
+        .snapshot()
+        .items.some((item) => item.status === 'pending' || item.status === 'running')
+    )
+      return 'Finish or cancel running work and queued ingestion items before switching profiles.'
+    if (runningIpc > 1) return 'Wait for current requests to finish before switching profiles.'
+    return undefined
+  }
+  handle(profileChannels.list, () => ({
+    ...profiles.snapshot(),
+    switchBlockedReason: profileSwitchBlockedReason()
+  }))
+  handle(profileChannels.create, (name, copyRuntime) => profiles.create(name, copyRuntime))
+  handle(profileChannels.switch, async (id) => {
+    if (id === userId) return
+    const blocked = profileSwitchBlockedReason()
+    if (blocked) throw new Error(blocked)
+    profiles.select(id)
+    retired = true
+    for (const channel of registeredChannels) ipcMain.removeHandler(channel)
+    history.selectProfile(profiles.activeId())
+    history.recordStartup(server.status)
+    quickAccess.reset?.()
+    registerBackendIpc(server, rendererUrl, quickAccess, history, appearance, profiles)
+    await Promise.allSettled(
+      BrowserWindow.getAllWindows().map((window) => window.loadURL(window.webContents.getURL()))
+    )
+  })
   registerNavigationIpc(handle, request)
   handle(backendChannels.appearance, appearance.get)
   handle(backendChannels.setAppearance, appearance.set)
@@ -395,6 +477,15 @@ export function registerBackendIpc(
     )
     return [...new Set(items.flatMap(({ model }) => (model ? [model] : [])))].sort()
   })
+  async function ollamaCapabilities(model: unknown): Promise<string[]> {
+    if (typeof model !== 'string' || !model.trim()) throw new Error('Choose an Ollama model.')
+    const result = await request<{ capabilities: string[] }>('/providers/ollama/models/inspect', {
+      method: 'POST',
+      body: { model }
+    })
+    return Array.isArray(result.capabilities) ? result.capabilities : []
+  }
+  handle(backendChannels.ollamaCapabilities, ollamaCapabilities)
   handle(backendChannels.configureModels, (pair) =>
     tasks.run('models', async () => {
       if (!pair || typeof pair !== 'object' || !('llm' in pair) || !('embedding' in pair)) {
@@ -423,6 +514,20 @@ export function registerBackendIpc(
       }
       const llm = validateSpec(pair.llm)
       const embedding = validateSpec(pair.embedding)
+      for (const [role, spec] of [
+        ['llm', llm],
+        ['embedding', embedding]
+      ] as const) {
+        if (spec.provider !== 'ollama') continue
+        const capabilities = await ollamaCapabilities(spec.model).catch((): string[] => [])
+        if (
+          capabilities.length &&
+          !capabilities.includes(role === 'llm' ? 'completion' : 'embedding')
+        )
+          throw new Error(
+            `“${spec.model}” does not support ${role === 'llm' ? 'language generation. Choose a language model for the LLM field' : 'embeddings. Choose an embedding model for the embedding field'}.`
+          )
+      }
       const modelOptions = (
         role: 'llm' | 'embedding',
         spec: ModelSpecInput
@@ -529,6 +634,7 @@ export function registerBackendIpc(
       { method: 'DELETE' }
     )
     await waitForOperation(operation_id, 120_000, 'remove the document')
+    scopeChanged()
   })
   handle(backendChannels.setConversationPinned, (id, pinned) => {
     if (typeof id !== 'string' || !/^[\w-]+$/.test(id) || typeof pinned !== 'boolean') {
@@ -619,5 +725,6 @@ export function registerBackendIpc(
     const path = knowledgeFilesPath(name).replace(/\/files$/, '')
     const { operation_id } = await request<{ operation_id: string }>(path, { method: 'DELETE' })
     await waitForOperation(operation_id, 120_000, 'delete the knowledge')
+    scopeChanged()
   })
 }
