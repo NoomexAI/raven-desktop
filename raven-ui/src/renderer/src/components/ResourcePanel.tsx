@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { errorMessage } from '../backend/errorMessage'
 import { SearchFieldFilter, type SearchFieldFilterValue } from './SearchFieldFilter'
 import { ResourceCreationDialog } from './ResourceCreationDialog'
+import { useConversationAccess } from '../backend/useConversationAccess'
 
-type SearchField = Exclude<SearchFieldFilterValue, 'all'>
+type SearchField = Exclude<SearchFieldFilterValue, 'all' | 'readOnly'>
 export type ResourceSearchTerms = Record<SearchField, readonly string[]>
 
 type ResourcePanelProps<T> = {
@@ -17,6 +18,7 @@ type ResourcePanelProps<T> = {
   create: (form: FormData) => Promise<{ item: T; notice?: string }>
   identify: (item: T) => string
   searchFields: (item: T) => Partial<Record<SearchField, string>>
+  renderOverview?: (items: T[]) => ReactNode
   renderList: (state: {
     items: T[]
     searchTerms: ResourceSearchTerms
@@ -41,6 +43,7 @@ export function ResourcePanel<T>({
   create,
   identify,
   searchFields,
+  renderOverview,
   renderList,
   fields,
   createInDialog = false
@@ -64,16 +67,29 @@ export function ResourcePanel<T>({
   const formRef = useRef<HTMLFormElement>(null)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const loading = connected && revision !== loadedRevision
+  const readOnlyFilter = resource === 'conversation' && searchField === 'readOnly'
+  const accessStates = useConversationAccess(
+    readOnlyFilter ? items.map(identify) : [],
+    connected && readOnlyFilter,
+    `${refreshKey ?? ''}:${revision}`
+  )
+  const checkingAccess =
+    connected && readOnlyFilter && items.some((item) => !accessStates.has(identify(item)))
+  const accessError =
+    readOnlyFilter && items.some((item) => accessStates.get(identify(item))?.error)
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  const visibleItems = terms.length
-    ? items.filter((item) => {
-        const fields = searchFields(item)
-        const text = (
-          searchField === 'all' ? Object.values(fields).join(' ') : (fields[searchField] ?? '')
-        ).toLocaleLowerCase()
-        return terms.every((term) => text.includes(term))
-      })
-    : items
+  const visibleItems = items.filter((item) => {
+    if (readOnlyFilter && (!connected || !accessStates.get(identify(item))?.access?.readOnly))
+      return false
+    if (!terms.length) return true
+    const fields = searchFields(item)
+    const text = (
+      searchField === 'all' || searchField === 'readOnly'
+        ? Object.values(fields).join(' ')
+        : (fields[searchField] ?? '')
+    ).toLocaleLowerCase()
+    return terms.every((term) => text.includes(term))
+  })
 
   function updateQuery(value: string): void {
     setQuery(value)
@@ -242,6 +258,7 @@ export function ResourcePanel<T>({
           </svg>
         </button>
       </div>
+      {renderOverview?.(items)}
       {searchOpen && (
         <div className="resource-panel__search" id={searchId} ref={searchRef}>
           <div className="search-field">
@@ -275,6 +292,7 @@ export function ResourcePanel<T>({
             <SearchFieldFilter
               value={searchField}
               includeSummary={resource === 'knowledge'}
+              includeReadOnly={resource === 'conversation'}
               onChange={(field) => {
                 setSearchField(field)
                 updateQuery(query)
@@ -363,22 +381,40 @@ export function ResourcePanel<T>({
               : `No ${resource === 'knowledge' ? 'knowledges' : 'conversations'} yet.`}
           </p>
         )}
-        {terms.length > 0 &&
+        {checkingAccess && (
+          <p className="resource-panel__message" role="status">
+            Checking conversation scopes…
+          </p>
+        )}
+        {accessError && (
+          <p className="resource-panel__message" role="alert">
+            Could not check some conversation scopes. Refresh to try again.
+          </p>
+        )}
+        {(terms.length > 0 || readOnlyFilter) &&
           !loading &&
+          !checkingAccess &&
+          !accessError &&
           !listError &&
           visibleItems.length === 0 &&
           items.length > 0 && (
             <p className="resource-panel__message" role="status">
-              No matches.
+              {readOnlyFilter && !terms.length ? 'No read-only conversations.' : 'No matches.'}
             </p>
           )}
-        <div aria-busy={loading}>
+        <div aria-busy={loading || checkingAccess}>
           {renderList({
             items: visibleItems,
             searchTerms: {
-              title: searchField === 'all' || searchField === 'title' ? terms : [],
+              title:
+                searchField === 'all' || searchField === 'readOnly' || searchField === 'title'
+                  ? terms
+                  : [],
               summary: searchField === 'all' || searchField === 'summary' ? terms : [],
-              createdAt: searchField === 'all' || searchField === 'createdAt' ? terms : []
+              createdAt:
+                searchField === 'all' || searchField === 'readOnly' || searchField === 'createdAt'
+                  ? terms
+                  : []
             },
             selection,
             select: setSelection,

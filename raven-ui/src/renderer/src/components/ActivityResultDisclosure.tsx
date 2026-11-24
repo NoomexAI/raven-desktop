@@ -8,7 +8,8 @@ type ResultIcon = ActivityKind | 'references'
 
 export function ActivityResultIcon({ kind }: { kind: ResultIcon }): React.JSX.Element {
   const paths: Record<ResultIcon, string> = {
-    references: 'M8 12l4-4 M7 13l-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0 M13 7l1-1a3 3 0 0 1 4 4l-4 4a3 3 0 0 1-4 0',
+    references:
+      'M8 12l4-4 M7 13l-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0 M13 7l1-1a3 3 0 0 1 4 4l-4 4a3 3 0 0 1-4 0',
     list_knowledges: 'M3 4h4v12H3z M9 4h3v12H9z M14 5l2-.5 3 10.5-2 .5z',
     list_files: 'M5 2h6l4 4v12H5z M11 2v5h4',
     list_sections: 'M4 3h12v14H4z M7 7h6 M7 10h6 M7 13h4',
@@ -48,6 +49,16 @@ export function ActivityResultDisclosure({
   actions?: ReactNode
   viewer?: ViewerDocument
 }): React.JSX.Element {
+  const content = (
+    <>
+      {viewer && (
+        <div className="activity-result-tree__box-actions">
+          <OpenInViewerButton document={viewer} />
+        </div>
+      )}
+      {children}
+    </>
+  )
   return (
     <details
       className={`activity-result-tree${root ? ' activity-result-tree--root' : ''}`}
@@ -58,14 +69,13 @@ export function ActivityResultDisclosure({
         <span className="activity-result-tree__title">{title}</span>
         {actions}
       </summary>
-      <div className={root ? 'activity-result-tree__children' : 'activity-result-tree__box'}>
-        {viewer && (
-          <div className="activity-result-tree__box-actions">
-            <OpenInViewerButton document={viewer} />
-          </div>
-        )}
-        {children}
-      </div>
+      {root ? (
+        <div className="activity-result-tree__children">{content}</div>
+      ) : (
+        <div className="activity-result-tree__box-frame">
+          <div className="activity-result-tree__box">{content}</div>
+        </div>
+      )}
     </details>
   )
 }

@@ -6,13 +6,13 @@
 .settings-page__nav {
   min-width: 0;
   overflow: auto;
-  padding: 20px 12px;
+  padding: 16px 12px;
   background: var(--color-panel);
   border-inline-end: 1px solid var(--color-border);
 }
 
 .settings-page__nav h1 {
-  margin: 0 8px 12px;
+  margin: 4px 8px 20px;
   font-size: 16px;
   font-weight: 600;
 }
@@ -20,9 +20,10 @@
 .settings-page__nav button {
   display: block;
   width: 100%;
-  padding: 6px 8px;
+  min-height: 36px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -31,18 +32,24 @@
   cursor: pointer;
 }
 
-.settings-page__nav button:is(:hover, [aria-current='page']) {
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+.settings-page__nav button:hover {
+  background: var(--color-hover);
+}
+.settings-page__nav button[aria-current='page'] {
+  background: color-mix(in srgb, var(--color-resize-highlight) 10%, transparent);
+  color: var(--color-resize-highlight);
+  font-weight: 500;
 }
 
 .settings-page__content {
   min-width: 0;
   overflow: auto;
-  padding: 20px clamp(12px, 3vw, 36px);
+  padding: 24px clamp(16px, 3vw, 36px) 36px;
 }
 
 .settings-page__content > h2 {
-  margin-bottom: 12px;
-  font-size: 24px;
+  margin-bottom: 24px;
+  font-size: 22px;
+  letter-spacing: -0.4px;
   font-weight: 600;
 }

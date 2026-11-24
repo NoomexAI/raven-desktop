@@ -139,7 +139,7 @@
 
 .title-bar__menu button:hover {
   color: color-mix(in srgb, var(--color-text) 100%, transparent);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .title-bar__panels {
@@ -167,9 +167,9 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: color-mix(in srgb, var(--color-text) 65%, var(--color-background-soft));
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 
@@ -209,8 +209,24 @@
 }
 
 .navigation-rail .icon-button {
-  width: 36px;
-  height: 36px;
+  position: relative;
+  width: 40px;
+  height: 40px;
+}
+
+.navigation-rail .icon-button[aria-pressed='true'] {
+  color: var(--color-resize-highlight);
+  background: color-mix(in srgb, var(--color-resize-highlight) 12%, transparent);
+}
+
+.navigation-rail .icon-button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  width: 2px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--color-resize-highlight);
 }
 
 .navigation-rail__bottom {
@@ -245,6 +261,9 @@
 
 .side-panel--right .side-panel__content {
   inset-inline-start: 0;
+}
+.side-panel--right {
+  --panel-visible-width: min(var(--panel-width), 50cqw);
 }
 
 .workbench:has(> .panel-resize-handle:is(:active, :focus-visible)) > .side-panel {
@@ -379,4 +398,36 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.status-bar__profile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 28px;
+  max-width: 160px;
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.status-bar__profile svg {
+  flex: none;
+}
+.status-bar__profile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-bar__profile:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+.status-bar__profile + .status-bar__history {
+  margin-inline-start: 8px;
 }

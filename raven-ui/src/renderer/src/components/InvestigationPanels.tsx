@@ -5,6 +5,7 @@ import { ResourcePanel } from './ResourcePanel'
 import { ConversationScope } from './ConversationScope'
 import { ConversationCard, KnowledgeCard } from './InvestigationCards'
 import { formatResourceDate } from './resourceDate'
+import { ConversationDetails } from './ConversationDetails'
 import './resource-panel.css'
 
 const recentPageSize = 20
@@ -13,6 +14,7 @@ export function ConversationsPanel({
   refreshKey,
   connected,
   activeConversationId,
+  lastConversationId,
   onOpen,
   onUpdate,
   onDelete
@@ -20,6 +22,7 @@ export function ConversationsPanel({
   refreshKey?: string
   connected: boolean
   activeConversationId?: string
+  lastConversationId?: string
   onOpen: (conversation: Conversation) => void
   onUpdate: (conversation: Conversation) => void
   onDelete: (id: string) => void
@@ -61,6 +64,15 @@ export function ConversationsPanel({
         title: item.title || 'Untitled conversation',
         createdAt: `${formatResourceDate(item.created_at)} ${item.created_at}`
       })}
+      renderOverview={(items) => (
+        <ConversationDetails
+          refreshKey={refreshKey}
+          conversation={items.find((item) => item.conversation_id === activeConversationId)}
+          recent={items.find((item) => item.conversation_id === lastConversationId) ?? items[0]}
+          connected={connected}
+          onResume={onOpen}
+        />
+      )}
       renderList={({ items, searchTerms, replaceItem, removeItem }) => (
         <>
           {[true, false].map((pinned) => {

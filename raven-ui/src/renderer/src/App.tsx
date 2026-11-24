@@ -24,6 +24,7 @@ import { ViewerContext } from './workspace/viewer-context'
 import { ViewerPage } from './components/ViewerPage'
 import { useConversationAccess } from './backend/useConversationAccess'
 import { ProfilesPage } from './components/ProfilesPage'
+import { ActiveProfile } from './components/ActiveProfile'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
 const navigationItems = [
@@ -37,7 +38,7 @@ const navigationItems = [
 const navigationIcons: Record<(typeof navigationItems)[number], string> = {
   Profiles: 'M13 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M4 17v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2',
   Library: 'M3 4h3v12H3z M8.5 4h3v12h-3z M13.5 5l2.7-.8 3 11.2-2.7.8z',
-  Tools: 'M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z',
+  Tools: 'M12 3a5 5 0 0 0-5.8 6.3l-3.9 3.9a2.1 2.1 0 0 0 3 3l3.9-3.9A5 5 0 0 0 16.7 6L13 9l-3-3z',
   Conversations:
     'M4 4h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8l-4 3v-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M6.5 8h7 M6.5 11h5',
   Settings: 'M3 5h14 M3 10h14 M3 15h14 M7 3v4 M13 8v4 M8 13v4',
@@ -45,10 +46,12 @@ const navigationIcons: Record<(typeof navigationItems)[number], string> = {
 }
 const panelMinWidth = 170
 const panelMaxWidth = 440
+const rightPanelMaxWidth = 640
+const rightPanelMaxWidthRatio = 0.5
 const panelDefaultWidthRatio = 0.24
 const leftPanelInitialWidth = 264
 const panelMaxWidthRatio = 0.38
-const navigationRailWidth = 48
+const navigationRailWidth = 52
 const panelDividerWidth = 1
 const panelResizeStep = 16
 
@@ -196,7 +199,11 @@ function App(): React.JSX.Element {
     windowWidth * panelMaxWidthRatio
   )
   const leftPanelWidth = Math.min(leftPanelOverride ?? leftPanelInitialWidth, maxPanelWidth)
-  const rightPanelWidth = Math.min(rightPanelOverride ?? defaultPanelWidth, maxPanelWidth)
+  const maxRightPanelWidth = Math.min(
+    Math.max(rightPanelMaxWidth, defaultPanelWidth),
+    windowWidth * rightPanelMaxWidthRatio
+  )
+  const rightPanelWidth = Math.min(rightPanelOverride ?? defaultPanelWidth, maxRightPanelWidth)
 
   useEffect(() => {
     const updateWidth = (): void => setWindowWidth(window.innerWidth)
@@ -308,8 +315,8 @@ function App(): React.JSX.Element {
             >
               <svg
                 viewBox="0 0 20 20"
-                width="20"
-                height="20"
+                width="22"
+                height="22"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.4"
@@ -350,6 +357,7 @@ function App(): React.JSX.Element {
             <div className="side-panel__content">
               {activeView === 'Conversations' && (
                 <ConversationsPanel
+                  lastConversationId={workspace.lastConversationId}
                   refreshKey={completedAgents}
                   connected={backend.state === 'connected'}
                   activeConversationId={
@@ -482,7 +490,7 @@ function App(): React.JSX.Element {
             <PanelResizeHandle
               side="right"
               width={rightPanelWidth}
-              maxWidth={maxPanelWidth}
+              maxWidth={maxRightPanelWidth}
               onResize={setRightPanelWidth}
             />
           )}
@@ -612,6 +620,7 @@ function App(): React.JSX.Element {
             <span data-tooltip={backend.message}>Backend unavailable. {backend.message}</span>
           )}
         </div>
+        <ActiveProfile onClick={() => setActiveView('Profiles')} />
         <StatusHistory
           sidebarWidth={navigationRailWidth + leftPanelInitialWidth + panelDividerWidth}
         />

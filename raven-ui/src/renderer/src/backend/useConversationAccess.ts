@@ -3,7 +3,8 @@ import type { ConversationAccessState } from '../../../shared/conversation-acces
 
 export function useConversationAccess(
   ids: string[],
-  connected: boolean
+  connected: boolean,
+  refreshKey?: string | number
 ): Map<string, ConversationAccessState> {
   const [states, setStates] = useState(new Map<string, ConversationAccessState>())
   const idsKey = JSON.stringify([...new Set(ids)].sort())
@@ -36,6 +37,6 @@ export function useConversationAccess(
       window.removeEventListener('focus', refresh)
       window.clearInterval(interval)
     }
-  }, [idsKey, connected])
+  }, [idsKey, connected, refreshKey])
   return states
 }

@@ -1,5 +1,5 @@
 .retrieval-page {
-  padding: 24px;
+  padding: var(--space-6);
   min-width: 0;
   font-size: 13px;
 }
@@ -20,7 +20,7 @@
 }
 .retrieval-page fieldset {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   border: 0;
   padding: 0;
@@ -33,7 +33,7 @@
   width: 100%;
   padding: 3px 6px;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
 }
@@ -44,7 +44,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .retrieval-page :is(input, textarea, select, button) {
   font: inherit;
@@ -57,7 +57,7 @@
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: var(--color-background);
 }
 .retrieval-page textarea {
@@ -88,7 +88,7 @@
 .retrieval-page__scope .conversation-scope label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .retrieval-page__scope .conversation-scope > label:not(.conversation-scope__all) {
   display: grid;
@@ -96,14 +96,14 @@
 }
 .retrieval-options__fields {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   padding-block: 12px;
 }
 .retrieval-options__fields label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .retrieval-options__fields :is(input, select) {
   max-width: 220px;
@@ -112,13 +112,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   max-width: none;
 }
 .retrieval-page__actions {
   display: flex;
   justify-content: end;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 12px;
 }
 .retrieval-page__actions button {
@@ -152,12 +152,12 @@
   display: grid;
   flex: 1;
   min-width: 0;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .reconstruction-page__file button {
   padding: 6px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
 }
@@ -210,7 +210,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: var(--retrieval-panel-header-height, 48px);
 }
 .retrieval-disclosure__description {
@@ -224,7 +224,7 @@
 .retrieval-disclosure__header h3 button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 100%;
   padding: 6px 0;
   border: 0;
@@ -255,13 +255,13 @@
   align-items: center;
   margin: 12px 0;
   padding-bottom: 8px;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .retrieval-results label,
 .retrieval-results__selection label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-wrap: anywhere;
 }
 .retrieval-results ul {
@@ -311,7 +311,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .reconstructed-sources__navigation > span {
   margin-right: 8px;
@@ -323,7 +323,7 @@
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
 }

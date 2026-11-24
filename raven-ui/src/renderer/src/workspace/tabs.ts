@@ -8,7 +8,11 @@ export type WorkspaceTab = {
   viewer?: ViewerDocument
   conversation?: Conversation
 }
-export type WorkspaceTabsState = { tabs: WorkspaceTab[]; activeId?: string }
+export type WorkspaceTabsState = {
+  tabs: WorkspaceTab[]
+  activeId?: string
+  lastConversationId?: string
+}
 export type WorkspaceTabsAction =
   | { type: 'open'; tab: WorkspaceTab }
   | { type: 'select'; id: string }
@@ -25,7 +29,8 @@ export function workspaceTabsReducer(
       tabs: state.tabs.some((tab) => tab.id === action.tab.id)
         ? state.tabs.map((tab) => (tab.id === action.tab.id ? action.tab : tab))
         : [...state.tabs, action.tab],
-      activeId: action.tab.id
+      activeId: action.tab.id,
+      lastConversationId: action.tab.conversation?.conversation_id ?? state.lastConversationId
     }
   if (action.type === 'update-conversation')
     return {
@@ -41,8 +46,13 @@ export function workspaceTabsReducer(
       )
     }
   if (action.type === 'select') {
-    return state.tabs.some((tab) => tab.id === action.id)
-      ? { ...state, activeId: action.id }
+    const selected = state.tabs.find((tab) => tab.id === action.id)
+    return selected
+      ? {
+          ...state,
+          activeId: action.id,
+          lastConversationId: selected.conversation?.conversation_id ?? state.lastConversationId
+        }
       : state
   }
   if (action.type === 'move') {
@@ -57,9 +67,13 @@ export function workspaceTabsReducer(
   const index = state.tabs.findIndex((tab) => tab.id === action.id)
   if (index < 0) return state
   const tabs = state.tabs.filter((tab) => tab.id !== action.id)
+  const activeId =
+    state.activeId === action.id ? tabs[Math.min(index, tabs.length - 1)]?.id : state.activeId
   return {
     tabs,
-    activeId:
-      state.activeId === action.id ? tabs[Math.min(index, tabs.length - 1)]?.id : state.activeId
+    activeId,
+    lastConversationId:
+      tabs.find((tab) => tab.id === activeId)?.conversation?.conversation_id ??
+      state.lastConversationId
   }
 }

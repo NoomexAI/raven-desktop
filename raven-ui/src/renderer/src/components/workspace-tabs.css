@@ -10,24 +10,79 @@
 .workspace-tabs__bar {
   display: flex;
   flex: none;
-  min-height: 36px;
+  min-height: 40px;
+  gap: 16px;
+  padding: 6px 8px 0;
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-background-soft);
+  background: var(--color-panel);
+  background-image: linear-gradient(var(--color-border-subtle), var(--color-border-subtle));
+  background-size: 100% 1px;
+  background-position: bottom;
+  background-repeat: no-repeat;
 }
 .workspace-tabs__tab {
+  --tab-fill: color-mix(in srgb, var(--color-text) 5%, var(--color-panel));
+  --tab-corner-edge: var(--tab-fill);
   position: relative;
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  min-width: 130px;
+  min-width: 144px;
   max-width: 240px;
-  border-right: 1px solid var(--color-border);
-  border-top: 2px solid transparent;
+  height: 34px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: var(--color-text-secondary);
 }
 .workspace-tabs__tab[data-active='true'] {
+  --tab-fill: var(--color-background);
+  --tab-corner-edge: var(--color-border-subtle);
   background: var(--color-background);
-  border-top-color: var(--color-resize-highlight);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text);
+}
+.workspace-tabs__tab:is([data-active='true'], :hover) > [role='tab']::before,
+.workspace-tabs__tab:is([data-active='true'], :hover) > [role='tab']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+}
+.workspace-tabs__tab:is([data-active='true'], :hover) > [role='tab']::before {
+  left: -8px;
+  background: radial-gradient(
+    circle at top left,
+    transparent 7px,
+    var(--tab-corner-edge) 7.5px,
+    var(--tab-fill) 8px
+  );
+}
+.workspace-tabs__tab:is([data-active='true'], :hover) > [role='tab']::after {
+  right: -8px;
+  background: radial-gradient(
+    circle at top right,
+    transparent 7px,
+    var(--tab-corner-edge) 7.5px,
+    var(--tab-fill) 8px
+  );
+}
+.workspace-tabs__tab:not([data-active='true']):not(:has(+ [data-active='true'])):not(
+    :last-child
+  )::before {
+  content: '';
+  position: absolute;
+  right: -9px;
+  width: 1px;
+  height: 14px;
+  background: var(--color-border-subtle);
+  pointer-events: none;
+}
+.workspace-tabs__tab:has(+ :hover)::before,
+.workspace-tabs__tab:hover::before {
+  opacity: 0;
 }
 .workspace-tabs button {
   color: inherit;
@@ -40,11 +95,14 @@
   font-size: 12px;
 }
 .workspace-tabs__tab > [role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   touch-action: none;
   user-select: none;
   flex: 1;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 0 10px;
   text-align: left;
   align-self: stretch;
 }
@@ -54,17 +112,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.workspace-tabs__type-icon {
+  flex: none;
+  opacity: 0.65;
+}
+.workspace-tabs__tab[data-active='true'] .workspace-tabs__type-icon {
+  color: var(--color-resize-highlight);
+  opacity: 1;
+}
 .workspace-tabs__close {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   flex: none;
-  margin-right: 4px;
+  margin-right: 6px;
   border-radius: 4px;
 }
 .workspace-tabs__tab:not([data-active='true']):hover {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  background: var(--tab-fill);
 }
 .workspace-tabs__bar .workspace-tabs__close {
   color: var(--color-text);
@@ -100,7 +166,7 @@
   content: '';
   position: absolute;
   z-index: 2;
-  top: -2px;
+  top: 3px;
   bottom: 0;
   width: 3px;
   border-radius: 2px;
@@ -122,10 +188,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border: 1px solid var(--color-border);
-  border-top: 2px solid var(--color-resize-highlight);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--color-background);
   color: var(--color-text);
   font: inherit;

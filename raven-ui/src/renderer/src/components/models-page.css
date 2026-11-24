@@ -132,9 +132,10 @@
 
 .models-page :is(button:not(.model-select__option), input, textarea) {
   min-width: 0;
+  min-height: var(--control-height);
   padding: 6px 8px;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: var(--color-background);
   color: inherit;
   font: inherit;

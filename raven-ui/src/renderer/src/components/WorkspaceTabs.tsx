@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import ravenIcon from '../../../../resources/icon.svg'
 import type { WorkspaceTabsState } from '../workspace/tabs'
 import { useTabDrag } from '../workspace/useTabDrag'
+import { WorkspaceTabIcon } from './WorkspaceTabIcon'
 import './workspace-tabs.css'
 
 export function WorkspaceTabs({
@@ -100,6 +101,7 @@ export function WorkspaceTabs({
                     }
                   }}
                 >
+                  <WorkspaceTabIcon kind={tab.kind} />
                   <span>{tab.title}</span>
                 </button>
                 <button

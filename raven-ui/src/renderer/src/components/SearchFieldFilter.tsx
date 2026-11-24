@@ -5,15 +5,17 @@ const labels = {
   all: 'All',
   title: 'Title',
   summary: 'Summary',
-  createdAt: 'Created At'
+  createdAt: 'Created At',
+  readOnly: 'Read-only'
 } as const
 
 export type SearchFieldFilterValue = keyof typeof labels
-const fields: SearchFieldFilterValue[] = ['all', 'title', 'summary', 'createdAt']
+const fields: SearchFieldFilterValue[] = ['all', 'title', 'summary', 'createdAt', 'readOnly']
 const fieldIcons: Record<SearchFieldFilterValue, string> = {
   all: 'M3 5h14M5.5 10h9M8 15h4',
   title: 'M4.5 5h11M10 5v10M7.5 15h5',
   summary: 'M4 5h12M4 8.5h12M4 12h12M4 15.5h7',
+  readOnly: 'M6 9V6a4 4 0 0 1 8 0v3M5 9h10v8H5zM10 12v2',
   createdAt:
     'M5 5h10a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5ZM7 3.5v3M13 3.5v3M3.5 9h13'
 }
@@ -111,10 +113,12 @@ export function FieldFilterMenu<Value extends string>({
 export function SearchFieldFilter({
   value,
   includeSummary,
+  includeReadOnly = false,
   onChange
 }: {
   value: SearchFieldFilterValue
   includeSummary: boolean
+  includeReadOnly?: boolean
   onChange: (value: SearchFieldFilterValue) => void
 }): React.JSX.Element {
   return (
@@ -123,6 +127,7 @@ export function SearchFieldFilter({
       onChange={onChange}
       options={fields
         .filter((field) => includeSummary || field !== 'summary')
+        .filter((field) => includeReadOnly || field !== 'readOnly')
         .map((field) => ({ value: field, label: labels[field], icon: fieldIcons[field] }))}
     />
   )
