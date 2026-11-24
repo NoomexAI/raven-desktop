@@ -11,8 +11,7 @@ import {
   type SystemSettingsSnapshot
 } from '../../../shared/configuration'
 import { errorMessage } from '../backend/errorMessage'
-import { Tooltip } from './Tooltip'
-import { Chevron } from './Chevron'
+import { ModelSelect } from './ModelSelect'
 import './configuration-page.css'
 
 function SettingsFields({
@@ -36,60 +35,56 @@ function SettingsFields({
             const value = values[name]
             if (value === undefined) return null
             return (
-              <Tooltip
-                key={name}
-                id={`${tooltipPrefix}-${name}`}
-                text={configurationDescriptions[name]}
-              >
-                <label className="configuration-page__row" key={name}>
-                  <span>{configurationLabel(name)}</span>
-                  {typeof value === 'boolean' ? (
-                    <input
-                      type="checkbox"
-                      aria-describedby={`${tooltipPrefix}-${name}`}
-                      checked={value}
-                      onChange={(event) => onChange(name, event.currentTarget.checked)}
-                    />
-                  ) : Array.isArray(value) ? (
-                    <textarea
-                      aria-describedby={`${tooltipPrefix}-${name}`}
-                      rows={3}
-                      value={value.join('\n')}
-                      placeholder="One value per line"
-                      onChange={(event) => onChange(name, event.currentTarget.value.split('\n'))}
-                    />
-                  ) : typeof value === 'number' ? (
-                    <input
-                      type="number"
-                      aria-describedby={`${tooltipPrefix}-${name}`}
-                      required
-                      value={Number.isNaN(value) ? '' : value}
-                      {...configurationBounds(name, values, activeSystem)}
-                      ref={(input) => {
-                        input?.setCustomValidity(
-                          validateConfiguration(values, { field: [name] }, activeSystem) ?? ''
-                        )
-                      }}
-                      onChange={(event) => onChange(name, event.currentTarget.valueAsNumber)}
-                    />
-                  ) : (
-                    <span className="configuration-page__select">
-                      <select
-                        aria-describedby={`${tooltipPrefix}-${name}`}
-                        value={value}
-                        onChange={(event) => onChange(name, event.currentTarget.value)}
-                      >
-                        {['none', 'critical', 'error', 'warning', 'info', 'debug'].map((level) => (
-                          <option key={level} value={level}>
-                            {level === 'none' ? 'None' : level}
-                          </option>
-                        ))}
-                      </select>
-                      <Chevron size={14} />
-                    </span>
-                  )}
-                </label>
-              </Tooltip>
+              <div className="configuration-page__row" key={name}>
+                <span className="configuration-page__field-info">
+                  <span id={`${tooltipPrefix}-${name}-label`}>{configurationLabel(name)}</span>
+                  <small id={`${tooltipPrefix}-${name}`}>{configurationDescriptions[name]}</small>
+                </span>
+                {typeof value === 'boolean' ? (
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="settings-switch"
+                    aria-labelledby={`${tooltipPrefix}-${name}-label`}
+                    aria-describedby={`${tooltipPrefix}-${name}`}
+                    checked={value}
+                    onChange={(event) => onChange(name, event.currentTarget.checked)}
+                  />
+                ) : Array.isArray(value) ? (
+                  <textarea
+                    aria-labelledby={`${tooltipPrefix}-${name}-label`}
+                    aria-describedby={`${tooltipPrefix}-${name}`}
+                    rows={3}
+                    value={value.join('\n')}
+                    placeholder="One value per line"
+                    onChange={(event) => onChange(name, event.currentTarget.value.split('\n'))}
+                  />
+                ) : typeof value === 'number' ? (
+                  <input
+                    type="number"
+                    aria-labelledby={`${tooltipPrefix}-${name}-label`}
+                    aria-describedby={`${tooltipPrefix}-${name}`}
+                    required
+                    value={Number.isNaN(value) ? '' : value}
+                    {...configurationBounds(name, values, activeSystem)}
+                    ref={(input) => {
+                      input?.setCustomValidity(
+                        validateConfiguration(values, { field: [name] }, activeSystem) ?? ''
+                      )
+                    }}
+                    onChange={(event) => onChange(name, event.currentTarget.valueAsNumber)}
+                  />
+                ) : (
+                  <ModelSelect
+                    label={configurationLabel(name)}
+                    value={value}
+                    options={['none', 'critical', 'error', 'warning', 'info', 'debug'].map(
+                      (level) => ({ value: level, label: level[0].toUpperCase() + level.slice(1) })
+                    )}
+                    onChange={(next) => onChange(name, next)}
+                  />
+                )}
+              </div>
             )
           })}
         </section>

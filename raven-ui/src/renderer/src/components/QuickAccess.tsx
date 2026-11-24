@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { QuickAccessRoute, QuickAccessSection } from '../../../shared/backend'
+import { quickAccessSections, defaultQuickAccessSection } from '../../../shared/backend'
 import { useBackendStatus } from '../backend/useBackendStatus'
 import { useModels } from '../backend/useModels'
 import { IngestionPage } from './IngestionPage'
 import { ModelsPage } from './ModelsPage'
 import { ThemesPage } from './ThemesPage'
 import { ConfigurationPage } from './ConfigurationPage'
+import { GeneralPage } from './GeneralPage'
 import './quick-access.css'
 
 const sections = {
+  general: 'General',
   configuration: 'Configuration',
   models: 'Models',
   themes: 'Themes',
@@ -18,7 +21,7 @@ const sections = {
 export function QuickAccess(): React.JSX.Element {
   const connected = useBackendStatus().state === 'connected'
   const configuration = useModels(connected)
-  const [section, setSection] = useState<QuickAccessSection>('models')
+  const [section, setSection] = useState<QuickAccessSection>(defaultQuickAccessSection)
   const [ingestion, setIngestion] = useState<QuickAccessRoute>()
 
   useEffect(() => {
@@ -59,7 +62,7 @@ export function QuickAccess(): React.JSX.Element {
       </header>
       <div className="quick-access__body">
         <nav aria-label="Quick Access sections">
-          {(Object.keys(sections) as QuickAccessSection[]).map((item) => (
+          {quickAccessSections.map((item) => (
             <button
               key={item}
               type="button"
@@ -72,6 +75,9 @@ export function QuickAccess(): React.JSX.Element {
         </nav>
         <main aria-labelledby="quick-access-section">
           <h2 id="quick-access-section">{sections[section]}</h2>
+          <div hidden={section !== 'general'}>
+            <GeneralPage />
+          </div>
           <div hidden={section !== 'configuration'}>
             <ConfigurationPage connected={connected} />
           </div>

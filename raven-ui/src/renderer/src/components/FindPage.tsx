@@ -12,8 +12,14 @@ import { DocumentScope } from './ConversationScope'
 import { FindResults } from './FindResults'
 import './retrieval-page.css'
 import './find-page.css'
+import { useToolState } from '../workspace/tool-state-context'
+import { restoreToolResults } from '../workspace/restore-tool-results'
 
 export function FindPage({ connected }: { connected: boolean }): React.JSX.Element {
+  const { state, update, updateForm } = useToolState()
+  const [savedFind] = useState(state.find)
+  const [query, setQuery] = useState(state.form?.query ?? '')
+  const searched = useRef(false)
   const [results, setResults] = useState<FileHits[]>([])
   const [progress, setProgress] = useState<FindProgress>({ files: 0, sections: 0, matches: 0 })
   const [status, setStatus] = useState('')
@@ -21,6 +27,36 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
   const [running, setRunning] = useState(false)
   const [options, setOptions] = useState<FindOptions>()
   const task = useRef<{ controller: AbortController; close: () => void } | undefined>(undefined)
+  useEffect(() => {
+    if (!connected || !savedFind) return
+    const controller = new AbortController()
+    void restoreToolResults(window.api, { find: savedFind }, controller.signal).then(
+      (result) => {
+        if (controller.signal.aborted || searched.current) return
+        setResults(result.find ?? [])
+        setOptions(savedFind.options)
+        setErrors(result.warnings)
+        setStatus('Saved results loaded from the library.')
+      },
+      (error) => {
+        if (!controller.signal.aborted && !searched.current) setErrors([String(error)])
+      }
+    )
+    return () => controller.abort()
+  }, [connected, savedFind])
+  useEffect(() => {
+    if (searched.current && options)
+      update({
+        find: {
+          options,
+          files: results.map((file) => ({
+            knowledge: file.knowledge,
+            file: file.file,
+            sections: file.hits.map((hit) => hit.sectionId)
+          }))
+        }
+      })
+  }, [results, options, update])
   useEffect(
     () => () => {
       task.current?.controller.abort()
@@ -59,6 +95,7 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
       matchCase: data.has('match-case'),
       wholeWord: data.has('whole-word')
     }
+    searched.current = true
     const controller = new AbortController()
     let matcher: ReturnType<typeof createFindMatcher>
     try {
@@ -133,14 +170,36 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
         <fieldset disabled={running || !connected}>
           <label className="retrieval-page__query">
             Find text
-            <input name="query" type="search" required placeholder="Text to find" />
+            <input
+              name="query"
+              type="search"
+              required
+              placeholder="Text to find"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                updateForm({ query: event.target.value })
+              }}
+            />
           </label>
           <div className="find-page__options">
             <label>
-              <input name="match-case" type="checkbox" /> Match case
+              <input
+                name="match-case"
+                type="checkbox"
+                defaultChecked={state.form?.matchCase ?? false}
+                onChange={(event) => updateForm({ matchCase: event.target.checked })}
+              />{' '}
+              Match case
             </label>
             <label>
-              <input name="whole-word" type="checkbox" /> Whole word
+              <input
+                name="whole-word"
+                type="checkbox"
+                defaultChecked={state.form?.wholeWord ?? false}
+                onChange={(event) => updateForm({ wholeWord: event.target.checked })}
+              />{' '}
+              Whole word
             </label>
           </div>
           <section className="retrieval-page__scope">
@@ -158,7 +217,9 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
           <div>
             <span>{status}</span>
             <small>
-              {progress.files} files · {progress.sections} sections scanned
+              {status === 'Saved results loaded from the library.'
+                ? `${results.length} files · ${results.reduce((total, file) => total + file.hits.length, 0)} sections restored`
+                : `${progress.files} files · ${progress.sections} sections scanned`}
             </small>
           </div>
           {running && (
@@ -181,7 +242,9 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
         !running &&
         !results.length &&
         !errors.length &&
-        status === 'Search finished.' && <p>No matches found.</p>}
+        (status === 'Search finished.' || status === 'Saved results loaded from the library.') && (
+          <p>No matches found.</p>
+        )}
     </div>
   )
 }

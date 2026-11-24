@@ -167,6 +167,7 @@ export function ModelsPage({
             <ModelRoleFields
               key={role}
               role={role}
+              defaultsRevision={revision}
               active={status?.models[role]}
               ollamaModels={
                 catalog.state === 'available'

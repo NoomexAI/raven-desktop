@@ -4,6 +4,7 @@ import type { RetrievalMethod } from '../../../shared/retrieval'
 import { retrievalOptionNames } from '../../../shared/retrieval-input'
 import { errorMessage } from '../backend/errorMessage'
 import { ModelSelect } from './ModelSelect'
+import { useToolState } from '../workspace/tool-state-context'
 
 const definitions: Record<string, { label: string; runtime: string; tooltip: string }> = {
   top_k: {
@@ -44,14 +45,18 @@ const definitions: Record<string, { label: string; runtime: string; tooltip: str
 }
 
 function FullRetrievalOption({ runtime }: { runtime?: RuntimeSettings }): React.JSX.Element {
-  const [value, setValue] = useState('')
+  const { state, updateForm } = useToolState()
+  const [value, setValue] = useState(state.form?.options?.full_retrieval ?? '')
   return (
     <div data-tooltip="Rank across the full scope instead of shortlisting knowledges first.">
       <ModelSelect
         label="Full retrieval"
         name="full_retrieval"
         value={value}
-        onChange={setValue}
+        onChange={(value) => {
+          setValue(value)
+          updateForm({ options: { ...state.form?.options, full_retrieval: value } })
+        }}
         options={[
           {
             value: '',
@@ -72,6 +77,7 @@ export function RetrievalOptions({
   method: RetrievalMethod
   connected: boolean
 }): React.JSX.Element {
+  const { state, updateForm } = useToolState()
   const [runtime, setRuntime] = useState<RuntimeSettings>()
   const [system, setSystem] = useState<ConfigurationValues>()
   const [error, setError] = useState('')
@@ -113,6 +119,10 @@ export function RetrievalOptions({
               <input
                 type="number"
                 name={name}
+                defaultValue={state.form?.options?.[name] ?? ''}
+                onChange={(event) =>
+                  updateForm({ options: { ...state.form?.options, [name]: event.target.value } })
+                }
                 min={name === 'anchor_count' ? 0 : 1}
                 max={
                   name.startsWith('top_k')

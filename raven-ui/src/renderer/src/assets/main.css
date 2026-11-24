@@ -1,4 +1,5 @@
 @import './base.css';
+@import './settings-controls.css';
 
 #root {
   height: 100vh;

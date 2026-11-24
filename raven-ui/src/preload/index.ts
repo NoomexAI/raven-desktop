@@ -8,6 +8,7 @@ import { activityChannels } from '../shared/activities'
 import { agentChannels } from '../shared/agent'
 import { conversationAccessChannels } from '../shared/conversation-access'
 import { profileChannels, type ProfileSnapshot } from '../shared/profiles'
+import { generalChannels } from '../shared/general'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -28,6 +29,11 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  getGeneral: () => invoke(generalChannels.get),
+  updateGeneral: (value) => invoke(generalChannels.update, value),
+  onGeneralChanged: (listener) => subscribe(generalChannels.changed, listener),
+  saveWorkspace: (value) => invoke(generalChannels.saveWorkspace, value),
+  openStorageFolder: (location) => invoke(generalChannels.openFolder, location),
   getProfiles: () => invoke(profileChannels.list),
   createProfile: (name, copyRuntime) => invoke(profileChannels.create, name, copyRuntime),
   switchProfile: (id) => invoke(profileChannels.switch, id),
@@ -83,6 +89,7 @@ const api: BackendApi = {
   getModelStatus: () => invoke(backendChannels.modelStatus),
   listOllamaModels: () => invoke(backendChannels.ollamaModels),
   getOllamaModelCapabilities: (model) => invoke(backendChannels.ollamaCapabilities, model),
+  getOllamaModelDefaults: (model) => invoke(backendChannels.ollamaDefaults, model),
   getLiteLLMCatalog: () => invoke(backendChannels.liteLLMCatalog),
   configureModels: (pair) => invoke(backendChannels.configureModels, pair),
   onStatusChange: (listener) => subscribe(backendChannels.statusChanged, listener),

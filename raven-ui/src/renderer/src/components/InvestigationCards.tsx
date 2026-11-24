@@ -6,6 +6,7 @@ import { ResourceCreationDialog } from './ResourceCreationDialog'
 import { formatResourceDate } from './resourceDate'
 import { SearchHighlight } from './SearchHighlight'
 import type { ResourceSearchTerms } from './ResourcePanel'
+import { useGeneralPreferences } from '../preferences/general-context'
 
 function matchesDate(text: string, terms: readonly string[]): boolean {
   return terms.some((term) => text.toLocaleLowerCase().includes(term))
@@ -84,6 +85,7 @@ export function ConversationCard({
   onUpdate: (conversation: Conversation) => void
   onDelete: () => void
 }): React.JSX.Element {
+  const { preferences } = useGeneralPreferences()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
@@ -131,7 +133,7 @@ export function ConversationCard({
   }
 
   function removeConversation(): void {
-    if (!window.confirm(`Delete “${title}”?`)) return
+    if (preferences.confirmDeletion && !window.confirm(`Delete “${title}”?`)) return
     void save(async () => {
       await window.api.deleteConversation(conversation.conversation_id)
       onDelete()
@@ -364,6 +366,7 @@ export function KnowledgeCard({
   onUpdate: (knowledge: Knowledge) => void
   onDelete: () => void
 }): React.JSX.Element {
+  const { preferences } = useGeneralPreferences()
   const detailsId = useId()
   const [fileRevision, setFileRevision] = useState(0)
   const [removing, setRemoving] = useState(false)
@@ -388,6 +391,7 @@ export function KnowledgeCard({
 
   async function deleteKnowledge(): Promise<void> {
     if (
+      preferences.confirmDeletion &&
       !window.confirm(
         `Delete “${knowledge.name}” and its ingested files? Conversations referencing it will lose access to this source.`
       )

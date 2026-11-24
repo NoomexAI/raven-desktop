@@ -1,0 +1,74 @@
+.general-page {
+  display: grid;
+  gap: 36px;
+  font-size: 13px;
+}
+.general-page h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.general-page__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 12px;
+}
+.general-page__row > :first-child {
+  min-width: 0;
+}
+.general-page__row :is(p, small) {
+  display: block;
+  margin-top: 4px;
+  max-width: 520px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.general-page__select {
+  width: min(320px, 45%);
+  flex: none;
+}
+.general-page__select .model-select__label {
+  display: none;
+}
+.general-page__select .model-select__trigger {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.general-page__select .model-select__trigger:hover {
+  background: var(--color-hover);
+}
+.general-page__path {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.general-page__open {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.general-page__open:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+.general-page__error {
+  color: light-dark(#a32626, #ff9999);
+}

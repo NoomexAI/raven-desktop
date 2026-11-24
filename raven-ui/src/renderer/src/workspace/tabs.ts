@@ -1,7 +1,9 @@
 import type { Conversation } from '../../../shared/backend'
 import type { ViewerDocument } from './viewer'
+import type { ToolTabState } from '../../../shared/tool-state'
 
 export type WorkspaceTab = {
+  toolState?: ToolTabState
   id: string
   title: string
   kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'viewer'
@@ -14,6 +16,8 @@ export type WorkspaceTabsState = {
   lastConversationId?: string
 }
 export type WorkspaceTabsAction =
+  | { type: 'tool-state'; id: string; patch: Partial<ToolTabState> }
+  | { type: 'restore'; state: WorkspaceTabsState }
   | { type: 'open'; tab: WorkspaceTab }
   | { type: 'select'; id: string }
   | { type: 'update-conversation'; conversation: Conversation }
@@ -24,6 +28,30 @@ export function workspaceTabsReducer(
   state: WorkspaceTabsState,
   action: WorkspaceTabsAction
 ): WorkspaceTabsState {
+  if (action.type === 'tool-state') {
+    const previous = state.tabs.find((tab) => tab.id === action.id)?.toolState ?? {}
+    if (
+      Object.entries(action.patch).every(
+        ([key, value]) =>
+          JSON.stringify(previous[key as keyof ToolTabState]) === JSON.stringify(value)
+      )
+    )
+      return state
+    return {
+      ...state,
+      tabs: state.tabs.map((tab) =>
+        tab.id === action.id ? { ...tab, toolState: { ...tab.toolState, ...action.patch } } : tab
+      )
+    }
+  }
+  if (action.type === 'restore')
+    return state.tabs.length
+      ? state
+      : {
+          ...action.state,
+          lastConversationId: action.state.tabs.find((tab) => tab.id === action.state.activeId)
+            ?.conversation?.conversation_id
+        }
   if (action.type === 'open')
     return {
       tabs: state.tabs.some((tab) => tab.id === action.tab.id)

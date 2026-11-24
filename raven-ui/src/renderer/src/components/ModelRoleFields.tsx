@@ -1,7 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { LiteLLMCatalog, ModelPair, ModelStatus } from '../../../shared/backend'
 import { liteLLMOptions, ollamaOptions } from '../../../shared/modelOptions'
 import { ModelSelect } from './ModelSelect'
+import { modelOptionDescriptions } from './model-field-descriptions'
+import { ollamaDefaultPlaceholder, type OllamaModelDefaults } from '../../../shared/model-defaults'
+
+function FieldInfo({
+  title,
+  description
+}: {
+  title: string
+  description: string
+}): React.JSX.Element {
+  return (
+    <span className="model-field-info">
+      <span>{title}</span>
+      <small>{description}</small>
+    </span>
+  )
+}
 
 type Source = 'ollama' | 'litellm'
 type Credential = 'environment' | 'session'
@@ -27,12 +44,14 @@ export function ModelRoleFields({
   active,
   ollamaModels,
   liteLLMModels,
+  defaultsRevision = 0,
   disabled
 }: {
   role: keyof ModelPair
   active?: ModelStatus['models'][keyof ModelPair]
   ollamaModels: string[]
   liteLLMModels?: LiteLLMCatalog[keyof ModelPair]
+  defaultsRevision?: number
   disabled: boolean
 }): React.JSX.Element {
   const [sourceChoice, setSourceChoice] = useState<Source>()
@@ -46,6 +65,21 @@ export function ModelRoleFields({
   const isActiveOllama = active?.provider === 'ollama'
   const source = sourceChoice ?? (active && !isActiveOllama ? 'litellm' : 'ollama')
   const ollamaModel = ollamaChoice ?? (isActiveOllama ? active.model : '')
+  const [inspected, setInspected] = useState<{ model: string; defaults: OllamaModelDefaults }>()
+  useEffect(() => {
+    if (source !== 'ollama' || !ollamaModel) return
+    let current = true
+    void window.api.getOllamaModelDefaults(ollamaModel).then(
+      (defaults) => {
+        if (current) setInspected({ model: ollamaModel, defaults })
+      },
+      () => undefined
+    )
+    return () => {
+      current = false
+    }
+  }, [source, ollamaModel, defaultsRevision])
+  const defaults = inspected?.model === ollamaModel ? inspected.defaults : undefined
   const cloudModel = cloudChoice ?? (active && !isActiveOllama ? active.model : '')
   const provider = providerChoice ?? (active && !isActiveOllama ? active.provider : '')
   const field = (name: string): string => `${role}.${name}`
@@ -65,6 +99,7 @@ export function ModelRoleFields({
       <legend>{role === 'llm' ? 'Language model' : 'Embedding model'}</legend>
       <ModelSelect<Source>
         label="Provider"
+        description="Choose Ollama for local models or LiteLLM for a supported provider."
         name={field('source')}
         value={source}
         options={sources}
@@ -73,6 +108,11 @@ export function ModelRoleFields({
       {source === 'ollama' ? (
         <ModelSelect
           label="Model"
+          description={
+            role === 'llm'
+              ? 'Choose an installed language model for the agent and model-based retrieval.'
+              : 'Choose an installed embedding model for indexing and similarity search.'
+          }
           name={field('model')}
           value={ollamaModel}
           placeholder="Choose an installed model"
@@ -85,6 +125,7 @@ export function ModelRoleFields({
             {providers.length > 0 && (
               <ModelSelect
                 label="LiteLLM provider"
+                description="Select the service that will handle model requests."
                 name={manualProvider ? undefined : field('provider')}
                 value={manualProvider ? custom : provider}
                 placeholder="Choose a provider"
@@ -103,7 +144,10 @@ export function ModelRoleFields({
             )}
             {manualProvider && (
               <label>
-                {providers.length ? 'Custom provider ID' : 'LiteLLM provider'}
+                <FieldInfo
+                  title={providers.length ? 'Custom provider ID' : 'LiteLLM provider'}
+                  description="Enter the provider identifier recognized by LiteLLM."
+                />
                 <input
                   name={field('provider')}
                   required
@@ -117,6 +161,11 @@ export function ModelRoleFields({
             {!manualProvider && provider && (
               <ModelSelect
                 label="Model"
+                description={
+                  role === 'llm'
+                    ? 'Choose the language model used by this provider.'
+                    : 'Choose the embedding model used by this provider.'
+                }
                 name={manualModel ? undefined : field('model')}
                 value={manualModel ? custom : cloudModel}
                 placeholder="Choose a model"
@@ -136,7 +185,10 @@ export function ModelRoleFields({
             )}
             {manualModel && (
               <label>
-                {manualProvider ? 'Model' : 'Custom model ID'}
+                <FieldInfo
+                  title={manualProvider ? 'Model' : 'Custom model ID'}
+                  description="Enter the model identifier accepted by the selected provider."
+                />
                 <input
                   name={field('model')}
                   required
@@ -149,13 +201,17 @@ export function ModelRoleFields({
           <div className="model-role__group">
             <ModelSelect<Credential>
               label="Credentials"
+              description="Choose how Raven obtains the provider’s API key."
               value={credential}
               options={credentials}
               onChange={setCredential}
             />
             {credential === 'environment' ? (
               <label>
-                API key reference
+                <FieldInfo
+                  title="API key reference"
+                  description="Name of an environment variable containing your API key."
+                />
                 <input
                   name={field('ref')}
                   pattern="[A-Za-z_][A-Za-z0-9_]*"
@@ -165,7 +221,10 @@ export function ModelRoleFields({
               </label>
             ) : (
               <label>
-                API key
+                <FieldInfo
+                  title="API key"
+                  description="Provide a key for this session. It is not saved in app preferences."
+                />
                 <input name={field('key')} type="password" required autoComplete="off" />
               </label>
             )}
@@ -177,14 +236,22 @@ export function ModelRoleFields({
         {(source === 'ollama' ? ollamaOptions : liteLLMOptions)[role].map(
           ({ name, label, min, max, step, placeholder }) => (
             <label key={name}>
-              {label}
+              <FieldInfo
+                title={label}
+                description={
+                  modelOptionDescriptions[name] ??
+                  'Leave blank to use the provider or model default.'
+                }
+              />
               <input
                 name={field(name)}
                 type="number"
                 min={min}
                 max={max}
                 step={step}
-                placeholder={placeholder}
+                placeholder={
+                  source === 'ollama' ? ollamaDefaultPlaceholder(name, role, defaults) : placeholder
+                }
               />
             </label>
           )
@@ -193,21 +260,48 @@ export function ModelRoleFields({
           <>
             <ModelSelect
               label="Memory mapping"
+              description="Control whether Ollama loads model weights using memory mapping."
               name={field('use_mmap')}
               value={memoryMapping}
-              options={memoryMappingChoices}
+              options={memoryMappingChoices.map((choice) =>
+                choice.value === ''
+                  ? {
+                      ...choice,
+                      label:
+                        typeof defaults?.parameters.use_mmap === 'boolean'
+                          ? `Model default (${defaults.parameters.use_mmap ? 'enabled' : 'disabled'})`
+                          : defaults
+                            ? 'Automatic (Ollama)'
+                            : choice.label
+                    }
+                  : choice
+              )}
               onChange={setMemoryMapping}
             />
             {role === 'llm' && (
               <label>
-                Stop sequences
-                <textarea name={field('stop')} rows={3} placeholder="One sequence per line" />
+                <FieldInfo
+                  title="Stop sequences"
+                  description="Stop generation when one of these sequences appears. Enter one per line."
+                />
+                <textarea
+                  name={field('stop')}
+                  rows={3}
+                  placeholder={
+                    Array.isArray(defaults?.parameters.stop) && defaults.parameters.stop.length
+                      ? `Model default:\n${defaults.parameters.stop.join('\n')}`
+                      : 'One sequence per line'
+                  }
+                />
               </label>
             )}
           </>
         ) : (
           <label>
-            API base URL
+            <FieldInfo
+              title="API base URL"
+              description="Override the provider endpoint, or leave blank to use its default."
+            />
             <input
               name={field('api_base')}
               type="url"

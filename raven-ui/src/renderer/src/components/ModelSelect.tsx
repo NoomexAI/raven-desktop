@@ -3,6 +3,7 @@ import { Chevron } from './Chevron'
 
 export function ModelSelect<T extends string>({
   label,
+  description,
   name,
   value,
   options,
@@ -11,6 +12,7 @@ export function ModelSelect<T extends string>({
   onChange
 }: {
   label: string
+  description?: string
   name?: string
   value: T
   options: readonly { value: T; label: string }[]
@@ -53,8 +55,9 @@ export function ModelSelect<T extends string>({
 
   return (
     <div className="model-select">
-      <span className="model-select__label" id={`${id}-label`}>
-        {label}
+      <span className="model-select__label">
+        <span id={`${id}-label`}>{label}</span>
+        {description && <small id={`${id}-description`}>{description}</small>}
       </span>
       {name && <input type="hidden" name={name} value={value} />}
       <button
@@ -64,6 +67,7 @@ export function ModelSelect<T extends string>({
         ref={trigger}
         data-picker-for={name}
         aria-labelledby={`${id}-label ${id}-value`}
+        aria-describedby={description ? `${id}-description` : undefined}
         aria-controls={`${id}-menu`}
         aria-expanded={open}
         popoverTarget={`${id}-menu`}

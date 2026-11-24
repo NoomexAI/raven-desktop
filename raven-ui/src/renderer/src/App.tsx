@@ -25,6 +25,9 @@ import { ViewerPage } from './components/ViewerPage'
 import { useConversationAccess } from './backend/useConversationAccess'
 import { ProfilesPage } from './components/ProfilesPage'
 import { ActiveProfile } from './components/ActiveProfile'
+import { useGeneralPreferences } from './preferences/general-context'
+import { useWorkspacePreferences } from './workspace/useWorkspacePreferences'
+import { ToolStateProvider } from './workspace/ToolStateProvider'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
 const navigationItems = [
@@ -144,6 +147,7 @@ function StatusActivityIcon(): React.JSX.Element {
 }
 
 function App(): React.JSX.Element {
+  const { preferences } = useGeneralPreferences()
   const backend = useBackendStatus()
   const models = useModels(backend.state === 'connected')
   const ingestionQueue = useIngestionQueue()
@@ -175,9 +179,16 @@ function App(): React.JSX.Element {
   const [windowWidth, setWindowWidth] = useState(() => window.innerWidth)
   const [leftPanelOverride, setLeftPanelWidth] = useState<number>()
   const [rightPanelOverride, setRightPanelWidth] = useState<number>()
-  const [activeView, setActiveView] = useState<(typeof navigationItems)[number]>(navigationItems[0])
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>('Models')
+  const [activeView, setActiveView] = useState<(typeof navigationItems)[number]>(
+    preferences.startupPage
+  )
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('General')
   const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
+  const workspaceError = useWorkspacePreferences(
+    workspace,
+    dispatchWorkspace,
+    backend.state === 'connected'
+  )
   const activeConversation = workspace.tabs.find(
     (tab) => tab.id === workspace.activeId
   )?.conversation
@@ -252,6 +263,7 @@ function App(): React.JSX.Element {
             commands={
               new Map([
                 ['/qaccess', () => void window.api.openQuickAccess()],
+                ['/general', () => void window.api.openQuickAccess('general')],
                 ['/models', () => void window.api.openQuickAccess('models')],
                 ['/ingest', () => void window.api.openQuickAccess('ingestion')],
                 ['/themes', () => void window.api.openQuickAccess('themes')]
@@ -307,6 +319,7 @@ function App(): React.JSX.Element {
               aria-pressed={activeView === item && (isFullPage || leftPanelOpen)}
               data-tooltip={item}
               onClick={() => {
+                if (item === 'Settings') setSettingsSection('General')
                 setActiveView(item)
                 if (item === 'Conversations' || item === 'Tools' || item === 'Library') {
                   setLeftPanelOpen((open) => item !== activeView || !open)
@@ -435,55 +448,62 @@ function App(): React.JSX.Element {
                 dispatchWorkspace({ type: 'move', id, targetId, side })
               }
             >
-              {(id) =>
-                workspace.tabs.find((tab) => tab.id === id)?.viewer ? (
-                  <ViewerPage document={workspace.tabs.find((tab) => tab.id === id)!.viewer!} />
-                ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
-                  <RetrievalPage
-                    tabId={id}
-                    connected={backend.state === 'connected'}
-                    workspace={retrievalWorkspaces.get(id)}
-                  />
-                ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'find' ? (
-                  <FindPage connected={backend.state === 'connected'} />
-                ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'reconstruction' ? (
-                  <ReconstructionPage
-                    tabId={id}
-                    connected={backend.state === 'connected'}
-                    workspace={retrievalWorkspaces.get(id)}
-                  />
-                ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
-                  <ActivityNotebook
-                    access={conversationAccess.get(
-                      workspace.tabs.find((tab) => tab.id === id)!.conversation!.conversation_id
-                    )}
-                    agentRevision={agentRuns
-                      .filter(
-                        (run) =>
-                          run.conversationId ===
-                          workspace.tabs.find((tab) => tab.id === id)?.conversation?.conversation_id
-                      )
-                      .map((run) => `${run.id}:${run.status}`)
-                      .join(',')}
-                    agentBusy={
-                      pendingAgentSubmissions.has(
+              {(id) => (
+                <ToolStateProvider
+                  state={workspace.tabs.find((tab) => tab.id === id)?.toolState}
+                  tabId={id}
+                  dispatch={dispatchWorkspace}
+                >
+                  {workspace.tabs.find((tab) => tab.id === id)?.viewer ? (
+                    <ViewerPage document={workspace.tabs.find((tab) => tab.id === id)!.viewer!} />
+                  ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
+                    <RetrievalPage
+                      tabId={id}
+                      connected={backend.state === 'connected'}
+                      workspace={retrievalWorkspaces.get(id)}
+                    />
+                  ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'find' ? (
+                    <FindPage connected={backend.state === 'connected'} />
+                  ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'reconstruction' ? (
+                    <ReconstructionPage
+                      tabId={id}
+                      connected={backend.state === 'connected'}
+                      workspace={retrievalWorkspaces.get(id)}
+                    />
+                  ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
+                    <ActivityNotebook
+                      access={conversationAccess.get(
                         workspace.tabs.find((tab) => tab.id === id)!.conversation!.conversation_id
-                      ) ||
-                      agentRuns.some(
-                        (run) =>
-                          run.conversationId ===
+                      )}
+                      agentRevision={agentRuns
+                        .filter(
+                          (run) =>
+                            run.conversationId ===
                             workspace.tabs.find((tab) => tab.id === id)?.conversation
-                              ?.conversation_id && taskIsActive(run)
-                      )
-                    }
-                    conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
-                    connected={backend.state === 'connected'}
-                    runs={activityRuns}
-                  />
-                ) : (
-                  <NavigationBrowser connected={backend.state === 'connected'} />
-                )
-              }
+                              ?.conversation_id
+                        )
+                        .map((run) => `${run.id}:${run.status}`)
+                        .join(',')}
+                      agentBusy={
+                        pendingAgentSubmissions.has(
+                          workspace.tabs.find((tab) => tab.id === id)!.conversation!.conversation_id
+                        ) ||
+                        agentRuns.some(
+                          (run) =>
+                            run.conversationId ===
+                              workspace.tabs.find((tab) => tab.id === id)?.conversation
+                                ?.conversation_id && taskIsActive(run)
+                        )
+                      }
+                      conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
+                      connected={backend.state === 'connected'}
+                      runs={activityRuns}
+                    />
+                  ) : (
+                    <NavigationBrowser connected={backend.state === 'connected'} />
+                  )}
+                </ToolStateProvider>
+              )}
             </WorkspaceTabs>
           </ViewerContext.Provider>
           {!isFullPage && rightPanelOpen && (
@@ -542,6 +562,9 @@ function App(): React.JSX.Element {
       </div>
       <footer className="status-bar">
         <div className="status-bar__statuses" role="status" aria-label="Application status">
+          {workspaceError && (
+            <span data-tooltip={workspaceError}>Workspace preferences unavailable</span>
+          )}
           {backend.state === 'starting' && (
             <div className="status-bar__item">
               <StatusActivityIcon />

@@ -6,11 +6,17 @@ import icon from '../../build/icon.png?asset'
 import { RavenProcess } from './backend/process'
 import { registerBackendIpc } from './backend/ipc'
 import { createStatusHistory } from './backend/status-history'
-import { backendChannels, type QuickAccessRoute, type QuickAccessSection } from '../shared/backend'
+import {
+  backendChannels,
+  defaultQuickAccessSection,
+  type QuickAccessRoute,
+  type QuickAccessSection
+} from '../shared/backend'
 import { configureDevelopmentPaths } from './development-paths'
 import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
 import { createProfiles } from './profiles'
+import { createGeneralStore, registerGeneralIpc } from './general'
 
 const projectRoot = join(app.getAppPath(), '..')
 if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
@@ -43,7 +49,7 @@ const appearance = createAppearancePreferences((settings) => {
   }
 })
 let quickAccessWindow: BrowserWindow | undefined
-let quickAccessRoute: QuickAccessRoute = { section: 'models', revision: 0 }
+let quickAccessRoute: QuickAccessRoute = { section: defaultQuickAccessSection, revision: 0 }
 
 function getMainWindow(): BrowserWindow | undefined {
   return BrowserWindow.getAllWindows().find((window) => window !== quickAccessWindow)
@@ -57,14 +63,13 @@ function closeQuickAccess(): void {
   if (wasFocused && parent && !parent.isDestroyed()) parent.focus()
 }
 
-function openQuickAccess(section?: QuickAccessSection, knowledge?: string): void {
-  if (section) {
-    quickAccessRoute = { section, knowledge, revision: quickAccessRoute.revision + 1 }
-  }
+function openQuickAccess(
+  section: QuickAccessSection = defaultQuickAccessSection,
+  knowledge?: string
+): void {
+  quickAccessRoute = { section, knowledge, revision: quickAccessRoute.revision + 1 }
   if (quickAccessWindow) {
-    if (section) {
-      quickAccessWindow.webContents.send(backendChannels.quickAccessRouteChanged, quickAccessRoute)
-    }
+    quickAccessWindow.webContents.send(backendChannels.quickAccessRouteChanged, quickAccessRoute)
     if (!quickAccessWindow.webContents.isLoading()) {
       quickAccessWindow.show()
       quickAccessWindow.focus()
@@ -202,6 +207,12 @@ app.whenReady().then(() => {
     'appearence'
   )
   appearance.load(join(appearanceDirectory, 'appearance.json'))
+  registerGeneralIpc(
+    createGeneralStore(join(storageRoot, '.raven', 'preferences')),
+    developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href,
+    profiles.activeId,
+    { home: ravenHome, appearance: appearanceDirectory, logs: join(storageRoot, '.raven', 'logs') }
+  )
   const menu = Menu.getApplicationMenu() ?? new Menu()
   const viewMenu = menu.items.find(
     (item) => item.role === 'viewMenu' || item.label === 'View'
@@ -236,7 +247,10 @@ app.whenReady().then(() => {
       close: closeQuickAccess,
       reset: () => {
         closeQuickAccess()
-        quickAccessRoute = { section: 'models', revision: quickAccessRoute.revision + 1 }
+        quickAccessRoute = {
+          section: defaultQuickAccessSection,
+          revision: quickAccessRoute.revision + 1
+        }
       },
       route: () => quickAccessRoute
     },

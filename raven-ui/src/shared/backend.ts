@@ -29,6 +29,7 @@ export const backendChannels = {
   modelStatus: 'backend:model-status',
   ollamaModels: 'backend:ollama-models',
   ollamaCapabilities: 'backend:ollama-capabilities',
+  ollamaDefaults: 'backend:ollama-defaults',
   liteLLMCatalog: 'backend:litellm-catalog',
   configureModels: 'backend:configure-models',
   openQuickAccess: 'desktop:open-quick-access',
@@ -109,7 +110,15 @@ export type KnowledgeFile = {
 export type KnowledgeFileSelection = { id: string; path: string }
 
 export type QuickAccessTaskSection = 'models' | 'ingestion'
-export type QuickAccessSection = QuickAccessTaskSection | 'themes' | 'configuration'
+export const quickAccessSections = [
+  'general',
+  'configuration',
+  'models',
+  'themes',
+  'ingestion'
+] as const
+export type QuickAccessSection = (typeof quickAccessSections)[number]
+export const defaultQuickAccessSection = quickAccessSections[0]
 export type QuickAccessRoute = { section: QuickAccessSection; knowledge?: string; revision: number }
 export type OperationEvent = {
   id: string
@@ -170,7 +179,14 @@ export function taskIsActive(task?: QuickAccessTask): boolean {
 }
 
 export interface BackendApi
-  extends NavigationApi, RetrievalApi, ActivitiesApi, AgentApi, ConversationAccessApi, ProfilesApi {
+  extends
+    NavigationApi,
+    RetrievalApi,
+    ActivitiesApi,
+    AgentApi,
+    ConversationAccessApi,
+    ProfilesApi,
+    GeneralApi {
   getRuntimeSettings(): Promise<RuntimeSettings>
   updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
   resetRuntimeSettings(revision: number): Promise<RuntimeSettings>
@@ -195,6 +211,7 @@ export interface BackendApi
   getModelStatus(): Promise<ModelStatus>
   listOllamaModels(): Promise<string[]>
   getOllamaModelCapabilities(model: string): Promise<string[]>
+  getOllamaModelDefaults(model: string): Promise<OllamaModelDefaults>
   getLiteLLMCatalog(): Promise<LiteLLMCatalog>
   configureModels(pair: ModelPair): Promise<void>
   openQuickAccess(section?: QuickAccessSection, knowledge?: string): Promise<void>
@@ -224,3 +241,5 @@ export interface BackendApi
   updateKnowledgeSummary(name: string, summary: string): Promise<Knowledge>
   deleteKnowledge(name: string): Promise<void>
 }
+import type { GeneralApi } from './general'
+import type { OllamaModelDefaults } from './model-defaults'

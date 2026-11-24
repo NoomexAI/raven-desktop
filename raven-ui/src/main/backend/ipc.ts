@@ -34,6 +34,7 @@ import { agentChannels } from '../../shared/agent'
 import { createConversationAccess } from './conversation-access'
 import { conversationAccessChannels } from '../../shared/conversation-access'
 import { taskIsActive } from '../../shared/backend'
+import { parseOllamaModelDefaults } from '../../shared/model-defaults'
 import {
   activityChannels,
   activityCursor,
@@ -152,6 +153,7 @@ export function registerBackendIpc(
       section !== 'models' &&
       section !== 'ingestion' &&
       section !== 'themes' &&
+      section !== 'general' &&
       section !== 'configuration'
     ) {
       throw new Error('Unknown Quick Access section.')
@@ -486,6 +488,15 @@ export function registerBackendIpc(
     return Array.isArray(result.capabilities) ? result.capabilities : []
   }
   handle(backendChannels.ollamaCapabilities, ollamaCapabilities)
+  handle(backendChannels.ollamaDefaults, async (model) => {
+    if (typeof model !== 'string' || !model.trim()) throw new Error('Choose an Ollama model.')
+    return parseOllamaModelDefaults(
+      await request<{ parameters?: unknown; model_info?: unknown }>(
+        '/providers/ollama/models/inspect',
+        { method: 'POST', body: { model } }
+      )
+    )
+  })
   handle(backendChannels.configureModels, (pair) =>
     tasks.run('models', async () => {
       if (!pair || typeof pair !== 'object' || !('llm' in pair) || !('embedding' in pair)) {

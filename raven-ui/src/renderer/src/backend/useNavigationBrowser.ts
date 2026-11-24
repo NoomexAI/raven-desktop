@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { recordNavigation, type NavigationHistory } from '../workspace/navigation-history'
 import {
   browseLocationKey,
@@ -9,6 +9,7 @@ import {
 } from '../workspace/navigation-browser'
 import { errorMessage } from './errorMessage'
 import type { NavigationSearch } from '../workspace/navigation-search'
+import { useToolState } from '../workspace/tool-state-context'
 
 type NavigationBrowser = {
   snapshot: BrowseSnapshot
@@ -25,16 +26,46 @@ type NavigationBrowser = {
 }
 
 export function useNavigationBrowser(connected: boolean): NavigationBrowser {
-  const [history, setHistory] = useState<NavigationHistory<BrowseSnapshot>>({
-    entries: [
-      {
-        location: { kind: 'knowledges' },
-        error: '',
-        search: { query: '', field: 'all' }
-      }
-    ],
-    index: 0
-  })
+  const { state, update } = useToolState()
+  const [history, setHistory] = useState<NavigationHistory<BrowseSnapshot>>(() =>
+    state.navigation
+      ? {
+          index: state.navigation.index,
+          entries: state.navigation.entries.map((entry) => ({
+            ...entry,
+            search: entry.search as NavigationSearch,
+            error: ''
+          }))
+        }
+      : {
+          entries: [
+            {
+              location: { kind: 'knowledges' },
+              error: '',
+              search: { query: '', field: 'all' }
+            }
+          ],
+          index: 0
+        }
+  )
+  const savedNavigation = useMemo(
+    () => ({
+      entries: history.entries.map(({ location, search }) => ({ location, search })),
+      index: history.index
+    }),
+    [history]
+  )
+  useEffect(() => {
+    if (JSON.stringify(savedNavigation) !== JSON.stringify(state.navigation)) {
+      const start = Math.max(0, savedNavigation.index - 50)
+      update({
+        navigation: {
+          entries: savedNavigation.entries.slice(start, start + 100),
+          index: savedNavigation.index - start
+        }
+      })
+    }
+  }, [savedNavigation, state.navigation, update])
   const [loadingMore, setLoadingMore] = useState(false)
   const generation = useRef(0)
   const snapshot = history.entries[history.index]

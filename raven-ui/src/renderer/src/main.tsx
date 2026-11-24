@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { QuickAccess } from './components/QuickAccess'
 import { Tooltips } from './components/Tooltip'
+import { GeneralProvider } from './preferences/GeneralProvider'
 import {
   appearanceThemes,
   blendTheme,
@@ -39,10 +40,13 @@ void window.api
     },
     () => undefined
   )
-  .then(() => {
+  .then(async () => {
+    const initial = await window.api.getGeneral().catch(() => undefined)
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
-        {window.location.hash === '#quick-access' ? <QuickAccess /> : <App />}
+        <GeneralProvider initial={initial}>
+          {window.location.hash === '#quick-access' ? <QuickAccess /> : <App />}
+        </GeneralProvider>
         <Tooltips />
       </StrictMode>
     )

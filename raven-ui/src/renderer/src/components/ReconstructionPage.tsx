@@ -7,6 +7,9 @@ import { RetrievalOperationStatus } from './RetrievalOperationStatus'
 import { ReconstructedSources } from './ReconstructedSources'
 import { ActivityResultDisclosure } from './ActivityResultDisclosure'
 import './retrieval-page.css'
+import { useToolState } from '../workspace/tool-state-context'
+import { useRestoredToolResults } from '../backend/useRestoredToolResults'
+import { ToolRestoreNotice } from './ToolRestoreNotice'
 
 export function ReconstructionPage({
   tabId,
@@ -17,18 +20,23 @@ export function ReconstructionPage({
   connected: boolean
   workspace?: RetrievalWorkspace
 }): React.JSX.Element {
-  const [evidence, setEvidence] = useState<ImportedEvidence>()
+  const { state, update } = useToolState()
+  const restored = useRestoredToolResults(connected, workspace)
+  const [evidence, setEvidence] = useState<ImportedEvidence | undefined>(state.evidence)
   const [opening, setOpening] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const operation = workspace?.reconstruction
+  const operation = restored.workspace.reconstruction
   const busy = submitting || taskIsActive(operation)
   async function open(): Promise<void> {
     setOpening(true)
     setError('')
     try {
       const selected = await window.api.openEvidence()
-      if (selected) setEvidence(selected)
+      if (selected) {
+        setEvidence(selected)
+        update({ evidence: selected })
+      }
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -98,9 +106,10 @@ export function ReconstructionPage({
           Reconstruct
         </button>
       </div>
+      <ToolRestoreNotice loading={restored.loading} warnings={restored.warnings} />
       {!connected && <p role="status">Connect to RAVEN to reconstruct sources.</p>}
       {error && <p role="alert">{error}</p>}
-      {operation && (
+      {operation && !operation.id?.startsWith('restored:') && (
         <RetrievalOperationStatus
           operation={operation}
           onCancel={() => {

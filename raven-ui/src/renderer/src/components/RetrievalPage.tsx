@@ -17,6 +17,9 @@ import { RetrievalResults } from './RetrievalResults'
 import { ReconstructedSources } from './ReconstructedSources'
 import { ActivityResultDisclosure } from './ActivityResultDisclosure'
 import './retrieval-page.css'
+import { useToolState } from '../workspace/tool-state-context'
+import { useRestoredToolResults } from '../backend/useRestoredToolResults'
+import { ToolRestoreNotice } from './ToolRestoreNotice'
 
 const descriptions: Record<RetrievalMethod, string> = {
   embedded: 'Search sections by embedding similarity.',
@@ -35,11 +38,13 @@ export function RetrievalPage({
   connected: boolean
   workspace?: RetrievalWorkspace
 }): React.JSX.Element {
-  const [method, setMethod] = useState<RetrievalMethod>('embedded')
-  const [query, setQuery] = useState('')
+  const { state, updateForm } = useToolState()
+  const restored = useRestoredToolResults(connected, workspace)
+  const [method, setMethod] = useState<RetrievalMethod>(state.form?.method ?? 'embedded')
+  const [query, setQuery] = useState(state.form?.query ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const { retrieval, reconstruction } = workspace ?? {}
+  const { retrieval, reconstruction } = restored.workspace
   const busy = submitting || taskIsActive(retrieval) || taskIsActive(reconstruction)
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -97,7 +102,10 @@ export function RetrievalPage({
             options={(Object.entries(retrievalMethods) as [RetrievalMethod, string][]).map(
               ([value, label]) => ({ value, label })
             )}
-            onChange={setMethod}
+            onChange={(method) => {
+              setMethod(method)
+              updateForm({ method })
+            }}
           />
           <p className="retrieval-page__muted">{descriptions[method]}</p>
           <label className="retrieval-page__query">
@@ -107,7 +115,10 @@ export function RetrievalPage({
               maxLength={32768}
               rows={3}
               value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value)
+                updateForm({ query: event.currentTarget.value })
+              }}
               placeholder="What would you like to find in your documents?"
             />
           </label>
@@ -125,7 +136,10 @@ export function RetrievalPage({
       </form>
       {!connected && <p role="status">Connect to RAVEN to run retrieval.</p>}
       {error && <p role="alert">{error}</p>}
-      {retrieval && <OperationStatus operation={retrieval} onCancel={cancel} />}
+      <ToolRestoreNotice loading={restored.loading} warnings={restored.warnings} />
+      {retrieval && !retrieval.id?.startsWith('restored:') && (
+        <OperationStatus operation={retrieval} onCancel={cancel} />
+      )}
       <div className="retrieval-page__outputs">
         {retrieval?.status === 'completed' && retrieval.result && (
           <ActivityResultDisclosure
@@ -143,7 +157,9 @@ export function RetrievalPage({
             />
           </ActivityResultDisclosure>
         )}
-        {reconstruction && <OperationStatus operation={reconstruction} onCancel={cancel} />}
+        {reconstruction && !reconstruction.id?.startsWith('restored:') && (
+          <OperationStatus operation={reconstruction} onCancel={cancel} />
+        )}
         {reconstruction?.status === 'completed' && reconstruction.files && (
           <ActivityResultDisclosure
             kind="reconstruction"

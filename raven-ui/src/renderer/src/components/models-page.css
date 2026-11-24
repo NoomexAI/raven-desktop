@@ -33,8 +33,10 @@
   gap: 36px;
 }
 
-.models-page--rows .model-role {
-  --model-control-width: minmax(0, 320px);
+.models-page--rows .model-role,
+.models-page--rows .model-role[data-source='litellm'] {
+  --model-control-width: min(320px, 45%);
+  gap: 0;
 }
 
 .models-page--rows .model-role > .model-select,
@@ -42,9 +44,10 @@
 .models-page--rows .model-role details > .model-select,
 .models-page--rows .model-role label:not(.model-select label) {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) var(--model-control-width);
+  grid-template-columns: minmax(0, 1fr) var(--model-control-width);
   align-items: center;
   column-gap: 24px;
+  padding-block: 12px;
 }
 
 .models-page--rows .model-select > .model-select__label {
@@ -61,7 +64,34 @@
 }
 
 .models-page--rows .model-role details > .model-select {
-  margin-top: 8px;
+  margin-top: 0;
+}
+.models-page--rows .model-role__group {
+  gap: 0;
+  margin-block: 12px;
+}
+.models-page--rows .model-role details label {
+  margin-top: 0;
+}
+.models-page--rows .model-role summary {
+  margin-block: 12px;
+}
+.models-page--rows .model-role legend {
+  font-size: 15px;
+  margin-bottom: 16px;
+}
+.model-field-info,
+.models-page .model-select__label {
+  min-width: 0;
+}
+.model-field-info small,
+.models-page .model-select__label small {
+  display: block;
+  margin-top: 4px;
+  max-width: 520px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
 }
 
 .model-role {

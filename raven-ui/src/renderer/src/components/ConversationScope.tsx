@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import type { Knowledge, KnowledgeFile, RetrievalSelection } from '../../../shared/backend'
+import { useToolState } from '../workspace/tool-state-context'
 import { errorMessage } from '../backend/errorMessage'
 
 type SelectedSources = Map<string, Map<string, string> | null>
@@ -201,9 +202,32 @@ function ScopeSources({
 }
 
 export function DocumentScope({ connected }: { connected: boolean }): React.JSX.Element {
-  const [all, setAll] = useState(true)
-  const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<SelectedSources>(() => new Map())
+  const { state, updateForm } = useToolState()
+  const [all, setAll] = useState(state.form?.scope?.all ?? true)
+  const [query, setQuery] = useState(state.form?.scope?.query ?? '')
+  const [selected, setSelected] = useState<SelectedSources>(
+    () =>
+      new Map(
+        (state.form?.scope?.selected ?? []).map(([knowledge, files]) => [
+          knowledge,
+          files === null ? null : new Map(files)
+        ])
+      )
+  )
+  const scope = useMemo(
+    () => ({
+      all,
+      query,
+      selected: [...selected].map(([knowledge, files]): [string, [string, string][] | null] => [
+        knowledge,
+        files === null ? null : [...files]
+      ])
+    }),
+    [all, query, selected]
+  )
+  useEffect(() => {
+    if (JSON.stringify(scope) !== JSON.stringify(state.form?.scope)) updateForm({ scope })
+  }, [scope, state.form?.scope, updateForm])
   const selections: RetrievalSelection[] = !all
     ? [...selected].flatMap<RetrievalSelection>(([knowledge_name, files]) =>
         files === null

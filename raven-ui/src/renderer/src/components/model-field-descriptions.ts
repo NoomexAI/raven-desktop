@@ -1,0 +1,23 @@
+export const modelOptionDescriptions: Record<string, string> = {
+  temperature: 'Controls response randomness. Higher values produce more varied output.',
+  max_tokens: 'Limits the number of tokens generated in a response.',
+  num_predict: 'Limits the number of tokens generated in a response.',
+  top_k: 'Limits sampling to the most likely candidate tokens.',
+  top_p: 'Limits sampling to tokens within a cumulative probability threshold.',
+  min_p: 'Filters out tokens with low probability relative to the most likely token.',
+  max_retries: 'Sets the maximum number of attempts for a model request.',
+  timeout: 'How long a model request can wait before timing out.',
+  embed_batch_size: 'Number of texts processed together when creating embeddings.',
+  dimensions: 'Size of the embedding vectors, when supported by the model.',
+  seed: 'Sets the random seed for generation.',
+  num_keep: 'Number of prompt tokens to retain when the context window fills.',
+  repeat_last_n: 'How many previous tokens are checked for repetition.',
+  repeat_penalty: 'Discourages repeating tokens from the recent context.',
+  presence_penalty: 'Discourages tokens that have already appeared.',
+  frequency_penalty: 'Discourages tokens based on how often they have appeared.',
+  num_ctx: 'Maximum context size, measured in tokens.',
+  num_batch: 'Batch size used by Ollama when processing the prompt.',
+  num_thread: 'Number of CPU threads used by Ollama.',
+  num_gpu: 'Number of model layers offloaded to the GPU.',
+  main_gpu: 'Index of the main GPU used by Ollama.'
+}
