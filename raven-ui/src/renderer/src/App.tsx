@@ -28,17 +28,22 @@ import { ActiveProfile } from './components/ActiveProfile'
 import { useGeneralPreferences } from './preferences/general-context'
 import { useWorkspacePreferences } from './workspace/useWorkspacePreferences'
 import { ToolStateProvider } from './workspace/ToolStateProvider'
+import { usePack } from './pack/usePack'
+import { PackPage } from './pack/PackPage'
+import { PackImportDialog } from './pack/PackImportDialog'
 
 const menuLabels = ['File', 'Edit', 'View', 'Help']
 const navigationItems = [
   'Conversations',
   'Tools',
   'Library',
+  'Pack',
   'Profiles',
   'Settings',
   'Help'
 ] as const
 const navigationIcons: Record<(typeof navigationItems)[number], string> = {
+  Pack: 'M3 3.5h14v4H3z M4.5 7.5v8a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-8 M8 10.5h4',
   Profiles: 'M13 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M4 17v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2',
   Library: 'M3 4h3v12H3z M8.5 4h3v12h-3z M13.5 5l2.7-.8 3 11.2-2.7.8z',
   Tools: 'M12 3a5 5 0 0 0-5.8 6.3l-3.9 3.9a2.1 2.1 0 0 0 3 3l3.9-3.9A5 5 0 0 0 16.7 6L13 9l-3-3z',
@@ -149,6 +154,7 @@ function StatusActivityIcon(): React.JSX.Element {
 function App(): React.JSX.Element {
   const { preferences } = useGeneralPreferences()
   const backend = useBackendStatus()
+  const pack = usePack(backend.state === 'connected')
   const models = useModels(backend.state === 'connected')
   const ingestionQueue = useIngestionQueue()
   const retrievalWorkspaces = useRetrievalWorkspaces()
@@ -184,6 +190,7 @@ function App(): React.JSX.Element {
   )
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('General')
   const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
+  useEffect(() => window.api.onPackChanged(() => dispatchWorkspace({ type: 'clear' })), [])
   const workspaceError = useWorkspacePreferences(
     workspace,
     dispatchWorkspace,
@@ -321,7 +328,12 @@ function App(): React.JSX.Element {
               onClick={() => {
                 if (item === 'Settings') setSettingsSection('General')
                 setActiveView(item)
-                if (item === 'Conversations' || item === 'Tools' || item === 'Library') {
+                if (
+                  item === 'Conversations' ||
+                  item === 'Tools' ||
+                  item === 'Library' ||
+                  item === 'Pack'
+                ) {
                   setLeftPanelOpen((open) => item !== activeView || !open)
                 }
               }}
@@ -332,7 +344,7 @@ function App(): React.JSX.Element {
                 height="22"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.4"
+                strokeWidth="1.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
@@ -397,6 +409,18 @@ function App(): React.JSX.Element {
               {activeView === 'Library' && (
                 <LibraryPanel connected={backend.state === 'connected'} />
               )}
+              {activeView === 'Pack' && (
+                <PackPage
+                  model={pack}
+                  compact
+                  onExpand={() =>
+                    dispatchWorkspace({
+                      type: 'open',
+                      tab: { id: 'pack', title: 'Pack', kind: 'pack' }
+                    })
+                  }
+                />
+              )}
               {activeView === 'Tools' && (
                 <ToolsPanel
                   onOpen={openNavigationTool}
@@ -454,7 +478,9 @@ function App(): React.JSX.Element {
                   tabId={id}
                   dispatch={dispatchWorkspace}
                 >
-                  {workspace.tabs.find((tab) => tab.id === id)?.viewer ? (
+                  {workspace.tabs.find((tab) => tab.id === id)?.kind === 'pack' ? (
+                    <PackPage model={pack} />
+                  ) : workspace.tabs.find((tab) => tab.id === id)?.viewer ? (
                     <ViewerPage document={workspace.tabs.find((tab) => tab.id === id)!.viewer!} />
                   ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
                     <RetrievalPage
@@ -648,6 +674,14 @@ function App(): React.JSX.Element {
           sidebarWidth={navigationRailWidth + leftPanelInitialWidth + panelDividerWidth}
         />
       </footer>
+      {pack.preview && pack.catalog && (
+        <PackImportDialog
+          preview={pack.preview}
+          catalog={pack.catalog}
+          onClose={pack.closePreview}
+          onImported={pack.imported}
+        />
+      )}
     </>
   )
 }

@@ -1,0 +1,313 @@
+.pack-page {
+  font-size: 13px;
+  padding: 24px;
+  min-width: 0;
+}
+.pack-page--compact {
+  padding: 0;
+}
+.pack-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pack-header h2 {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.pack-page--compact .pack-header {
+  min-height: var(--panel-header-height);
+  padding: 0 14px;
+}
+.pack-page--compact .pack-header h2 {
+  font-size: 13px;
+}
+.pack-page--compact .pack-header h2 svg {
+  display: none;
+}
+.pack-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 0;
+}
+.pack-page--compact .pack-body {
+  padding: 12px 14px 20px;
+}
+.pack-muted {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+.pack-create-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pack-create-heading h3,
+.pack-preview h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+.pack-page button,
+.pack-import button,
+.pack-import input {
+  font: inherit;
+}
+.pack-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.pack-button:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.pack-button--primary {
+  background: var(--color-resize-highlight);
+  border-color: transparent;
+  color: var(--color-background);
+}
+.pack-button--primary:hover {
+  background: color-mix(in srgb, var(--color-resize-highlight) 85%, var(--color-background));
+}
+.pack-page button:disabled,
+.pack-import button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pack-link,
+.pack-icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--color-resize-highlight);
+  cursor: pointer;
+  padding: 2px 0;
+  text-align: left;
+}
+.pack-icon-button {
+  color: var(--color-text-secondary);
+  padding: 4px;
+  display: flex;
+}
+.pack-group {
+  min-width: 0;
+}
+.pack-branch__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.pack-branch__title {
+  font-weight: 600;
+}
+.pack-branch__count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.pack-branch__children {
+  margin-left: 21px;
+}
+.pack-branch__children > .pack-group {
+  margin-top: 8px;
+}
+.pack-group__list {
+  max-height: 180px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.pack-group__list label {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.pack-group__list label span {
+  overflow-wrap: anywhere;
+}
+.pack-group input,
+.pack-warning input {
+  accent-color: var(--color-resize-highlight);
+  flex: none;
+  margin: 2px 0 0;
+}
+.pack-group .pack-muted {
+  padding: 6px 0 0;
+}
+.pack-import__choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.pack-warning label {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.pack-actions {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+.pack-page--compact .pack-actions .pack-button {
+  width: 100%;
+}
+.pack-note {
+  margin-top: 8px;
+}
+.pack-error {
+  color: var(--color-danger, #dc4545);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pack-message {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--color-resize-highlight);
+}
+.pack-import {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 13px;
+}
+.pack-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: 16px;
+  background: var(--color-background-soft);
+  border-radius: 8px;
+}
+.pack-preview h3 span {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+.pack-preview ul,
+.pack-warning ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  max-height: 140px;
+  overflow: auto;
+}
+.pack-preview li,
+.pack-warning li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.pack-import__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pack-import .model-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pack-import .model-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 260px;
+  max-width: 55%;
+  min-height: var(--control-height);
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+.pack-import .model-select__trigger:hover:enabled {
+  background: var(--color-hover);
+}
+.pack-import .model-select__trigger:is(:focus-visible, [aria-expanded='true']) {
+  outline: 1px solid var(--color-resize-highlight);
+  border-color: var(--color-resize-highlight);
+}
+.pack-import .model-select__menu .model-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pack-import .model-select__option:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: var(--color-hover);
+}
+.pack-import__checkbox {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  font-size: 12px;
+}
+.pack-import__checkbox input {
+  accent-color: var(--color-resize-highlight);
+  flex: none;
+  margin-top: 2px;
+}
+.pack-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pack-name input {
+  width: 260px;
+  max-width: 55%;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  border-radius: var(--radius-control);
+}
+.pack-name input:focus {
+  outline: 1px solid var(--color-resize-highlight);
+  border-color: var(--color-resize-highlight);
+}
+.pack-warning {
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-resize-highlight) 40%, var(--color-border));
+  border-radius: 8px;
+}
+.pack-warning p {
+  font-size: 12px;
+  margin: 8px 0 12px;
+  line-height: 1.6;
+}

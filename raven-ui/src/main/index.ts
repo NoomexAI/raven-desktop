@@ -256,7 +256,8 @@ app.whenReady().then(() => {
     },
     statusHistory,
     appearance,
-    profiles
+    profiles,
+    storageRoot
   )
   const python =
     process.env.RAVEN_PYTHON ??

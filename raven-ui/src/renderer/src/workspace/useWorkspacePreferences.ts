@@ -5,6 +5,7 @@ import type { SavedWorkspace } from '../../../shared/general'
 import { errorMessage } from '../backend/errorMessage'
 
 const titles = {
+  pack: 'Pack',
   navigation: 'Navigate',
   retrieval: 'Retrieve',
   find: 'Find',

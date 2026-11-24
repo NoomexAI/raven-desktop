@@ -12,6 +12,7 @@ import {
   isThemeWeight,
   paletteTokens,
   themeNameKey,
+  type ThemeDraft,
   type Appearance,
   type ThemePalette
 } from '../shared/appearance'
@@ -22,7 +23,16 @@ function copyPalette(colors: ThemePalette): ThemePalette {
   return Object.fromEntries(paletteTokens.map((token) => [token, colors[token]])) as ThemePalette
 }
 
-export function createAppearancePreferences(publish: (settings: Appearance) => void) {
+export function createAppearancePreferences(publish: (settings: Appearance) => void): {
+  load(filePath: string): void
+  get(): Appearance
+  restore(snapshot: Appearance): void
+  importThemes(themes: ThemeDraft[], policy: 'skip' | 'rename' | 'replace'): Appearance
+  setWeight(weight: unknown): Appearance
+  set(value: unknown): Appearance
+  createTheme(value: unknown, overwriteId: unknown): Appearance
+  deleteTheme(id: unknown): Appearance
+} {
   let settings = defaultAppearance
   let path: string
 
@@ -65,6 +75,40 @@ export function createAppearancePreferences(publish: (settings: Appearance) => v
       publish(settings)
     },
     get: (): Appearance => settings,
+    restore(snapshot: Appearance): void {
+      save(snapshot)
+    },
+    importThemes(themes: ThemeDraft[], policy: 'skip' | 'rename' | 'replace'): Appearance {
+      const customThemes = [...settings.customThemes]
+      for (const draft of themes) {
+        if (!isThemeDraft(draft)) throw new Error('Invalid packed theme.')
+        let label = draft.label.trim().normalize('NFC')
+        const key = themeNameKey(label)
+        const existing = customThemes.findIndex((theme) => themeNameKey(theme.label) === key)
+        const reserved = reservedNames.has(key)
+        if ((reserved || existing >= 0) && policy === 'skip') continue
+        // Built-in themes are never replaced, even when replacing custom themes.
+        if (reserved || (existing >= 0 && policy === 'rename')) {
+          let suffix = 2
+          do {
+            label = `${draft.label.trim().slice(0, 52)} (${suffix++})`
+          } while (
+            reservedNames.has(themeNameKey(label)) ||
+            customThemes.some((t) => themeNameKey(t.label) === themeNameKey(label))
+          )
+        }
+        const replace = existing >= 0 && !reserved && policy === 'replace'
+        const theme = {
+          id: replace ? customThemes[existing].id : `custom-${randomUUID()}`,
+          label,
+          light: copyPalette(draft.light),
+          dark: copyPalette(draft.dark)
+        }
+        if (replace) customThemes[existing] = theme
+        else customThemes.push(theme)
+      }
+      return save({ ...settings, customThemes })
+    },
     setWeight(weight: unknown): Appearance {
       if (!isThemeWeight(weight)) throw new Error('Choose a theme weight from 0% to 100%.')
       return weight === settings.weight ? settings : save({ ...settings, weight })

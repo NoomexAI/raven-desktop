@@ -4,9 +4,15 @@ export function ActiveProfile({ onClick }: { onClick: () => void }): React.JSX.E
   const [name, setName] = useState('')
   useEffect(() => {
     let current = true
+    let receivedUpdate = false
+    const unsubscribe = window.api.onProfilesChanged((snapshot) => {
+      receivedUpdate = true
+      if (current)
+        setName(snapshot.profiles.find((profile) => profile.id === snapshot.activeId)?.name ?? '')
+    })
     void window.api.getProfiles().then(
       (snapshot) => {
-        if (current)
+        if (current && !receivedUpdate)
           setName(snapshot.profiles.find((profile) => profile.id === snapshot.activeId)?.name ?? '')
       },
       () => {
@@ -15,6 +21,7 @@ export function ActiveProfile({ onClick }: { onClick: () => void }): React.JSX.E
     )
     return () => {
       current = false
+      unsubscribe()
     }
   }, [])
   if (!name) return null

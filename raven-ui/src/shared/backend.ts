@@ -186,7 +186,8 @@ export interface BackendApi
     AgentApi,
     ConversationAccessApi,
     ProfilesApi,
-    GeneralApi {
+    GeneralApi,
+    PackApi {
   getRuntimeSettings(): Promise<RuntimeSettings>
   updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
   resetRuntimeSettings(revision: number): Promise<RuntimeSettings>
@@ -242,4 +243,5 @@ export interface BackendApi
   deleteKnowledge(name: string): Promise<void>
 }
 import type { GeneralApi } from './general'
+import type { PackApi } from './pack'
 import type { OllamaModelDefaults } from './model-defaults'

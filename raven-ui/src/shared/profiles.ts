@@ -8,10 +8,16 @@ export type ProfileSnapshot = {
 export const profileChannels = {
   list: 'profiles:list',
   create: 'profiles:create',
-  switch: 'profiles:switch'
+  switch: 'profiles:switch',
+  rename: 'profiles:rename',
+  delete: 'profiles:delete',
+  changed: 'profiles:changed'
 } as const
 export interface ProfilesApi {
   getProfiles(): Promise<ProfileSnapshot>
   createProfile(name: string, copyRuntimeSettings: boolean): Promise<ProfileSnapshot>
   switchProfile(id: string): Promise<void>
+  renameProfile(id: string, name: string): Promise<ProfileSnapshot>
+  deleteProfile(id: string): Promise<ProfileSnapshot>
+  onProfilesChanged(listener: (snapshot: ProfileSnapshot) => void): () => void
 }

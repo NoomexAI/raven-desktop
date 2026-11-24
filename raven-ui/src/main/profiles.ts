@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { defaultProfileId, type Profile, type ProfileSnapshot } from '../shared/profiles'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -20,6 +22,8 @@ export function createProfiles(
   snapshot: () => ProfileSnapshot
   create: (name: unknown, copyRuntime: unknown) => ProfileSnapshot
   select: (id: unknown) => void
+  rename: (id: unknown, name: unknown) => ProfileSnapshot
+  remove: (id: unknown, trash: (directory: string) => Promise<void>) => Promise<ProfileSnapshot>
 } {
   let activeId = defaultProfileId
   let profiles: Profile[] = [
@@ -82,24 +86,43 @@ export function createProfiles(
   function snapshot(): ProfileSnapshot {
     return { activeId, profiles: profiles.map((profile) => ({ ...profile })) }
   }
+  function profile(id: unknown): Profile {
+    const entry = profiles.find((entry) => entry.id === id)
+    if (!entry) throw new Error('Choose an existing profile.')
+    return entry
+  }
+  function editable(id: unknown): Profile {
+    const entry = profile(id)
+    if (entry.id === defaultProfileId)
+      throw new Error('The default profile cannot be renamed or deleted.')
+    return entry
+  }
+  function profileName(name: unknown, exceptId?: string): string {
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.trim().length > 80 ||
+      Array.from(name).some((character) => character.charCodeAt(0) < 32)
+    )
+      throw new Error('Enter a profile name between 1 and 80 characters.')
+    const label = name.trim().normalize('NFC')
+    if (
+      profiles.some(
+        (entry) =>
+          entry.id !== exceptId &&
+          entry.name.normalize('NFC').toLocaleLowerCase() === label.toLocaleLowerCase()
+      )
+    )
+      throw new Error('A profile with that name already exists.')
+    return label
+  }
   return {
     activeId: () => activeId,
     snapshot,
     create(name, copyRuntime) {
-      if (
-        typeof name !== 'string' ||
-        !name.trim() ||
-        name.trim().length > 80 ||
-        Array.from(name).some((character) => character.charCodeAt(0) < 32)
-      )
-        throw new Error('Enter a profile name between 1 and 80 characters.')
+      const label = profileName(name)
       if (typeof copyRuntime !== 'boolean')
         throw new Error('Choose whether to copy runtime settings.')
-      const label = name.trim()
-      if (
-        profiles.some((profile) => profile.name.toLocaleLowerCase() === label.toLocaleLowerCase())
-      )
-        throw new Error('A profile with that name already exists.')
       const id = randomUUID()
       const runtimePath = (user: string): string =>
         join(home, user, 'runtime_settings', 'runtime_settings.json')
@@ -128,6 +151,42 @@ export function createProfiles(
       if (typeof id !== 'string' || !profiles.some((profile) => profile.id === id))
         throw new Error('Choose an existing profile.')
       save(profiles, id)
+    },
+    rename(id, name) {
+      const entry = editable(id)
+      const label = profileName(name, entry.id)
+      save(
+        profiles.map((profile) => (profile.id === entry.id ? { ...profile, name: label } : profile))
+      )
+      return snapshot()
+    },
+    async remove(id, trash) {
+      const entry = editable(id)
+      if (entry.id === activeId) throw new Error('Switch away from the profile before deleting it.')
+      // Only one UUID directory directly under the configured home may be removed.
+      const root = resolve(home)
+      const directory = resolve(root, entry.id)
+      if (!uuidPattern.test(entry.id) || relative(root, directory) !== entry.id)
+        throw new Error('Invalid profile directory.')
+      if (existsSync(directory)) {
+        const info = lstatSync(directory)
+        if (
+          !info.isDirectory() ||
+          info.isSymbolicLink() ||
+          relative(realpathSync(root), realpathSync(directory)) !== entry.id
+        )
+          throw new Error('Linked or external profile folders cannot be deleted.')
+      }
+      const previous = profiles
+      // Persist first: if the app exits before trashing, discovery can recover the intact folder.
+      save(profiles.filter((profile) => profile.id !== entry.id))
+      try {
+        if (existsSync(directory)) await trash(directory)
+      } catch (error) {
+        save(previous)
+        throw error
+      }
+      return snapshot()
     }
   }
 }

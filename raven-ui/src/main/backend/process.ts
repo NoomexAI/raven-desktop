@@ -11,7 +11,11 @@ type Connection = { baseUrl: string; token: string }
 export class RavenProcess {
   status: BackendStatus = { state: 'starting' }
   connection?: Connection
-  private readonly requestLifetime = new AbortController()
+  private requestLifetime = new AbortController()
+  private launch?: { python: string; home: string; logs: string }
+  private credentials = new Map<string, string>()
+  private maintenance?: Promise<unknown>
+  private shutdownRequested = false
   private child?: ChildProcessWithoutNullStreams
   private stopping = false
   private credentialReplies = new Map<string, (error?: Error) => void>()
@@ -23,10 +27,17 @@ export class RavenProcess {
   }
 
   start(python: string, home: string, logs: string): void {
-    const env = { ...process.env }
+    this.launch = { python, home, logs }
+    this.stopping = false
+    this.requestLifetime = new AbortController()
+    this.setStatus({ state: 'starting' })
+    const env = { ...process.env, ...Object.fromEntries(this.credentials) }
     // TLS key logging is a debugging feature and may point to an inaccessible system pipe.
     delete env.SSLKEYLOGFILE
-    const child = spawn(python, ['-B', launcher, home, configuration, logs], { env, windowsHide: true })
+    const child = spawn(python, ['-B', launcher, home, configuration, logs], {
+      env,
+      windowsHide: true
+    })
     this.child = child
     child.stdin.on('error', () => {})
     child.stderr.on('data', (chunk: Buffer) => process.stderr.write(chunk))
@@ -91,7 +102,51 @@ export class RavenProcess {
         if (error) finish(new Error('Could not send the API key to RAVEN.'))
       })
     })
+    this.credentials.set(ref, value)
     return ref
+  }
+
+  get storage(): { python: string; home: string; logs: string } {
+    if (!this.launch) throw new Error('RAVEN has not started yet.')
+    return this.launch
+  }
+
+  async offline<T>(action: () => Promise<T>): Promise<T> {
+    if (this.maintenance) throw new Error('A storage operation is already running.')
+    if (!this.connection) throw new Error('Wait for RAVEN to connect before changing stored data.')
+    const operation = (async (): Promise<T> => {
+      this.setStatus({ state: 'starting' })
+      let result: T | undefined
+      let failure: unknown
+      try {
+        await this.stop(true)
+        result = await action()
+      } catch (error) {
+        failure = error
+      }
+      if (!this.shutdownRequested) {
+        try {
+          const { python, home, logs } = this.storage
+          this.start(python, home, logs)
+          const deadline = Date.now() + 65_000
+          while (this.status.state === 'starting' && Date.now() < deadline) await delay(100)
+          if (!this.connection)
+            throw new Error(
+              'The data operation finished, but RAVEN could not reconnect. Restart the app.'
+            )
+        } catch (error) {
+          failure = failure ?? error
+        }
+      }
+      if (failure) throw failure
+      return result as T
+    })()
+    this.maintenance = operation
+    try {
+      return await operation
+    } finally {
+      this.maintenance = undefined
+    }
   }
 
   private async waitUntilReady(connection: Connection): Promise<void> {
@@ -124,20 +179,31 @@ export class RavenProcess {
     this.child?.stdin.end()
   }
 
-  async stop(): Promise<void> {
+  async stop(requireGraceful = false): Promise<void> {
+    if (!requireGraceful) {
+      this.shutdownRequested = true
+      await this.maintenance?.catch(() => {})
+    }
     this.stopping = true
     this.connection = undefined
     this.requestLifetime.abort()
     const child = this.child
     if (!child) return
-    await new Promise<void>((resolve) => {
+    await new Promise<void>((resolve, reject) => {
+      let forced = false
       const timer = setTimeout(() => {
+        forced = true
         child.kill()
-        resolve()
       }, 8000)
       child.once('close', () => {
         clearTimeout(timer)
-        resolve()
+        if (forced && requireGraceful)
+          reject(
+            new Error(
+              'RAVEN did not close cleanly. No stored data was changed. Try again after restarting.'
+            )
+          )
+        else resolve()
       })
       child.stdin.end()
     })

@@ -134,6 +134,69 @@
   color: light-dark(#a32626, #ff9999);
   overflow-wrap: anywhere;
 }
+.profile-actions-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile-actions-menu button[data-danger],
+.profile-action-form button[data-danger='true'] {
+  color: light-dark(#b33232, #ff9999);
+}
+.profile-actions-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.profile-actions-menu button:disabled:hover {
+  background: transparent;
+}
+.profile-action-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.profile-action-form > label {
+  display: grid;
+  gap: 8px;
+}
+.profile-action-form input {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.profile-action-form input:focus {
+  outline: 1px solid var(--color-resize-highlight);
+}
+.profile-action-form__buttons {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+.profile-action-form button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.profile-action-form button:hover:enabled {
+  background: var(--color-hover);
+}
+.profile-action-form :is(input, button):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .profile-details {
   min-width: 0;
   overflow-y: auto;

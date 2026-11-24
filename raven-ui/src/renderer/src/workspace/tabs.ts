@@ -6,7 +6,7 @@ export type WorkspaceTab = {
   toolState?: ToolTabState
   id: string
   title: string
-  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'viewer'
+  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'viewer' | 'pack'
   viewer?: ViewerDocument
   conversation?: Conversation
 }
@@ -16,6 +16,7 @@ export type WorkspaceTabsState = {
   lastConversationId?: string
 }
 export type WorkspaceTabsAction =
+  | { type: 'clear' }
   | { type: 'tool-state'; id: string; patch: Partial<ToolTabState> }
   | { type: 'restore'; state: WorkspaceTabsState }
   | { type: 'open'; tab: WorkspaceTab }
@@ -28,6 +29,7 @@ export function workspaceTabsReducer(
   state: WorkspaceTabsState,
   action: WorkspaceTabsAction
 ): WorkspaceTabsState {
+  if (action.type === 'clear') return { tabs: [] }
   if (action.type === 'tool-state') {
     const previous = state.tabs.find((tab) => tab.id === action.id)?.toolState ?? {}
     if (

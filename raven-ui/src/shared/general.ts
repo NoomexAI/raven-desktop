@@ -5,13 +5,13 @@ export type GeneralPreferences = {
 }
 export const defaultGeneralPreferences: GeneralPreferences = {
   startupPage: 'Conversations',
-  restoreTabs: false,
+  restoreTabs: true,
   confirmDeletion: true
 }
 export type SavedTab = {
   state?: ToolTabState
   id: string
-  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity'
+  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'pack'
   conversationId?: string
 }
 export type SavedWorkspace = { tabs: SavedTab[]; activeId?: string }
@@ -55,7 +55,9 @@ export function validWorkspace(value: unknown): value is SavedWorkspace {
       (tab) =>
         tab &&
         id(tab.id) &&
-        ['navigation', 'retrieval', 'find', 'reconstruction', 'activity'].includes(tab.kind) &&
+        ['navigation', 'retrieval', 'find', 'reconstruction', 'activity', 'pack'].includes(
+          tab.kind
+        ) &&
         (tab.kind !== 'activity' || id(tab.conversationId)) &&
         (tab.state === undefined || validToolState(tab.state))
     ) &&

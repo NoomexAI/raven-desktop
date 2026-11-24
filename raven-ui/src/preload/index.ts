@@ -9,6 +9,7 @@ import { agentChannels } from '../shared/agent'
 import { conversationAccessChannels } from '../shared/conversation-access'
 import { profileChannels, type ProfileSnapshot } from '../shared/profiles'
 import { generalChannels } from '../shared/general'
+import { packChannels } from '../shared/pack'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -29,6 +30,14 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
 
 // Custom APIs for renderer
 const api: BackendApi = {
+  getPackCatalog: () => invoke(packChannels.catalog),
+  pickPackJson: () => invoke(packChannels.pickJson),
+  exportPack: (selection) => invoke(packChannels.export, selection),
+  previewPack: () => invoke(packChannels.preview),
+  getPackConflicts: (token, profileId) => invoke(packChannels.conflicts, token, profileId),
+  importPack: (input) => invoke(packChannels.import, input),
+  discardPack: (token) => invoke(packChannels.discard, token),
+  onPackChanged: (listener) => subscribe(packChannels.changed, listener),
   getGeneral: () => invoke(generalChannels.get),
   updateGeneral: (value) => invoke(generalChannels.update, value),
   onGeneralChanged: (listener) => subscribe(generalChannels.changed, listener),
@@ -37,6 +46,9 @@ const api: BackendApi = {
   getProfiles: () => invoke(profileChannels.list),
   createProfile: (name, copyRuntime) => invoke(profileChannels.create, name, copyRuntime),
   switchProfile: (id) => invoke(profileChannels.switch, id),
+  renameProfile: (id, name) => invoke(profileChannels.rename, id, name),
+  deleteProfile: (id) => invoke(profileChannels.delete, id),
+  onProfilesChanged: (listener) => subscribe(profileChannels.changed, listener),
   getConversationAccess: (id) => invoke(conversationAccessChannels.check, id),
   onConversationAccessChanged: (listener) =>
     subscribe(conversationAccessChannels.changed, listener),

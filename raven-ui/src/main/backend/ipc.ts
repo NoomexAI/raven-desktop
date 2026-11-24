@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, dirname } from 'node:path'
+import { registerPackIpc } from '../pack'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   backendChannels,
@@ -21,7 +22,7 @@ import { readOperationEvents } from './operation-events'
 import { createIngestionQueue } from './ingestion-queue'
 import type { createStatusHistory } from './status-history'
 import type { createAppearancePreferences } from '../appearance'
-import { profileChannels } from '../../shared/profiles'
+import { defaultProfileId, profileChannels, type ProfileSnapshot } from '../../shared/profiles'
 import type { createProfiles } from '../profiles'
 import { registerNavigationIpc } from './navigation'
 import { createRetrievalTasks } from './retrieval-tasks'
@@ -56,11 +57,13 @@ export function registerBackendIpc(
   },
   history: ReturnType<typeof createStatusHistory>,
   appearance: ReturnType<typeof createAppearancePreferences>,
-  profiles: ReturnType<typeof createProfiles>
+  profiles: ReturnType<typeof createProfiles>,
+  storageRoot?: string
 ): void {
   const userId = profiles.activeId()
   let runningIpc = 0
   let retired = false
+  let maintenance: 'pack' | 'profile' | undefined
   const registeredChannels: string[] = []
   const quickAccessUrl = new URL(rendererUrl)
   quickAccessUrl.hash = 'quick-access'
@@ -78,6 +81,19 @@ export function registerBackendIpc(
         throw new Error('This page cannot access the RAVEN backend.')
       }
       if (retired) throw new Error('The active profile changed. Wait for the workspace to refresh.')
+      if (
+        maintenance &&
+        ![
+          backendChannels.status,
+          backendChannels.statusHistory,
+          backendChannels.quickAccessTasks,
+          backendChannels.ingestionQueue,
+          profileChannels.list
+        ].includes(channel as never)
+      )
+        throw new Error(
+          `A ${maintenance === 'pack' ? 'pack operation' : 'profile deletion'} is in progress. Wait for it to finish.`
+        )
       if (channel !== profileChannels.list) {
         const context = args.shift() as { profileId?: unknown } | undefined
         if (context?.profileId !== userId)
@@ -368,6 +384,8 @@ export function registerBackendIpc(
   )
   handle(retrievalChannels.cancel, (tabId) => retrievalTasks.cancel(workspaceId(tabId)))
   function profileSwitchBlockedReason(): string | undefined {
+    if (maintenance)
+      return `Wait for the ${maintenance === 'pack' ? 'pack operation' : 'profile deletion'} to finish.`
     if (
       Object.values(tasks.snapshot()).some(taskIsActive) ||
       activityTasks.snapshot().some(taskIsActive) ||
@@ -381,25 +399,88 @@ export function registerBackendIpc(
     if (runningIpc > 1) return 'Wait for current requests to finish before switching profiles.'
     return undefined
   }
+  registerPackIpc(handle, {
+    server,
+    profiles,
+    appearance,
+    storageRoot: storageRoot ?? dirname(server.storage.home),
+    blocked: profileSwitchBlockedReason,
+    maintain: async (action) => {
+      if (maintenance) throw new Error('A pack operation is already running.')
+      maintenance = 'pack'
+      try {
+        return await action()
+      } finally {
+        maintenance = undefined
+      }
+    }
+  })
   handle(profileChannels.list, () => ({
     ...profiles.snapshot(),
     switchBlockedReason: profileSwitchBlockedReason()
   }))
-  handle(profileChannels.create, (name, copyRuntime) => profiles.create(name, copyRuntime))
-  handle(profileChannels.switch, async (id) => {
-    if (id === userId) return
-    const blocked = profileSwitchBlockedReason()
-    if (blocked) throw new Error(blocked)
-    profiles.select(id)
+  function publishProfiles(): ProfileSnapshot {
+    const snapshot = profiles.snapshot()
+    for (const window of BrowserWindow.getAllWindows())
+      window.webContents.send(profileChannels.changed, snapshot)
+    return snapshot
+  }
+  async function refreshProfileWorkspace(): Promise<void> {
     retired = true
     for (const channel of registeredChannels) ipcMain.removeHandler(channel)
     history.selectProfile(profiles.activeId())
     history.recordStartup(server.status)
     quickAccess.reset?.()
-    registerBackendIpc(server, rendererUrl, quickAccess, history, appearance, profiles)
+    registerBackendIpc(server, rendererUrl, quickAccess, history, appearance, profiles, storageRoot)
     await Promise.allSettled(
       BrowserWindow.getAllWindows().map((window) => window.loadURL(window.webContents.getURL()))
     )
+  }
+  handle(profileChannels.create, (name, copyRuntime) => {
+    profiles.create(name, copyRuntime)
+    return publishProfiles()
+  })
+  handle(profileChannels.rename, (id, name) => {
+    profiles.rename(id, name)
+    return publishProfiles()
+  })
+  handle(profileChannels.switch, async (id) => {
+    if (id === userId) return
+    const blocked = profileSwitchBlockedReason()
+    if (blocked) throw new Error(blocked)
+    profiles.select(id)
+    await refreshProfileWorkspace()
+  })
+  handle(profileChannels.delete, async (id) => {
+    if (id === defaultProfileId)
+      throw new Error('The default profile cannot be renamed or deleted.')
+    if (!profiles.snapshot().profiles.some((profile) => profile.id === id))
+      throw new Error('Choose an existing profile.')
+    const blocked = profileSwitchBlockedReason()
+    if (blocked) throw new Error(blocked.replace('switching profiles', 'deleting a profile'))
+    if (!server.connection) throw new Error('Wait for RAVEN to connect before deleting a profile.')
+    maintenance = 'profile'
+    let switched = false
+    try {
+      if (id === userId) {
+        profiles.select(defaultProfileId)
+        switched = true
+      }
+      await server.offline(() => profiles.remove(id, (directory) => shell.trashItem(directory)))
+      return publishProfiles()
+    } catch (error) {
+      if (switched)
+        await dialog.showMessageBox({
+          type: 'error',
+          title: 'Could not delete profile',
+          message: 'Could not finish deleting the profile.',
+          detail: `${error instanceof Error ? error.message : String(error)}\n\nDefault is now the active profile.`
+        })
+      throw error
+    } finally {
+      maintenance = undefined
+      if (switched) await refreshProfileWorkspace()
+    }
   })
   registerNavigationIpc(handle, request)
   handle(backendChannels.appearance, appearance.get)
