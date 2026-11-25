@@ -37,7 +37,6 @@ function ToolAction({
     <ActivityResultDisclosure
       title={title}
       kind={actionIcon(action.name)}
-      defaultOpen
       actions={
         <span
           className="activity-card__status"
@@ -141,7 +140,7 @@ export function AgentTurnChainContent({
   return (
     <div className="agent-turn-chain">
       <ResultTree>
-        <ActivityResultDisclosure title="Prompt" kind="prompt" defaultOpen>
+        <ActivityResultDisclosure title="Prompt" kind="prompt">
           <ChatMarkdown>{chain.turn.user_query}</ChatMarkdown>
         </ActivityResultDisclosure>
         {chain.turn.result?.thinking && (
@@ -152,7 +151,7 @@ export function AgentTurnChainContent({
           </ActivityResultDisclosure>
         )}
         {chain.actions.length > 0 && (
-          <ActivityResultDisclosure title="Tools" kind="tools" defaultOpen>
+          <ActivityResultDisclosure title="Tools" kind="tools">
             <ResultTree>
               {chain.actions.map((action, index) => (
                 <ToolAction
@@ -167,7 +166,7 @@ export function AgentTurnChainContent({
             </ResultTree>
           </ActivityResultDisclosure>
         )}
-        <ActivityResultDisclosure title="Response" kind="response" defaultOpen>
+        <ActivityResultDisclosure title="Response" kind="response">
           <div aria-label="Agent response">
             <ChatMarkdown>{chain.turn.result?.response ?? ''}</ChatMarkdown>
             {chain.turn.result?.iteration_limit_reached && (

@@ -7,6 +7,7 @@ import { AgentResponseActions } from './AgentResponseActions'
 import './agent-panel.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
+import { useAgentScroll } from '../backend/useAgentScroll'
 
 function Reply({
   response,
@@ -83,7 +84,7 @@ export function AgentPanel({
   const [failure, setFailure] = useState<{ id?: string; message: string }>()
   const [refresh, setRefresh] = useState(0)
   const scroll = useRef<HTMLDivElement>(null)
-  const follow = useRef(true)
+  const content = useRef<HTMLDivElement>(null)
   const pendingSubmissions = useRef(new Set<string>())
   const id = conversation?.conversation_id
   const scopeBlocked = access?.access?.readOnly === true || (connected && !access?.access)
@@ -99,6 +100,12 @@ export function AgentPanel({
   const loadKey = `${id}:${revision}:${refresh}`
   const loading = connected && !!id && loadedKey !== loadKey
   const error = failure?.id === id ? failure?.message : ''
+  const followLatest = useAgentScroll(
+    scroll,
+    content,
+    id,
+    history?.id === id || loadedKey === loadKey || (!connected && pending.length > 0)
+  )
   useEffect(() => {
     if (!id || !connected) return
     let current = true
@@ -121,12 +128,6 @@ export function AgentPanel({
       current = false
     }
   }, [id, connected, loadKey])
-  useEffect(() => {
-    follow.current = true
-  }, [id])
-  useEffect(() => {
-    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
-  }, [history, runs, id])
   async function send(): Promise<void> {
     if (scopeBlocked) return
     if (
@@ -145,6 +146,7 @@ export function AgentPanel({
     onSubmissionChange?.(id, true)
     setFailure(undefined)
     try {
+      followLatest(id)
       await window.api.sendAgentMessage(id, query)
       setDrafts((previous) => ({ ...previous, [id]: previous[id] === query ? '' : previous[id] }))
     } catch (error) {
@@ -186,67 +188,66 @@ export function AgentPanel({
           <div
             className="agent-panel__messages"
             ref={scroll}
-            onScroll={() => {
-              const node = scroll.current!
-              follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 60
-            }}
+            tabIndex={0}
             aria-live="polite"
             aria-relevant="additions text"
           >
-            {loading && <p className="agent-panel__hint">Loading conversation…</p>}
-            {!loading && !turns.length && !pending.length && (
-              <p className="agent-panel__hint">
-                Ask the agent to investigate this conversation’s documents.
-              </p>
-            )}
-            {turns.map((turn) => (
-              <article className="agent-turn" key={turn.turn_id}>
-                <div className="agent-query">
-                  <ChatMarkdown>{turn.user_query}</ChatMarkdown>
-                </div>
-                {turn.result && (
+            <div className="agent-panel__history" ref={content}>
+              {loading && <p className="agent-panel__hint">Loading conversation…</p>}
+              {!loading && !turns.length && !pending.length && (
+                <p className="agent-panel__hint">
+                  Ask the agent to investigate this conversation’s documents.
+                </p>
+              )}
+              {turns.map((turn) => (
+                <article className="agent-turn" key={turn.turn_id}>
+                  <div className="agent-query">
+                    <ChatMarkdown>{turn.user_query}</ChatMarkdown>
+                  </div>
+                  {turn.result && (
+                    <Reply
+                      response={turn.result.response}
+                      thinking={turn.result.thinking}
+                      tools={turn.result.tool_calls}
+                      completed
+                      onOpenChain={
+                        onOpenChain ? () => onOpenChain(turn.turn_id, turn.user_query) : undefined
+                      }
+                    />
+                  )}
+                  {turn.result?.iteration_limit_reached && (
+                    <p className="agent-panel__hint">The agent reached its iteration limit.</p>
+                  )}
+                </article>
+              ))}
+              {pending.map((run) => (
+                <article className="agent-turn" key={run.id}>
+                  <div className="agent-query">
+                    <ChatMarkdown>{run.query}</ChatMarkdown>
+                  </div>
                   <Reply
-                    response={turn.result.response}
-                    thinking={turn.result.thinking}
-                    tools={turn.result.tool_calls}
-                    completed
+                    response={run.response}
+                    thinking={run.thinking}
+                    tools={run.tools}
+                    completed={run.status === 'completed'}
                     onOpenChain={
-                      onOpenChain ? () => onOpenChain(turn.turn_id, turn.user_query) : undefined
+                      run.turnId && onOpenChain
+                        ? () => onOpenChain(run.turnId!, run.query)
+                        : undefined
                     }
                   />
-                )}
-                {turn.result?.iteration_limit_reached && (
-                  <p className="agent-panel__hint">The agent reached its iteration limit.</p>
-                )}
-              </article>
-            ))}
-            {pending.map((run) => (
-              <article className="agent-turn" key={run.id}>
-                <div className="agent-query">
-                  <ChatMarkdown>{run.query}</ChatMarkdown>
-                </div>
-                <Reply
-                  response={run.response}
-                  thinking={run.thinking}
-                  tools={run.tools}
-                  completed={run.status === 'completed'}
-                  onOpenChain={
-                    run.turnId && onOpenChain
-                      ? () => onOpenChain(run.turnId!, run.query)
-                      : undefined
-                  }
-                />
-                {taskIsActive(run) && (
-                  <p className="agent-panel__hint">
-                    {run.cancelling ? 'Stopping…' : run.response ? 'Responding…' : 'Working…'}
-                  </p>
-                )}
-                {run.status === 'cancelled' && <p className="agent-panel__hint">Cancelled</p>}
-                {(run.error || run.statusError) && (
-                  <p className="agent-panel__error">{run.error || run.statusError}</p>
-                )}
-              </article>
-            ))}
+                  {taskIsActive(run) && (
+                    <p className="agent-panel__hint">
+                      {run.cancelling ? 'Stopping…' : run.response ? 'Responding…' : 'Working…'}
+                    </p>
+                  )}
+                  {run.status === 'cancelled' && <p className="agent-panel__hint">Cancelled</p>}
+                  {(run.error || run.statusError) && (
+                    <p className="agent-panel__error">{run.error || run.statusError}</p>
+                  )}
+                </article>
+              ))}
+            </div>
           </div>
           <AgentComposer
             readOnly={scopeBlocked}
