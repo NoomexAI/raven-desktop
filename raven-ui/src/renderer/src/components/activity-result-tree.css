@@ -32,18 +32,28 @@
 }
 .activity-result-tree__icon {
   flex-shrink: 0;
-}
-.activity-result-tree__icon {
   opacity: 0.65;
+  align-self: flex-start;
+  margin-top: calc((1lh - 16px) / 2);
 }
 .activity-result-tree__row::before {
   order: 1;
   margin-inline-end: 0;
+  align-self: flex-start;
+  margin-top: calc((1lh - 14px) / 2);
 }
 .activity-result-tree__title {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
+}
+.activity-result-tree__description {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
 }
 .activity-result-tree--root > .activity-result-tree__row {
   font-weight: 600;

@@ -28,6 +28,8 @@ import { ActiveProfile } from './components/ActiveProfile'
 import { useGeneralPreferences } from './preferences/general-context'
 import { useWorkspacePreferences } from './workspace/useWorkspacePreferences'
 import { ToolStateProvider } from './workspace/ToolStateProvider'
+import type { ViewerDocument } from './workspace/viewer'
+import { agentChainDocument } from './workspace/agent-documents'
 import { usePack } from './pack/usePack'
 import { PackPage } from './pack/PackPage'
 import { PackImportDialog } from './pack/PackImportDialog'
@@ -199,6 +201,25 @@ function App(): React.JSX.Element {
   const activeConversation = workspace.tabs.find(
     (tab) => tab.id === workspace.activeId
   )?.conversation
+  function openViewer(document: ViewerDocument): void {
+    const existing = workspace.tabs.find((tab) => tab.viewer?.key === document.key)
+    const conversation =
+      document.kind === 'agent-chain' || document.kind === 'agent-source'
+        ? workspace.tabs.find(
+            (tab) => tab.conversation?.conversation_id === document.conversationId
+          )?.conversation
+        : undefined
+    dispatchWorkspace({
+      type: 'open',
+      tab: {
+        id: existing?.id ?? `viewer-${crypto.randomUUID()}`,
+        title: `Viewer: ${document.title}`,
+        kind: 'viewer',
+        viewer: document,
+        conversation
+      }
+    })
+  }
   const conversationAccess = useConversationAccess(
     workspace.tabs.flatMap((tab) => (tab.conversation ? [tab.conversation.conversation_id] : [])),
     backend.state === 'connected'
@@ -449,20 +470,7 @@ function App(): React.JSX.Element {
               onResize={setLeftPanelWidth}
             />
           )}
-          <ViewerContext.Provider
-            value={(document) => {
-              const existing = workspace.tabs.find((tab) => tab.viewer?.key === document.key)
-              dispatchWorkspace({
-                type: 'open',
-                tab: {
-                  id: existing?.id ?? `viewer-${crypto.randomUUID()}`,
-                  title: `Viewer: ${document.title}`,
-                  kind: 'viewer',
-                  viewer: document
-                }
-              })
-            }}
-          >
+          <ViewerContext.Provider value={openViewer}>
             <WorkspaceTabs
               state={workspace}
               hidden={isFullPage}
@@ -481,7 +489,12 @@ function App(): React.JSX.Element {
                   {workspace.tabs.find((tab) => tab.id === id)?.kind === 'pack' ? (
                     <PackPage model={pack} />
                   ) : workspace.tabs.find((tab) => tab.id === id)?.viewer ? (
-                    <ViewerPage document={workspace.tabs.find((tab) => tab.id === id)!.viewer!} />
+                    <ViewerPage
+                      document={workspace.tabs.find((tab) => tab.id === id)!.viewer!}
+                      connected={backend.state === 'connected'}
+                      tabId={id}
+                      workspace={retrievalWorkspaces.get(id)}
+                    />
                   ) : workspace.tabs.find((tab) => tab.id === id)?.kind === 'retrieval' ? (
                     <RetrievalPage
                       tabId={id}
@@ -524,6 +537,7 @@ function App(): React.JSX.Element {
                       conversation={workspace.tabs.find((tab) => tab.id === id)!.conversation!}
                       connected={backend.state === 'connected'}
                       runs={activityRuns}
+                      agentRuns={agentRuns}
                     />
                   ) : (
                     <NavigationBrowser connected={backend.state === 'connected'} />
@@ -551,6 +565,12 @@ function App(): React.JSX.Element {
           >
             <div className="side-panel__content">
               <AgentPanel
+                onOpenChain={(turnId, query) => {
+                  if (activeConversation)
+                    openViewer(
+                      agentChainDocument(activeConversation.conversation_id, turnId, query)
+                    )
+                }}
                 submitting={
                   !!activeConversation &&
                   pendingAgentSubmissions.has(activeConversation.conversation_id)

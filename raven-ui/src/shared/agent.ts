@@ -1,14 +1,27 @@
 import type { Conversation, QuickAccessTask } from './backend'
+import type { EvidenceReference, ReconstructedFile } from './retrieval'
+import type { AgentChain } from './agent-chain'
 
-export type AgentTool = { call_id: string; name: string; ok?: boolean | null }
+export type AgentTool = {
+  call_id: string
+  name: string
+  ok?: boolean | null
+  step?: number | null
+  arguments?: Record<string, unknown>
+  ui_summary?: Record<string, unknown>
+  error?: Record<string, unknown> | null
+}
 export type AgentTurn = {
   turn_id: string
   user_query: string
+  committed_at?: string
   result: {
     response: string
     thinking: string
     tool_calls: AgentTool[]
     iteration_limit_reached: boolean
+    evidence?: EvidenceReference[]
+    reconstructed_sources?: ReconstructedFile[]
   } | null
 }
 export type AgentRun = QuickAccessTask & {
@@ -27,7 +40,9 @@ export const agentChannels = {
   cancel: 'agent:cancel',
   snapshot: 'agent:snapshot',
   changed: 'agent:changed',
-  history: 'agent:history'
+  history: 'agent:history',
+  chain: 'agent:chain',
+  reconstructSource: 'agent:reconstruct-source'
 } as const
 export interface AgentApi {
   sendAgentMessage(conversationId: string, query: string): Promise<void>
@@ -35,4 +50,11 @@ export interface AgentApi {
   getAgentRuns(): Promise<AgentRun[]>
   onAgentRun(listener: (run: AgentRun) => void): () => void
   getAgentHistory(conversationId: string): Promise<AgentTurn[]>
+  getAgentChain(conversationId: string, turnId: string): Promise<AgentChain>
+  reconstructAgentSource(
+    tabId: string,
+    conversationId: string,
+    turnId: string,
+    sourceKey: string
+  ): Promise<void>
 }

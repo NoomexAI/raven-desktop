@@ -20,6 +20,10 @@ import './retrieval-page.css'
 import { useToolState } from '../workspace/tool-state-context'
 import { useRestoredToolResults } from '../backend/useRestoredToolResults'
 import { ToolRestoreNotice } from './ToolRestoreNotice'
+import {
+  retrievalResultSummary,
+  reconstructionResultSummary
+} from '../workspace/retrieval-result-summary'
 
 const descriptions: Record<RetrievalMethod, string> = {
   embedded: 'Search sections by embedding similarity.',
@@ -46,6 +50,11 @@ export function RetrievalPage({
   const [error, setError] = useState('')
   const { retrieval, reconstruction } = restored.workspace
   const busy = submitting || taskIsActive(retrieval) || taskIsActive(reconstruction)
+  const retrievedSummary = retrievalResultSummary(
+    retrieval?.result ?? { sections: [] },
+    retrieval?.input
+  )
+  const reconstructedSummary = reconstructionResultSummary(reconstruction?.files ?? [])
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -144,7 +153,8 @@ export function RetrievalPage({
         {retrieval?.status === 'completed' && retrieval.result && (
           <ActivityResultDisclosure
             kind="retrieval"
-            title={`Retrieved sections for “${retrieval.input?.query ?? ''}” using ${retrievalMethods[retrieval.input?.method ?? 'embedded']}`}
+            title={retrievedSummary.title}
+            description={retrievedSummary.description}
             root
           >
             <RetrievalResults
@@ -163,7 +173,8 @@ export function RetrievalPage({
         {reconstruction?.status === 'completed' && reconstruction.files && (
           <ActivityResultDisclosure
             kind="reconstruction"
-            title={`Reconstructed ${reconstruction.files.length} source ${reconstruction.files.length === 1 ? 'file' : 'files'}`}
+            title={reconstructedSummary.title}
+            description={reconstructedSummary.description}
             root
           >
             <ReconstructedSources

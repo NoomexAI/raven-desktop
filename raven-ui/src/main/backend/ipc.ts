@@ -31,6 +31,7 @@ import { validateEvidence, validateRetrievalInput } from '../../shared/retrieval
 import { registerEvidenceFiles } from './evidence-files'
 import { createActivityTasks } from './activity-tasks'
 import { createAgentTasks } from './agent-tasks'
+import { createAgentInspection } from './agent-inspection'
 import { agentChannels } from '../../shared/agent'
 import { createConversationAccess } from './conversation-access'
 import { conversationAccessChannels } from '../../shared/conversation-access'
@@ -312,6 +313,10 @@ export function registerBackendIpc(
   })
   handle(agentChannels.cancel, (id) => agentTasks.cancel(activityIdentifier(id)))
   handle(agentChannels.history, (id) => agentTasks.history(activityIdentifier(id)))
+  const agentInspection = createAgentInspection(request)
+  handle(agentChannels.chain, (id, turn) =>
+    agentInspection.chain(activityIdentifier(id), activityIdentifier(turn))
+  )
   handle(agentChannels.snapshot, agentTasks.snapshot)
   handle(activityChannels.run, async (id, card, input) => {
     await conversationAccess.ensureWritable(activityIdentifier(id))
@@ -346,7 +351,7 @@ export function registerBackendIpc(
       if (!server.connection) throw new Error('The RAVEN backend is unavailable.')
       return readOperationEvents(server.connection, id, cursor, signal, onEvent, onPayload, userId)
     },
-    lifetime: server.requestSignal,
+    lifetime: () => server.requestSignal,
     publish: (workspace) => {
       if (retired) return
       for (const window of BrowserWindow.getAllWindows())
@@ -382,6 +387,16 @@ export function registerBackendIpc(
   handle(retrievalChannels.reconstructEvidence, (tabId, references) =>
     retrievalTasks.reconstructEvidence(workspaceId(tabId), validateEvidence(references))
   )
+  handle(agentChannels.reconstructSource, async (tabId, id, turn, key) => {
+    if (typeof key !== 'string' || key.length > 4096)
+      throw new Error('Choose a file from the agent turn.')
+    const references = await agentInspection.sourceReferences(
+      activityIdentifier(id),
+      activityIdentifier(turn),
+      key
+    )
+    return retrievalTasks.reconstructEvidence(workspaceId(tabId), references)
+  })
   handle(retrievalChannels.cancel, (tabId) => retrievalTasks.cancel(workspaceId(tabId)))
   function profileSwitchBlockedReason(): string | undefined {
     if (maintenance)

@@ -6,11 +6,11 @@ import {
 } from '../../../shared/activities'
 import {
   activityInputFromRecord,
-  activityResultTitle,
   liveActivityContent,
   restoreActivityContent,
   type ActivityContent
 } from '../workspace/activity-content'
+import { activityResultSummary } from '../workspace/activity-result-summary'
 import { errorMessage } from '../backend/errorMessage'
 import { RetrievalResults } from './RetrievalResults'
 import { ReconstructedSources } from './ReconstructedSources'
@@ -28,9 +28,11 @@ export function ActivityOutput(props: Props): React.JSX.Element | null {
   const kind = props.run?.input.kind ?? props.activity?.kind
   if (!kind) return null
   const input = props.run?.input ?? activityInputFromRecord(props.activity!)
+  const summary = activityResultSummary(input, props.activity, props.run)
   return (
     <ActivityResultDisclosure
-      title={activityResultTitle(input, props.activity, props.run?.result)}
+      title={summary.title}
+      description={summary.description}
       kind={kind}
       root
     >

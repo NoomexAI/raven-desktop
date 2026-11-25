@@ -27,10 +27,12 @@ export function useActivityScrollLock(
       }
       if (!parent!.clientHeight) return
       const height = selected.querySelector<HTMLElement>('.activity-card')?.offsetHeight ?? 0
-      const available = `${Math.max(120, parent!.clientHeight - height - 120)}px`
+      const headerHeight =
+        notebook!.querySelector<HTMLElement>('.activity-notebook__header')?.offsetHeight ?? 0
+      const available = `${Math.max(120, parent!.clientHeight - headerHeight - height - 120)}px`
       if (selected.style.getPropertyValue('--activity-locked-result-height') !== available)
         selected.style.setProperty('--activity-locked-result-height', available)
-      const next = toolScrollBoundary(parent!, selected)
+      const next = toolScrollBoundary(parent!, selected, headerHeight ? headerHeight + 12 : 0)
       boundary = next
       if (parent!.scrollTop !== boundary) parent!.scrollTop = boundary
     }
@@ -54,6 +56,8 @@ export function useActivityScrollLock(
     const resize = new ResizeObserver(update)
     resize.observe(parent)
     resize.observe(notebook)
+    const header = notebook.querySelector<HTMLElement>('.activity-notebook__header')
+    if (header) resize.observe(header)
     const mutation = new MutationObserver(update)
     mutation.observe(notebook, { childList: true, subtree: true })
     return () => {

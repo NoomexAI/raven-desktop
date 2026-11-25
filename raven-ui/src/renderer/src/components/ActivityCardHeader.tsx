@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Chevron } from './Chevron'
+import { SearchHighlight } from './SearchHighlight'
 
 export function ActivityCardHeader({
   title,
@@ -30,7 +31,9 @@ export function ActivityCardHeader({
           onClick={onToggle}
         >
           <Chevron expanded={expanded} />
-          <span>{title}</span>
+          <span>
+            <SearchHighlight text={title} field="name" />
+          </span>
         </button>
       </h3>
       {children}

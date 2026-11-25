@@ -10,6 +10,7 @@ import './retrieval-page.css'
 import { useToolState } from '../workspace/tool-state-context'
 import { useRestoredToolResults } from '../backend/useRestoredToolResults'
 import { ToolRestoreNotice } from './ToolRestoreNotice'
+import { reconstructionResultSummary } from '../workspace/retrieval-result-summary'
 
 export function ReconstructionPage({
   tabId,
@@ -27,6 +28,7 @@ export function ReconstructionPage({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const operation = restored.workspace.reconstruction
+  const summary = reconstructionResultSummary(operation?.files ?? [])
   const busy = submitting || taskIsActive(operation)
   async function open(): Promise<void> {
     setOpening(true)
@@ -123,7 +125,8 @@ export function ReconstructionPage({
         {operation?.status === 'completed' && operation.files && (
           <ActivityResultDisclosure
             kind="reconstruction"
-            title={`Reconstructed ${operation.files.length} source ${operation.files.length === 1 ? 'file' : 'files'}`}
+            title={summary.title}
+            description={summary.description}
             root
           >
             <ReconstructedSources

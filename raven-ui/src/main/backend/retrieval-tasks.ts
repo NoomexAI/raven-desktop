@@ -24,7 +24,7 @@ type Dependencies = {
     onEvent: (event: OperationEvent) => void,
     onPayload: (type: string, data: Record<string, unknown>) => void
   ) => Promise<boolean>
-  lifetime: AbortSignal
+  lifetime: AbortSignal | (() => AbortSignal)
   publish: (workspace: RetrievalWorkspace) => void
 }
 
@@ -69,10 +69,11 @@ export function createRetrievalTasks(deps: Dependencies): RetrievalTasks {
     update(tabId, kind, { ...task, status: 'failed', cancelling: false, error: message(error) })
   }
   async function track(tabId: string, kind: Kind, id: string): Promise<void> {
+    const lifetime = typeof deps.lifetime === 'function' ? deps.lifetime() : deps.lifetime
     let cursor: string | undefined
     let completedRetries = 0
     while (
-      !deps.lifetime.aborted &&
+      !lifetime.aborted &&
       get(tabId)[kind]?.operationId === id &&
       taskIsActive(get(tabId)[kind])
     ) {
@@ -81,7 +82,7 @@ export function createRetrievalTasks(deps: Dependencies): RetrievalTasks {
         const finished = await deps.events(
           id,
           cursor,
-          AbortSignal.any([deps.lifetime, reconnect]),
+          AbortSignal.any([lifetime, reconnect]),
           (event) => {
             const task = get(tabId)[kind]!
             if (task.events?.some((item) => item.id === event.id)) return
@@ -137,7 +138,7 @@ export function createRetrievalTasks(deps: Dependencies): RetrievalTasks {
         )
         if (finished && !taskIsActive(get(tabId)[kind])) return
       } catch (error) {
-        if (deps.lifetime.aborted) {
+        if (lifetime.aborted) {
           fail(tabId, kind, 'RAVEN stopped before the operation finished.')
           return
         }
@@ -167,9 +168,9 @@ export function createRetrievalTasks(deps: Dependencies): RetrievalTasks {
           eventsUnavailable: true
         })
       }
-      await delay(1000, undefined, { signal: deps.lifetime }).catch(() => {})
+      await delay(1000, undefined, { signal: lifetime }).catch(() => {})
     }
-    if (deps.lifetime.aborted && taskIsActive(get(tabId)[kind]))
+    if (lifetime.aborted && taskIsActive(get(tabId)[kind]))
       fail(tabId, kind, 'RAVEN stopped before the operation finished.')
   }
   async function run(

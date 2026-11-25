@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import './chat-markdown.css'
+import {
+  SearchHighlightContext,
+  SearchHighlightFieldContext,
+  SearchHighlightContentContext
+} from '../workspace/search-highlight-context'
+import { highlightMarkdown } from '../workspace/search-highlights'
 
 function ChatCodeBlock({ children }: { children?: ReactNode }): React.JSX.Element {
   const content = useRef<HTMLPreElement>(null)
@@ -39,17 +45,24 @@ function ChatCodeBlock({ children }: { children?: ReactNode }): React.JSX.Elemen
           onClick={() => void copy()}
         >
           <svg
-            width="14"
-            height="14"
+            width="18"
+            height="18"
             viewBox="0 0 20 20"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.4"
+            strokeWidth="1"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
           >
-            <path d={status === 'copied' ? 'm4 10 4 4 8-8' : 'M7 7h9v10H7zM4 13H3V3h9v1'} />
+            {status === 'copied' ? (
+              <path d="m4 10 4 4 8-8" />
+            ) : (
+              <>
+                <rect x="7" y="7" width="9" height="10" rx="2.5" />
+                <path d="M4 13a1 1 0 0 1-1-1V5.5A2.5 2.5 0 0 1 5.5 3h4A2.5 2.5 0 0 1 12 5.5" />
+              </>
+            )}
           </svg>
         </button>
       </div>
@@ -59,10 +72,15 @@ function ChatCodeBlock({ children }: { children?: ReactNode }): React.JSX.Elemen
 }
 
 export function ChatMarkdown({ children }: { children: string }): React.JSX.Element {
+  const inheritedTerms = useContext(SearchHighlightContext)
+  const field = useContext(SearchHighlightFieldContext)
+  const contentField = useContext(SearchHighlightContentContext)
+  const terms = field === 'all' || field === contentField ? inheritedTerms : []
   return (
     <div className="chat-markdown">
       <Markdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[[highlightMarkdown, { terms }]]}
         skipHtml
         components={{
           pre: ChatCodeBlock,

@@ -18,6 +18,7 @@ import { ActivityRunButton } from './ActivityRunButton'
 import { TaskProgress } from './TaskProgress'
 import { describeRetrievalEvent } from './operationEventLabels'
 import { formatResourceDate } from './resourceDate'
+import { SearchHighlight } from './SearchHighlight'
 
 export function ActivityDraftCard({
   hideRemove = false,
@@ -213,20 +214,36 @@ export function ActivityHistoryCard({
         </ActivityCardHeader>
         <div className="activity-card__body" id={bodyId} hidden={!expanded}>
           <div className="activity-card__meta">
-            {timestamp && <time dateTime={timestamp}>{formatResourceDate(timestamp)}</time>}
-            {activity?.sequence && <span>#{activity.sequence}</span>}
+            {timestamp && (
+              <time dateTime={timestamp}>
+                <SearchHighlight text={formatResourceDate(timestamp)} field="date" />
+              </time>
+            )}
+            {(activity?.sequence ?? run?.sequence) && (
+              <span>
+                <SearchHighlight text={`#${activity?.sequence ?? run?.sequence}`} field="number" />
+              </span>
+            )}
             {activity?.turn_id && <span>Used in an agent turn</span>}
           </div>
-          <p className="activity-card__summary">{activitySummary(input.kind, input.fields)}</p>
+          <p className="activity-card__summary">
+            <SearchHighlight text={activitySummary(input.kind, input.fields)} />
+          </p>
           {Object.keys(input.fields).length > 0 && (
             <details className="activity-card__inputs">
               <summary>Inputs</summary>
               <dl className="activity-details">
                 {Object.entries(input.fields).map(([key, value]) => (
                   <div key={key}>
-                    <dt>{key.replaceAll('_', ' ')}</dt>
+                    <dt>
+                      <SearchHighlight text={key.replaceAll('_', ' ')} />
+                    </dt>
                     <dd>
-                      {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
+                      <SearchHighlight
+                        text={
+                          typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)
+                        }
+                      />
                     </dd>
                   </div>
                 ))}

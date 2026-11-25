@@ -5,6 +5,20 @@ export type ActivityEditorBlock =
 
 export type ActivityCommand = { query: string; start: number; end: number }
 
+/** Keep local notes beside their executed tool when cards join the durable timeline. */
+export function activityTextAnchors(
+  blocks: ActivityEditorBlock[],
+  executedCards: ReadonlySet<string>
+): Map<string, Extract<ActivityEditorBlock, { type: 'text' }>> {
+  const anchors = new Map<string, Extract<ActivityEditorBlock, { type: 'text' }>>()
+  blocks.forEach((block, index) => {
+    const previous = blocks[index - 1]
+    if (block.type === 'tool' && executedCards.has(block.id) && previous?.type === 'text')
+      anchors.set(block.id, previous)
+  })
+  return anchors
+}
+
 export function activityCommandAt(text: string, caret: number): ActivityCommand | undefined {
   const start = caret > 0 ? text.lastIndexOf('\n', caret - 1) + 1 : 0
   const next = text.indexOf('\n', caret)

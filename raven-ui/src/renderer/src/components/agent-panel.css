@@ -190,3 +190,28 @@
   font-size: 12px;
   white-space: pre-wrap;
 }
+.agent-response-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  white-space: normal;
+}
+.agent-panel .agent-response-actions button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--color-text);
+  background: transparent;
+}
+.agent-panel .agent-response-actions button:hover:not(:disabled) {
+  background: transparent;
+}
+.agent-response-actions button svg {
+  opacity: 0.5;
+}
+.agent-response-actions button:hover:not(:disabled) svg {
+  opacity: 1;
+}

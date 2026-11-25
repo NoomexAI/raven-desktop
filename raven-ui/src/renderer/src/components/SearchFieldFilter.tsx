@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import './search-field.css'
 
 const labels = {
@@ -25,11 +25,17 @@ export type FieldFilterOption<Value extends string> = { value: Value; label: str
 export function FieldFilterMenu<Value extends string>({
   value,
   options,
-  onChange
+  onChange,
+  label: filterLabel = 'Filter by field',
+  menuClassName = '',
+  disabled = false
 }: {
   value: Value
   options: readonly FieldFilterOption<Value>[]
   onChange: (value: Value) => void
+  label?: string
+  menuClassName?: string
+  disabled?: boolean
 }): React.JSX.Element {
   const menuId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -37,6 +43,9 @@ export function FieldFilterMenu<Value extends string>({
   const [open, setOpen] = useState(false)
   const selected = options.find((option) => option.value === value)
   const label = selected?.label ?? 'All'
+  useEffect(() => {
+    if (disabled && menuRef.current?.matches(':popover-open')) menuRef.current.hidePopover()
+  }, [disabled])
 
   function positionMenu(): void {
     const menu = menuRef.current
@@ -56,10 +65,11 @@ export function FieldFilterMenu<Value extends string>({
         ref={triggerRef}
         className="icon-button resource-panel__filter"
         type="button"
-        aria-label={`Filter by field: ${label}`}
+        disabled={disabled}
+        aria-label={`${filterLabel}: ${label}`}
         aria-controls={menuId}
         aria-expanded={open}
-        data-tooltip={`Filter by field: ${label}`}
+        data-tooltip={`${filterLabel}: ${label}`}
         data-active={value !== 'all'}
         popoverTarget={menuId}
       >
@@ -74,12 +84,12 @@ export function FieldFilterMenu<Value extends string>({
         </svg>
       </button>
       <div
-        className="resource-popup resource-popup--filter"
+        className={`resource-popup resource-popup--filter ${menuClassName}`}
         id={menuId}
         ref={menuRef}
         popover="auto"
         role="group"
-        aria-label="Filter by field"
+        aria-label={filterLabel}
         onToggle={(event) => {
           const isOpen = event.newState === 'open'
           setOpen(isOpen)
@@ -90,8 +100,10 @@ export function FieldFilterMenu<Value extends string>({
           <button
             key={field.value}
             type="button"
+            disabled={disabled}
             aria-pressed={value === field.value}
             onClick={() => {
+              if (disabled) return
               onChange(field.value)
               menuRef.current?.hidePopover()
               triggerRef.current?.focus()

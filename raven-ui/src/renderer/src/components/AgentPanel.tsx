@@ -3,6 +3,7 @@ import type { AgentRun, AgentTurn } from '../../../shared/agent'
 import { taskIsActive, type Conversation } from '../../../shared/backend'
 import { AgentComposer } from './AgentComposer'
 import { ChatMarkdown } from './ChatMarkdown'
+import { AgentResponseActions } from './AgentResponseActions'
 import './agent-panel.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
@@ -10,11 +11,15 @@ import { ConversationAccessNotice } from './ConversationAccessNotice'
 function Reply({
   response,
   thinking,
-  tools
+  tools,
+  completed = false,
+  onOpenChain
 }: {
   response: string
   thinking: string
   tools: { call_id: string; name: string; ok?: boolean | null }[]
+  completed?: boolean
+  onOpenChain?: () => void
 }): React.JSX.Element {
   return (
     <div className="agent-reply">
@@ -39,9 +44,10 @@ function Reply({
           </ul>
         </details>
       )}
-      {response && (
+      {(response || completed) && (
         <div className="agent-reply__text">
-          <ChatMarkdown>{response}</ChatMarkdown>
+          {response && <ChatMarkdown>{response}</ChatMarkdown>}
+          {completed && <AgentResponseActions response={response} onOpenChain={onOpenChain} />}
         </div>
       )}
     </div>
@@ -57,7 +63,8 @@ export function AgentPanel({
   llmModel,
   access,
   submitting = false,
-  onSubmissionChange
+  onSubmissionChange,
+  onOpenChain
 }: {
   conversation?: Conversation
   connected: boolean
@@ -68,6 +75,7 @@ export function AgentPanel({
   access?: ConversationAccessState
   submitting?: boolean
   onSubmissionChange?: (conversationId: string, pending: boolean) => void
+  onOpenChain?: (turnId: string, query: string) => void
 }): React.JSX.Element {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [history, setHistory] = useState<{ id: string; turns: AgentTurn[] }>()
@@ -201,6 +209,10 @@ export function AgentPanel({
                     response={turn.result.response}
                     thinking={turn.result.thinking}
                     tools={turn.result.tool_calls}
+                    completed
+                    onOpenChain={
+                      onOpenChain ? () => onOpenChain(turn.turn_id, turn.user_query) : undefined
+                    }
                   />
                 )}
                 {turn.result?.iteration_limit_reached && (
@@ -213,7 +225,17 @@ export function AgentPanel({
                 <div className="agent-query">
                   <ChatMarkdown>{run.query}</ChatMarkdown>
                 </div>
-                <Reply response={run.response} thinking={run.thinking} tools={run.tools} />
+                <Reply
+                  response={run.response}
+                  thinking={run.thinking}
+                  tools={run.tools}
+                  completed={run.status === 'completed'}
+                  onOpenChain={
+                    run.turnId && onOpenChain
+                      ? () => onOpenChain(run.turnId!, run.query)
+                      : undefined
+                  }
+                />
                 {taskIsActive(run) && (
                   <p className="agent-panel__hint">
                     {run.cancelling ? 'Stopping…' : run.response ? 'Responding…' : 'Working…'}

@@ -1,24 +1,28 @@
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
+import {
+  SearchHighlightContext,
+  SearchHighlightFieldContext,
+  SearchHighlightContentContext
+} from '../workspace/search-highlight-context'
+import type { ActivitySearchField } from '../workspace/activity-search'
+import { searchHighlightParts } from '../workspace/search-highlights'
 
 export function SearchHighlight({
   text,
-  terms
+  terms,
+  field
 }: {
   text: string
-  terms: readonly string[]
+  terms?: readonly string[]
+  field?: Exclude<ActivitySearchField, 'all'>
 }): ReactNode {
-  if (!terms.length) return text
-
-  const alternatives = [...new Set(terms)]
-    .sort((left, right) => right.length - left.length)
-    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const matches = text.matchAll(new RegExp(alternatives.join('|'), 'giu'))
-  const parts: ReactNode[] = []
-  let end = 0
-  for (const match of matches) {
-    parts.push(text.slice(end, match.index))
-    parts.push(<mark key={match.index}>{match[0]}</mark>)
-    end = match.index + match[0].length
-  }
-  return end ? [...parts, text.slice(end)] : text
+  const inheritedTerms = useContext(SearchHighlightContext)
+  const selectedField = useContext(SearchHighlightFieldContext)
+  const contentField = useContext(SearchHighlightContentContext)
+  const activeTerms =
+    terms ??
+    (selectedField === 'all' || selectedField === (field ?? contentField) ? inheritedTerms : [])
+  return searchHighlightParts(text, activeTerms).map((part, index) =>
+    part.matched ? <mark key={index}>{part.text}</mark> : part.text
+  )
 }

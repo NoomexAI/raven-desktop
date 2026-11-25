@@ -57,6 +57,9 @@ const api: BackendApi = {
   getAgentRuns: () => invoke(agentChannels.snapshot),
   onAgentRun: (listener) => subscribe(agentChannels.changed, listener),
   getAgentHistory: (id) => invoke(agentChannels.history, id),
+  getAgentChain: (id, turn) => invoke(agentChannels.chain, id, turn),
+  reconstructAgentSource: (tab, id, turn, key) =>
+    invoke(agentChannels.reconstructSource, tab, id, turn, key),
   listActivities: (id, after) => invoke(activityChannels.list, id, after),
   runActivity: (id, card, input) => invoke(activityChannels.run, id, card, input),
   cancelActivity: (id) => invoke(activityChannels.cancel, id),

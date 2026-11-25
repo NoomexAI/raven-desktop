@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KnowledgeSection } from '../../../shared/navigation'
 import type { FileHits, FindOptions, TextHit } from '../workspace/document-find'
+import { ActivityResultDisclosure } from './ActivityResultDisclosure'
 
 function SectionCard({
   source,
@@ -56,79 +57,85 @@ function SectionCard({
     parts.push(section.raw_content.slice(end))
   }
   return (
-    <details className="find-result" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>
-        <span className="find-result__title">
-          {source.knowledge} / {source.file} / Section {hit.sectionIndex}
-        </span>
-        <span className="find-result__count">
-          {expanded
-            ? `${active + 1} / ${hit.offsets.length}`
-            : `${hit.offsets.length} ${hit.offsets.length === 1 ? 'match' : 'matches'}`}
-        </span>
-        {expanded && (
-          <span className="find-result__navigation">
-            <button
-              type="button"
-              disabled={!section}
-              aria-label="Previous match"
-              data-tooltip="Previous match"
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                moveMatch(-1)
-              }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                aria-hidden="true"
-              >
-                <path d="M8 13V3m-4 4 4-4 4 4" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              disabled={!section}
-              aria-label="Next match"
-              data-tooltip="Next match"
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                moveMatch(1)
-              }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                aria-hidden="true"
-              >
-                <path d="M8 3v10m-4-4 4 4 4-4" />
-              </svg>
-            </button>
+    <div className="find-result">
+      <ActivityResultDisclosure
+        kind="list_sections"
+        title={`${source.knowledge} / ${source.file} / Section ${hit.sectionIndex}`}
+        onExpandedChange={setExpanded}
+        lazy
+        actions={
+          <span className="activity-result-tree__arrows">
+            {expanded && (
+              <>
+                <button
+                  type="button"
+                  disabled={!section}
+                  aria-label="Previous match"
+                  data-tooltip="Previous match"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    moveMatch(-1)
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 13V3m-4 4 4-4 4 4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  disabled={!section}
+                  aria-label="Next match"
+                  data-tooltip="Next match"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    moveMatch(1)
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 3v10m-4-4 4 4 4-4" />
+                  </svg>
+                </button>
+              </>
+            )}
+            <span className="activity-result-tree__position">
+              {expanded
+                ? `${active + 1} / ${hit.offsets.length}`
+                : `${hit.offsets.length} ${hit.offsets.length === 1 ? 'match' : 'matches'}`}
+            </span>
           </span>
+        }
+      >
+        {expanded && (
+          <div ref={content} className="find-result__content">
+            {error ? (
+              <p role="alert">{error}</p>
+            ) : section ? (
+              parts
+            ) : (
+              <p className="retrieval-page__muted">Loading section…</p>
+            )}
+          </div>
         )}
-      </summary>
-      {expanded && (
-        <div ref={content} className="find-result__content">
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : section ? (
-            parts
-          ) : (
-            <p className="retrieval-page__muted">Loading section…</p>
-          )}
-        </div>
-      )}
-    </details>
+      </ActivityResultDisclosure>
+    </div>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Conversation } from '../../../shared/backend'
 import { taskIsActive } from '../../../shared/backend'
 import type {
@@ -11,16 +11,30 @@ import { useActivityHistory } from '../backend/useActivityHistory'
 import { useActivityScrollLock } from '../backend/useActivityScrollLock'
 import {
   insertActivityTool,
+  activityTextAnchors,
   removeActivityTool,
   type ActivityCommand,
   type ActivityEditorBlock
 } from '../workspace/activity-editor'
 import { ActivityCommandMenu } from './ActivityCommandMenu'
 import { ActivityDraftCard, ActivityHistoryCard } from './ActivityCard'
-import { ActivityScopeView } from './ActivityScopeView'
+import { ActivityNotebookHeader } from './ActivityNotebookHeader'
 import './activity-notebook.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
+import type { AgentRun } from '../../../shared/agent'
+import { useAgentHistory } from '../backend/useAgentHistory'
+import { activityTimeline } from '../workspace/activity-timeline'
+import { AgentTurnCard } from './agent-chain/AgentTurnCard'
+import {
+  SearchHighlightContext,
+  SearchHighlightFieldContext
+} from '../workspace/search-highlight-context'
+import {
+  activityMatchesSearch,
+  activityDraftMatchesSearch,
+  type ActivitySearch
+} from '../workspace/activity-search'
 
 function toolInput(kind: ActivityKind): ActivityInput {
   return {
@@ -40,6 +54,7 @@ export function ActivityNotebook({
   runs,
   agentRevision = '',
   agentBusy = false,
+  agentRuns = [],
   access
 }: {
   conversation: Conversation
@@ -47,6 +62,7 @@ export function ActivityNotebook({
   runs: ActivityRun[]
   agentRevision?: string
   agentBusy?: boolean
+  agentRuns?: AgentRun[]
   access?: ConversationAccessState
 }): React.JSX.Element {
   const [blocks, setBlocks] = useState<ActivityEditorBlock[]>(() => [
@@ -54,9 +70,13 @@ export function ActivityNotebook({
   ])
   const [removedIds, setRemovedIds] = useState(() => new Set<string>())
   const [lockedId, setLockedId] = useState<string>()
+  const [search, setSearch] = useState<ActivitySearch>({ query: '', kind: 'all', field: 'all' })
+  const searchTerms = useMemo(
+    () => search.query.trim().split(/\s+/).filter(Boolean),
+    [search.query]
+  )
   const notebook = useRef<HTMLDivElement>(null)
   const releaseLock = useCallback(() => setLockedId(undefined), [])
-  useActivityScrollLock(notebook, lockedId, releaseLock)
   function toggleLock(id: string): void {
     setLockedId((previous) => (previous === id ? undefined : id))
   }
@@ -64,6 +84,7 @@ export function ActivityNotebook({
   const ownRuns = allRuns.filter((run) => !run.removed)
   const revision = ownRuns.map((run) => run.activityId ?? '').join(',') + agentRevision
   const history = useActivityHistory(conversation.conversation_id, connected, revision)
+  const agentHistory = useAgentHistory(conversation.conversation_id, connected, agentRevision)
   const deletionLocked = agentBusy || history.loading || Boolean(history.error)
   const scopeBlocked = access?.access?.readOnly === true || (connected && !access?.access)
   const busy = scopeBlocked || agentBusy || ownRuns.some(taskIsActive)
@@ -80,6 +101,7 @@ export function ActivityNotebook({
   }
   function insertAt(textId: string, command: ActivityCommand, input: ActivityInput): void {
     if (scopeBlocked) return
+    updateSearch({ query: '', kind: 'all', field: 'all' })
     const id = crypto.randomUUID()
     const after = crypto.randomUUID()
     setBlocks((previous) => insertActivityTool(previous, textId, command, input, id, after))
@@ -90,37 +112,67 @@ export function ActivityNotebook({
     if (last?.type === 'text')
       insertAt(last.id, { query: '', start: last.text.length, end: last.text.length }, input)
   }
-  const byActivity = new Map(
-    ownRuns.filter((run) => run.activityId).map((run) => [run.activityId!, run])
-  )
-  const byOperation = new Map(
-    ownRuns.filter((run) => run.operationId).map((run) => [run.operationId!, run])
-  )
   const byCard = new Map(allRuns.map((run) => [run.cardId, run]))
   const recorded = history.items.filter((activity) => !removedIds.has(activity.activity_id))
-  const savedIds = new Set(history.items.map((item) => item.activity_id))
-  const savedOperations = new Set(history.items.map((item) => item.operation_id))
-  const localIds = new Set(blocks.filter((block) => block.type === 'tool').map((block) => block.id))
-  const recordsById = new Map(history.items.map((activity) => [activity.activity_id, activity]))
-  const recordsByOperation = new Map(
-    history.items.map((activity) => [activity.operation_id, activity])
+  const cards = activityTimeline(
+    recorded,
+    ownRuns,
+    agentHistory.turns,
+    agentRuns.filter((run) => run.conversationId === conversation.conversation_id)
   )
-  const cards: { id: string; activity?: ActivityRecord; run?: ActivityRun }[] = [
-    ...recorded.flatMap((activity) => {
-      const run = byActivity.get(activity.activity_id) ?? byOperation.get(activity.operation_id)
-      return run && localIds.has(run.cardId)
-        ? []
-        : [{ id: run?.id ?? activity.activity_id, activity, run }]
-    }),
-    ...ownRuns
-      .filter(
-        (run) =>
-          !localIds.has(run.cardId) &&
-          !(run.activityId && savedIds.has(run.activityId)) &&
-          !(run.operationId && savedOperations.has(run.operationId))
-      )
-      .map((run) => ({ id: run.id, run }))
-  ]
+  const visibleIds = new Set(
+    cards.filter((entry) => activityMatchesSearch(entry, search)).map((entry) => entry.id)
+  )
+  const visibleDraftIds = new Set(
+    blocks.flatMap((block) =>
+      block.type === 'tool' &&
+      !byCard.has(block.id) &&
+      activityDraftMatchesSearch(block.input, search)
+        ? [block.id]
+        : []
+    )
+  )
+  const searching = Boolean(search.query.trim()) || search.kind !== 'all'
+  const activeLock =
+    lockedId && (visibleIds.has(lockedId) || visibleDraftIds.has(lockedId)) ? lockedId : undefined
+  useActivityScrollLock(notebook, activeLock, releaseLock)
+  useLayoutEffect(() => {
+    const panel = notebook.current?.closest<HTMLElement>('.workspace-tabs__panel')
+    if (panel) panel.scrollTop = 0
+  }, [search.query, search.kind, search.field])
+  function updateSearch(next: ActivitySearch): void {
+    setLockedId(undefined)
+    setSearch(next)
+  }
+  const textBeforeCard = activityTextAnchors(
+    blocks,
+    new Set(
+      cards.flatMap((entry) => (entry.kind === 'activity' && entry.run ? [entry.run.cardId] : []))
+    )
+  )
+  const anchoredText = new Set([...textBeforeCard.values()].map((block) => block.id))
+  function renderText(
+    block: Extract<ActivityEditorBlock, { type: 'text' }>,
+    trailing = false
+  ): React.JSX.Element | null {
+    if (scopeBlocked) return null
+    return (
+      <ActivityCommandMenu
+        key={block.id}
+        value={block.text}
+        trailing={trailing}
+        autoFocus={blocks[0]?.id === block.id && cards.length === 0}
+        onChange={(text) =>
+          setBlocks((previous) =>
+            previous.map((item) =>
+              item.id === block.id && item.type === 'text' ? { ...item, text } : item
+            )
+          )
+        }
+        onInsert={(kind, command) => insertAt(block.id, command, toolInput(kind))}
+      />
+    )
+  }
   async function remove(activity?: ActivityRecord, run?: ActivityRun): Promise<void> {
     const id = activity?.activity_id ?? run?.activityId
     try {
@@ -134,11 +186,13 @@ export function ActivityNotebook({
     }
   }
   return (
-    <div className="activity-notebook" ref={notebook} data-tool-locked={Boolean(lockedId)}>
-      <header className="activity-notebook__header">
-        <h2>{conversation.title || 'Untitled conversation'}</h2>
-        <ActivityScopeView scope={conversation.scope} />
-      </header>
+    <div className="activity-notebook" ref={notebook} data-tool-locked={Boolean(activeLock)}>
+      <ActivityNotebookHeader
+        conversation={conversation}
+        search={search}
+        onSearchChange={updateSearch}
+        agentBusy={agentBusy}
+      />
       <ConversationAccessNotice state={access} connected={connected} />
       {history.error && (
         <p role="alert">
@@ -148,102 +202,94 @@ export function ActivityNotebook({
           </button>
         </p>
       )}
-      <div
-        className="activity-notebook__editor"
-        onMouseDown={(event) => {
-          if (event.target !== event.currentTarget) return
-          const field =
-            event.currentTarget.querySelectorAll<HTMLTextAreaElement>('.activity-editor__text')
-          const last = field[field.length - 1]
-          last?.focus()
-          last?.setSelectionRange(last.value.length, last.value.length)
-        }}
-      >
-        {cards.map(({ id, activity, run }) => (
-          <div
-            className="activity-editor__tool"
-            key={id}
-            data-activity-tool={id}
-            data-locked={lockedId === id}
-          >
-            <ActivityHistoryCard
-              readOnly={scopeBlocked || deletionLocked}
-              activity={activity}
-              run={run}
-              connected={connected}
-              busy={busy}
-              onInsert={insert}
-              onRemove={() => remove(activity, run)}
-              locked={lockedId === id}
-              onToggleLock={() => toggleLock(id)}
-            />
+      {agentHistory.error && (
+        <p role="alert">
+          {agentHistory.error}{' '}
+          <button type="button" className="activity-text-button" onClick={agentHistory.refresh}>
+            Retry loading agent turns
+          </button>
+        </p>
+      )}
+      <SearchHighlightFieldContext.Provider value={search.field ?? 'all'}>
+        <SearchHighlightContext.Provider value={searchTerms}>
+          <div className="activity-notebook__editor">
+            {searching && visibleIds.size === 0 && visibleDraftIds.size === 0 && (
+              <p className="activity-muted" role="status">
+                No matching activities or agent messages.
+              </p>
+            )}
+            {cards.map((entry) => (
+              <Fragment key={entry.id}>
+                {entry.kind === 'activity' && entry.run && textBeforeCard.has(entry.run.cardId) && (
+                  <div hidden={!visibleIds.has(entry.id)}>
+                    {renderText(textBeforeCard.get(entry.run.cardId)!)}
+                  </div>
+                )}
+                <div
+                  className="activity-editor__tool"
+                  key={entry.id}
+                  data-activity-tool={entry.id}
+                  data-locked={lockedId === entry.id}
+                  hidden={!visibleIds.has(entry.id)}
+                >
+                  {entry.kind === 'agent' ? (
+                    <AgentTurnCard
+                      conversationId={conversation.conversation_id}
+                      turn={entry.turn}
+                      run={entry.run}
+                      connected={connected}
+                    />
+                  ) : (
+                    <ActivityHistoryCard
+                      readOnly={scopeBlocked || deletionLocked}
+                      activity={entry.activity}
+                      run={entry.run}
+                      connected={connected}
+                      busy={busy}
+                      onInsert={insert}
+                      onRemove={() => remove(entry.activity, entry.run)}
+                      locked={lockedId === entry.id}
+                      onToggleLock={() => toggleLock(entry.id)}
+                    />
+                  )}
+                </div>
+              </Fragment>
+            ))}
+            {blocks.map((block, index) => {
+              if (block.type === 'text')
+                return anchoredText.has(block.id)
+                  ? null
+                  : renderText(block, index === blocks.length - 1)
+              const run = byCard.get(block.id)
+              if (run) return null
+              return (
+                <div
+                  className="activity-editor__tool"
+                  key={block.id}
+                  id={`activity-draft-${block.id}`}
+                  data-activity-tool={block.id}
+                  data-locked={lockedId === block.id}
+                  hidden={!visibleDraftIds.has(block.id)}
+                >
+                  <ActivityDraftCard
+                    hideRemove={deletionLocked}
+                    id={block.id}
+                    initial={block.input}
+                    connected={connected}
+                    busy={busy}
+                    onRun={(id, input) =>
+                      window.api.runActivity(conversation.conversation_id, id, input)
+                    }
+                    onRemove={() => setBlocks((previous) => removeActivityTool(previous, block.id))}
+                    locked={lockedId === block.id}
+                    onToggleLock={() => toggleLock(block.id)}
+                  />
+                </div>
+              )
+            })}
           </div>
-        ))}
-        {blocks.map((block, index) => {
-          if (block.type === 'text' && scopeBlocked) return null
-          if (block.type === 'text')
-            return (
-              <ActivityCommandMenu
-                key={block.id}
-                value={block.text}
-                trailing={index === blocks.length - 1}
-                autoFocus={index === 0 && cards.length === 0}
-                onChange={(text) =>
-                  setBlocks((previous) =>
-                    previous.map((item) =>
-                      item.id === block.id && item.type === 'text' ? { ...item, text } : item
-                    )
-                  )
-                }
-                onInsert={(kind, command) => insertAt(block.id, command, toolInput(kind))}
-              />
-            )
-          const run = byCard.get(block.id)
-          if (run?.removed) return null
-          const activity = run?.activityId
-            ? recordsById.get(run.activityId)
-            : run?.operationId
-              ? recordsByOperation.get(run.operationId)
-              : undefined
-          return (
-            <div
-              className="activity-editor__tool"
-              key={block.id}
-              id={`activity-draft-${block.id}`}
-              data-activity-tool={block.id}
-              data-locked={lockedId === block.id}
-            >
-              {run ? (
-                <ActivityHistoryCard
-                  readOnly={scopeBlocked || deletionLocked}
-                  activity={activity}
-                  run={run}
-                  connected={connected}
-                  busy={busy}
-                  onInsert={insert}
-                  onRemove={() => remove(activity, run)}
-                  locked={lockedId === block.id}
-                  onToggleLock={() => toggleLock(block.id)}
-                />
-              ) : (
-                <ActivityDraftCard
-                  hideRemove={deletionLocked}
-                  id={block.id}
-                  initial={block.input}
-                  connected={connected}
-                  busy={busy}
-                  onRun={(id, input) =>
-                    window.api.runActivity(conversation.conversation_id, id, input)
-                  }
-                  onRemove={() => setBlocks((previous) => removeActivityTool(previous, block.id))}
-                  locked={lockedId === block.id}
-                  onToggleLock={() => toggleLock(block.id)}
-                />
-              )}
-            </div>
-          )
-        })}
-      </div>
+        </SearchHighlightContext.Provider>
+      </SearchHighlightFieldContext.Provider>
     </div>
   )
 }

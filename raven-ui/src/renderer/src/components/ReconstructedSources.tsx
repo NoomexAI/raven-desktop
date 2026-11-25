@@ -26,15 +26,20 @@ function ActivityReconstructedFile({
 
 export function ReconstructedFileContent({
   file,
-  viewer
+  viewer,
+  selectionLabel = 'retrieved sections',
+  highlightLabel = 'Retrieved'
 }: {
   file: ReconstructedFile
   viewer?: ViewerDocument
+  selectionLabel?: string
+  highlightLabel?: string
 }): React.JSX.Element {
   const header = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<string, HTMLElement>())
   const [current, setCurrent] = useState<string>()
   const highlighted = file.sections.filter((section) => section.highlighted)
+  const navigationLabel = highlightLabel === 'Retrieved' ? 'retrieved' : 'highlighted'
   const currentIndex = highlighted.findIndex((section) => section.section_id === current)
   function navigate(direction: number): void {
     if (!highlighted.length) return
@@ -66,12 +71,14 @@ export function ReconstructedFileContent({
           <span>
             {file.knowledge_name} / {file.file_name}
           </span>
-          <small aria-live="polite">{highlighted.length} retrieved sections</small>
+          <small aria-live="polite">
+            {highlighted.length} {selectionLabel}
+          </small>
         </div>
         <div
           className="activity-result-tree__arrows"
           role="group"
-          aria-label={`Navigate retrieved sections in ${file.file_name}`}
+          aria-label={`Navigate ${navigationLabel} sections in ${file.file_name}`}
         >
           {viewer && <OpenInViewerButton document={viewer} />}
           {[-1, 1].map((direction) => (
@@ -79,8 +86,8 @@ export function ReconstructedFileContent({
               key={direction}
               type="button"
               disabled={!highlighted.length}
-              aria-label={direction < 0 ? 'Previous retrieved section' : 'Next retrieved section'}
-              data-tooltip={direction < 0 ? 'Previous retrieved section' : 'Next retrieved section'}
+              aria-label={`${direction < 0 ? 'Previous' : 'Next'} ${navigationLabel} section`}
+              data-tooltip={`${direction < 0 ? 'Previous' : 'Next'} ${navigationLabel} section`}
               onClick={() => navigate(direction)}
             >
               <svg
@@ -99,7 +106,7 @@ export function ReconstructedFileContent({
           <span
             className="activity-result-tree__position"
             aria-live="polite"
-            aria-label="Current retrieved section"
+            aria-label={`Current ${navigationLabel} section`}
           >
             {currentIndex + 1} / {highlighted.length}
           </span>
@@ -118,7 +125,7 @@ export function ReconstructedFileContent({
         >
           <header>
             <strong>Section {index + 1}</strong>
-            {section.highlighted && <span>Retrieved</span>}
+            {section.highlighted && <span>{highlightLabel}</span>}
             {section.source_range && (
               <small>
                 {file.navigation_type === 'page' ? 'Pages' : 'Source range'}:{' '}
