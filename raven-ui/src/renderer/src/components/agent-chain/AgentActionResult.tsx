@@ -7,6 +7,7 @@ import { ActivityResultDisclosure } from '../ActivityResultDisclosure'
 import { MetadataContent } from '../ResultContent'
 import { ChatMarkdown } from '../ChatMarkdown'
 import { MemoryResults, PreferenceResults } from './MemoryPreferenceResults'
+import { ResultTree } from '../ResultTree'
 
 function ReconstructButton({
   source,
@@ -61,9 +62,11 @@ export function AgentActionResult({
   function value(result: unknown, key: string, depth = 0): React.ReactNode {
     if (Array.isArray(result))
       return result.length ? (
-        result.map((item, index) => (
-          <div key={`${key}-${index}`}>{value(item, `${key}-${index}`, depth + 1)}</div>
-        ))
+        <ResultTree>
+          {result.map((item, index) => (
+            <div key={`${key}-${index}`}>{value(item, `${key}-${index}`, depth + 1)}</div>
+          ))}
+        </ResultTree>
       ) : (
         <p className="activity-muted">No results.</p>
       )
@@ -87,7 +90,7 @@ export function AgentActionResult({
       depth < 8
     )
       return (
-        <>
+        <ResultTree>
           {Object.entries(item).map(([name, child]) => (
             <ActivityResultDisclosure
               key={name}
@@ -97,7 +100,7 @@ export function AgentActionResult({
               {value(child, `${key}-${name}`, depth + 1)}
             </ActivityResultDisclosure>
           ))}
-        </>
+        </ResultTree>
       )
     const source = findSource(item)
     if (source) covered.add(source.key)
@@ -147,6 +150,7 @@ export function AgentActionResult({
         }}
       >
         <MetadataContent
+          title={title}
           item={
             Array.isArray(item.sections)
               ? Object.fromEntries(Object.entries(item).filter(([name]) => name !== 'sections'))

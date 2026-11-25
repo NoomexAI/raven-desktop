@@ -23,7 +23,7 @@ export function FileSections({
       {sections.map((section) => (
         <article key={section.section_id} className="file-sections__section">
           <header>
-            <h3>
+            <h3 className="single-line-title" data-tooltip={`Section ${section.section_index}`}>
               <NavigationMatch
                 text={`Section ${section.section_index}`}
                 field="sectionIndex"

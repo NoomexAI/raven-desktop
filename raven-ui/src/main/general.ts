@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain, shell } from 'electron'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { createActivityNotebookStore } from './activity-notebook'
 import {
   defaultGeneralPreferences,
   generalChannels,
@@ -17,6 +18,7 @@ export function createGeneralStore(directory: string): {
   update: (value: unknown) => GeneralPreferences
   workspace: (profile: string) => SavedWorkspace
   saveWorkspace: (profile: string, value: unknown) => void
+  notebooks: ReturnType<typeof createActivityNotebookStore>
 } {
   const file = join(directory, 'general.json')
   function read(path: string): unknown {
@@ -46,6 +48,7 @@ export function createGeneralStore(directory: string): {
     return join(directory, 'workspaces', `${profile}.json`)
   }
   return {
+    notebooks: createActivityNotebookStore(join(directory, 'activities')),
     get: () => ({ ...preferences }),
     update(value: unknown): GeneralPreferences {
       if (!validGeneral(value)) throw new Error('Invalid general preferences.')
@@ -87,9 +90,11 @@ export function registerGeneralIpc(
     generalChannels.get,
     generalChannels.update,
     generalChannels.saveWorkspace,
+    generalChannels.getActivityNotebook,
+    generalChannels.saveActivityNotebook,
     generalChannels.openFolder
   ]) {
-    ipcMain.handle(channel, async (event, context, value: unknown) => {
+    ipcMain.handle(channel, async (event, context, value: unknown, layout: unknown) => {
       if (
         !BrowserWindow.fromWebContents(event.sender) ||
         event.senderFrame !== event.sender.mainFrame ||
@@ -107,6 +112,15 @@ export function registerGeneralIpc(
       }
       if (channel === generalChannels.saveWorkspace)
         return store.saveWorkspace(activeProfile(), value)
+      if (
+        channel === generalChannels.getActivityNotebook ||
+        channel === generalChannels.saveActivityNotebook
+      ) {
+        if (typeof value !== 'string') throw new Error('Choose a conversation.')
+        return channel === generalChannels.getActivityNotebook
+          ? store.notebooks.get(activeProfile(), value)
+          : store.notebooks.save(activeProfile(), value, layout)
+      }
       if (typeof value !== 'string' || !Object.hasOwn(paths, value))
         throw new Error('Choose a Raven storage folder.')
       const path = paths[value as StorageLocation]

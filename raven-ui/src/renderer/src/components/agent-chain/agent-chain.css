@@ -1,16 +1,13 @@
 .agent-turn-chain {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--agent-chain-field-gap, 16px);
   min-width: 0;
   font-size: 13px;
 }
-.agent-chain__step {
-  min-width: 0;
-}
 .agent-chain__fields {
   display: grid;
-  gap: 24px;
+  gap: var(--agent-chain-field-gap, 16px);
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -19,66 +16,15 @@
   min-width: 0;
 }
 .agent-chain__field > dt {
-  margin-bottom: 8px;
+  margin-bottom: var(--agent-chain-label-gap, 8px);
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .agent-chain__field > dd {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.agent-chain__field--collapsible > dd {
-  margin-inline-start: 20px;
-}
-.agent-chain__field > dd[hidden] {
-  display: none;
-}
-.agent-chain__field-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.agent-chain__field-toggle svg {
-  flex: none;
-  align-self: flex-start;
-  margin-top: calc((1lh - 14px) / 2);
-  transform: rotate(-90deg);
-}
-.agent-chain__field-toggle[aria-expanded='true'] svg {
-  transform: none;
-}
-.agent-chain__tools {
-  display: grid;
-  gap: 20px;
-}
-.agent-chain__tool-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  cursor: pointer;
-}
-.agent-chain__tool-header > :first-child {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.agent-chain__tool-header::before {
-  order: 1;
-  align-self: flex-start;
-  margin-top: calc((1lh - 14px) / 2);
-}
-.agent-chain__tool-fields {
-  margin-top: 16px;
-  margin-inline-start: 20px;
-}
-.agent-chain__tool-fields .activity-details {
-  margin-top: 0;
 }
 .agent-chain__thinking-content {
   max-height: 400px;
@@ -96,8 +42,8 @@
   opacity: 0.5;
 }
 .agent-turn-card h3 {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
 }
 .agent-chain__result {
   min-width: 0;
@@ -117,7 +63,7 @@
   flex: none;
   background: transparent;
   border: 0;
-  padding: 4px 6px;
+  padding: var(--result-row-action-padding-block, 4px) 6px;
   border-radius: var(--radius-control);
   color: var(--color-resize-highlight) !important;
   font-size: 12px !important;

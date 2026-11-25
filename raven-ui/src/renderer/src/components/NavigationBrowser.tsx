@@ -25,7 +25,9 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
     <div className="navigation-tool" ref={container}>
       <header className="navigation-tool__header">
         <div className="navigation-tool__heading">
-          <h2>Navigate</h2>
+          <h2 className="single-line-title" data-tooltip="Navigate">
+            Navigate
+          </h2>
           {location.kind !== 'knowledges' && (
             <nav className="navigation-tool__breadcrumbs" aria-label="Document navigation">
               <button type="button" onClick={() => browser.navigate({ kind: 'knowledges' })}>
@@ -166,7 +168,9 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                     onClick={() => browser.navigate({ kind: 'files', knowledge: item.name })}
                   >
                     <strong>
-                      <NavigationMatch text={item.name} field="name" search={search} />
+                      <span className="single-line-title" data-tooltip={item.name}>
+                        <NavigationMatch text={item.name} field="name" search={search} />
+                      </span>
                       <svg
                         width="16"
                         height="16"
@@ -228,7 +232,7 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
                         <path d="m6 3 5 5-5 5" />
                       </svg>
                       <span>
-                        <strong>
+                        <strong className="single-line-title" data-tooltip={item.file_name}>
                           <NavigationMatch text={item.file_name} field="name" search={search} />
                         </strong>
                         <small>
@@ -254,7 +258,9 @@ export function NavigationBrowser({ connected }: { connected: boolean }): React.
           {data.kind === 'sections' && location.kind === 'sections' && (
             <>
               <div className="navigation-tool__file-heading">
-                <h3>{location.file.file_name}</h3>
+                <h3 className="single-line-title" data-tooltip={location.file.file_name}>
+                  {location.file.file_name}
+                </h3>
                 <div className="navigation-tool__view-switch" role="group" aria-label="File view">
                   {(['metadata', 'content'] as const).map((view) => (
                     <button

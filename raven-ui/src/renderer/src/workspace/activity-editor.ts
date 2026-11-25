@@ -1,9 +1,47 @@
 import type { ActivityInput } from '../../../shared/activities'
 
 export type ActivityEditorBlock =
-  { id: string; type: 'text'; text: string } | { id: string; type: 'tool'; input: ActivityInput }
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'tool'; input: ActivityInput }
+  | { id: string; type: 'anchor'; activityId: string }
 
 export type ActivityCommand = { query: string; start: number; end: number }
+export type ActivityEditorCursor = { blockId: string; offset: number; revision: number }
+export type ActivityEditorBoundaryKey =
+  'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Backspace' | 'Delete'
+
+export function activityEditorLine(text: string, offset: number): { start: number; end: number } {
+  const caret = Math.max(0, Math.min(offset, text.length))
+  const start = caret ? text.lastIndexOf('\n', caret - 1) + 1 : 0
+  const next = text.indexOf('\n', caret)
+  return { start, end: next < 0 ? text.length : next }
+}
+
+export function activityEditorBoundary(
+  text: string,
+  offset: number,
+  key: ActivityEditorBoundaryKey
+): { text: string; offset: number } | undefined {
+  const caret = Math.max(0, Math.min(offset, text.length))
+  const { start, end } = activityEditorLine(text, caret)
+  if (key === 'ArrowUp' && start > 0) {
+    const previous = activityEditorLine(text, start - 1)
+    return { text, offset: Math.min(previous.start + caret - start, previous.end) }
+  }
+  if (key === 'ArrowDown' && end < text.length) {
+    const next = activityEditorLine(text, end + 1)
+    return { text, offset: Math.min(next.start + caret - start, next.end) }
+  }
+  if ((key === 'ArrowLeft' || key === 'Backspace') && caret > 0)
+    return key === 'Backspace'
+      ? { text: text.slice(0, caret - 1) + text.slice(caret), offset: caret - 1 }
+      : { text, offset: caret - 1 }
+  if ((key === 'ArrowRight' || key === 'Delete') && caret < text.length)
+    return key === 'Delete'
+      ? { text: text.slice(0, caret) + text.slice(caret + 1), offset: caret }
+      : { text, offset: caret + 1 }
+  return undefined
+}
 
 /** Keep local notes beside their executed tool when cards join the durable timeline. */
 export function activityTextAnchors(
@@ -13,8 +51,9 @@ export function activityTextAnchors(
   const anchors = new Map<string, Extract<ActivityEditorBlock, { type: 'text' }>>()
   blocks.forEach((block, index) => {
     const previous = blocks[index - 1]
-    if (block.type === 'tool' && executedCards.has(block.id) && previous?.type === 'text')
-      anchors.set(block.id, previous)
+    const key = block.type === 'anchor' ? block.activityId : block.id
+    if (block.type !== 'text' && executedCards.has(key) && previous?.type === 'text')
+      anchors.set(key, previous)
   })
   return anchors
 }
@@ -39,7 +78,7 @@ export function insertActivityTool(
   if (last?.type !== 'text' || last.id !== textId) return blocks
   return blocks.flatMap((block): ActivityEditorBlock[] => {
     if (block.id !== textId || block.type !== 'text') return [block]
-    const before = block.text.slice(0, command.start).replace(/\n$/, '')
+    const before = block.text.slice(0, command.start)
     const after = block.text.slice(command.end).replace(/^\n/, '')
     return [
       { ...block, text: before },
@@ -53,7 +92,11 @@ export function removeActivityTool(
   blocks: ActivityEditorBlock[],
   id: string
 ): ActivityEditorBlock[] {
-  const index = blocks.findIndex((block) => block.id === id && block.type === 'tool')
+  const index = blocks.findIndex(
+    (block) =>
+      block.type !== 'text' &&
+      (block.id === id || (block.type === 'anchor' && block.activityId === id))
+  )
   if (index < 0) return blocks
   const before = blocks[index - 1]
   const after = blocks[index + 1]
@@ -64,6 +107,21 @@ export function removeActivityTool(
     { ...before, text: [before.text, after.text].filter(Boolean).join('\n') },
     ...blocks.slice(index + 2)
   ]
+}
+
+export { sanitizeNotebookText as sanitizeActivityText } from '../../../shared/activity-notebook'
+
+/** A new comment needs a blank line after the previous comment's coverage. */
+export function activityCommentsAllowed(text: string, initiallyScoped: boolean): boolean {
+  let scoped = initiallyScoped
+  const lines = text.split('\n')
+  return lines.every((line, index) => {
+    if (!line && index < lines.length - 1) scoped = false
+    if (!line.startsWith('#')) return true
+    if (scoped) return false
+    scoped = true
+    return true
+  })
 }
 
 export function activityCaretRect(input: HTMLTextAreaElement): DOMRect {

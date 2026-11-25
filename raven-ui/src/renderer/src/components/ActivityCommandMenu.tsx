@@ -3,21 +3,37 @@ import { activityTools, type ActivityKind } from '../../../shared/activities'
 import {
   activityCaretRect,
   activityCommandAt,
+  activityCommentsAllowed,
+  sanitizeActivityText,
+  type ActivityEditorBoundaryKey,
   type ActivityCommand
 } from '../workspace/activity-editor'
+import { ActivityCommentGuide } from './ActivityAnnotations'
 
 export function ActivityCommandMenu({
   value = '',
   onChange,
   onInsert,
   autoFocus = false,
-  trailing = false
+  trailing = false,
+  commentScoped = false,
+  commentPreview = false,
+  hasPreviousLines = false,
+  hasFollowingLines = false,
+  caretRequest,
+  onBoundaryKey
 }: {
   value?: string
-  onChange?: (value: string) => void
+  onChange?: (value: string, caret: number) => void
   onInsert: (kind: ActivityKind, command: ActivityCommand) => void
   autoFocus?: boolean
   trailing?: boolean
+  commentScoped?: boolean
+  commentPreview?: boolean
+  hasPreviousLines?: boolean
+  hasFollowingLines?: boolean
+  caretRequest?: { position: number; revision: number }
+  onBoundaryKey?: (key: ActivityEditorBoundaryKey, caret: number) => void
 }): React.JSX.Element {
   const input = useRef<HTMLTextAreaElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -33,6 +49,8 @@ export function ActivityCommandMenu({
       .includes(command?.query.toLocaleLowerCase() ?? '')
   )
   const index = Math.min(active, Math.max(0, tools.length - 1))
+  const requestedCaret = caretRequest?.position
+  const caretRevision = caretRequest?.revision
   useLayoutEffect(() => {
     const field = input.current
     if (!field) return
@@ -50,7 +68,12 @@ export function ActivityCommandMenu({
     })
     observer.observe(field)
     return () => observer.disconnect()
-  }, [value, trailing])
+  }, [value, trailing, hasFollowingLines])
+  useLayoutEffect(() => {
+    if (requestedCaret === undefined || !input.current) return
+    input.current.focus({ preventScroll: true })
+    input.current.setSelectionRange(requestedCaret, requestedCaret)
+  }, [requestedCaret, caretRevision])
   function updateCommand(field: HTMLTextAreaElement): void {
     const next = trailing ? activityCommandAt(field.value, field.selectionStart) : undefined
     setCommand(next)
@@ -95,6 +118,9 @@ export function ActivityCommandMenu({
     <div
       className="activity-editor__text-block"
       data-empty={value.length === 0}
+      data-trailing={trailing}
+      data-comment-scoped={commentScoped}
+      data-following-lines={hasFollowingLines}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           input.current?.focus()
@@ -102,10 +128,14 @@ export function ActivityCommandMenu({
         }
       }}
     >
+      {commentPreview && <ActivityCommentGuide />}
       <textarea
         ref={input}
         className="activity-editor__text"
         value={value}
+        data-comments={
+          value.includes('#') && value.split('\n').every((line) => !line || line.startsWith('#'))
+        }
         rows={1}
         autoFocus={autoFocus}
         aria-label="Activity editor"
@@ -117,15 +147,64 @@ export function ActivityCommandMenu({
         aria-activedescendant={trailing && command && tools.length ? `${id}-${index}` : undefined}
         spellCheck={false}
         onChange={(event) => {
-          onChange?.(event.currentTarget.value)
-          updateCommand(event.currentTarget)
+          const field = event.currentTarget
+          const caret = sanitizeActivityText(field.value.slice(0, field.selectionStart)).length
+          const text = sanitizeActivityText(field.value)
+          if (!activityCommentsAllowed(text, commentScoped)) {
+            field.value = value
+            field.setSelectionRange(Math.min(caret, value.length), Math.min(caret, value.length))
+            return
+          }
+          if (field.value !== text) {
+            field.value = text
+            field.setSelectionRange(caret, caret)
+          }
+          onChange?.(text, caret)
+          updateCommand(field)
         }}
         onSelect={(event) => {
           if (document.activeElement === event.currentTarget) updateCommand(event.currentTarget)
         }}
         onBlur={() => setCommand(undefined)}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || !trailing || !command) return
+          if (event.nativeEvent.isComposing) return
+          if (event.key === '#' && commentScoped && event.currentTarget.selectionStart === 0) {
+            event.preventDefault()
+            return
+          }
+          if (event.key === ' ' || event.key === 'Tab') {
+            // Tab retains its normal focus-navigation behavior without inserting indentation.
+            const field = event.currentTarget
+            const start =
+              field.selectionStart > 0
+                ? field.value.lastIndexOf('\n', field.selectionStart - 1) + 1
+                : 0
+            if (event.key === ' ' && (field.selectionStart <= start || field.value[start] !== '#'))
+              event.preventDefault()
+            return
+          }
+          const field = event.currentTarget
+          if (onBoundaryKey && field.selectionStart === field.selectionEnd) {
+            const atStart = field.selectionStart === 0
+            const atEnd = field.selectionStart === field.value.length
+            const menuArrows =
+              command && tools.length && (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+            const boundary =
+              !menuArrows &&
+              ((hasPreviousLines &&
+                (event.key === 'ArrowUp' ||
+                  (atStart && (event.key === 'ArrowLeft' || event.key === 'Backspace')))) ||
+                (hasFollowingLines &&
+                  (event.key === 'ArrowDown' ||
+                    (atEnd && (event.key === 'ArrowRight' || event.key === 'Delete')))))
+            if (boundary) {
+              event.preventDefault()
+              setCommand(undefined)
+              onBoundaryKey(event.key as ActivityEditorBoundaryKey, field.selectionStart)
+              return
+            }
+          }
+          if (!trailing || !command) return
           if (event.key === 'Escape') {
             event.preventDefault()
             setCommand(undefined)

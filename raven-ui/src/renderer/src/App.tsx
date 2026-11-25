@@ -1,3 +1,4 @@
+import { UiIcon, type UiIconName } from './components/UiIcon'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import ravenIcon from '../../../resources/icon.svg'
 import { useBackendStatus } from './backend/useBackendStatus'
@@ -44,15 +45,14 @@ const navigationItems = [
   'Settings',
   'Help'
 ] as const
-const navigationIcons: Record<(typeof navigationItems)[number], string> = {
-  Pack: 'M3 3.5h14v4H3z M4.5 7.5v8a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-8 M8 10.5h4',
-  Profiles: 'M13 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M4 17v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2',
-  Library: 'M3 4h3v12H3z M8.5 4h3v12h-3z M13.5 5l2.7-.8 3 11.2-2.7.8z',
-  Tools: 'M12 3a5 5 0 0 0-5.8 6.3l-3.9 3.9a2.1 2.1 0 0 0 3 3l3.9-3.9A5 5 0 0 0 16.7 6L13 9l-3-3z',
-  Conversations:
-    'M4 4h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8l-4 3v-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M6.5 8h7 M6.5 11h5',
-  Settings: 'M3 5h14 M3 10h14 M3 15h14 M7 3v4 M13 8v4 M8 13v4',
-  Help: 'M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z M8 7.5a2 2 0 1 1 3.1 1.7c-.8.5-1.1 1-1.1 1.8 M10 13.8h.01'
+const navigationIcons: Record<(typeof navigationItems)[number], UiIconName> = {
+  Conversations: 'chat',
+  Tools: 'tools',
+  Library: 'library',
+  Pack: 'archive',
+  Profiles: 'profile',
+  Settings: 'settings',
+  Help: 'help'
 }
 const panelMinWidth = 170
 const panelMaxWidth = 440
@@ -359,19 +359,29 @@ function App(): React.JSX.Element {
                 }
               }}
             >
-              <svg
-                viewBox="0 0 20 20"
-                width="22"
-                height="22"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d={navigationIcons[item]} />
-              </svg>
+              {item === 'Profiles' || item === 'Tools' ? (
+                <svg
+                  viewBox="0 0 20 20"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={
+                      item === 'Profiles'
+                        ? 'M13 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M4 17v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2'
+                        : 'M12 3a5 5 0 0 0-5.8 6.3l-3.9 3.9a2.1 2.1 0 0 0 3 3l3.9-3.9A5 5 0 0 0 16.7 6L13 9l-3-3z'
+                    }
+                  />
+                </svg>
+              ) : (
+                <UiIcon name={navigationIcons[item]} size={22} />
+              )}
             </button>
           ))}
         </nav>

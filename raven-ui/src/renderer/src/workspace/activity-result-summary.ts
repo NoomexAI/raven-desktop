@@ -1,4 +1,9 @@
-import type { ActivityInput, ActivityRecord, ActivityRun } from '../../../shared/activities'
+import {
+  activityTools,
+  type ActivityInput,
+  type ActivityRecord,
+  type ActivityRun
+} from '../../../shared/activities'
 import {
   activityResultTitle,
   liveActivityContent,
@@ -10,6 +15,16 @@ import { resultExcerpt } from './result-summary'
 
 function countLabel(count: number | undefined, singular: string, plural = `${singular}s`): string {
   return count === undefined ? plural : `${count} ${count === 1 ? singular : plural}`
+}
+
+export function activityHeaderTitle(
+  input: ActivityInput,
+  activity?: ActivityRecord,
+  run?: ActivityRun
+): string {
+  return activity || run?.activityId
+    ? activityResultTitle(input, activity, run?.result)
+    : activityTools[input.kind].label
 }
 
 export function activityResultSummary(

@@ -161,7 +161,9 @@ export function FindPage({ connected }: { connected: boolean }): React.JSX.Eleme
   return (
     <div className="retrieval-page find-page">
       <header>
-        <h2>Find in documents</h2>
+        <h2 className="single-line-title" data-tooltip="Find in documents">
+          Find in documents
+        </h2>
         <p className="retrieval-page__muted">
           Find exact text in stored document sections. No model required.
         </p>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../backend/errorMessage'
 import { ActivityResultDisclosure } from './ActivityResultDisclosure'
 import { RetrievedSectionContent } from './ResultContent'
+import { ResultTree } from './ResultTree'
 import {
   evidenceKey,
   type EvidenceReference,
@@ -108,40 +109,42 @@ export function RetrievalResults({
           </span>
         </div>
       )}
-      {result.sections.map((section) => (
-        <ActivityResultDisclosure
-          viewer={{
-            kind: 'retrieved-section',
-            key: JSON.stringify([sourceKey, 'retrieved-section', evidenceKey(section)]),
-            title: `${section.file_name} · ${section.section_id}`,
-            section,
-            agreement: result.agreement
-          }}
-          key={evidenceKey(section)}
-          kind="list_sections"
-          title={`${section.file_name} · ${section.section_id}`}
-          actions={
-            <input
-              aria-label={`Select section ${section.section_id}`}
-              type="checkbox"
-              disabled={busy}
-              checked={selected.has(evidenceKey(section))}
-              onClick={(event) => event.stopPropagation()}
-              onChange={(event) => {
-                const checked = event.target.checked
-                setSelected((current) => {
-                  const next = new Set(current)
-                  if (checked) next.add(evidenceKey(section))
-                  else next.delete(evidenceKey(section))
-                  return next
-                })
-              }}
-            />
-          }
-        >
-          <RetrievedSectionContent section={section} agreement={result.agreement} />
-        </ActivityResultDisclosure>
-      ))}
+      <ResultTree>
+        {result.sections.map((section) => (
+          <ActivityResultDisclosure
+            viewer={{
+              kind: 'retrieved-section',
+              key: JSON.stringify([sourceKey, 'retrieved-section', evidenceKey(section)]),
+              title: `${section.file_name} · ${section.section_id}`,
+              section,
+              agreement: result.agreement
+            }}
+            key={evidenceKey(section)}
+            kind="list_sections"
+            title={`${section.file_name} · ${section.section_id}`}
+            actions={
+              <input
+                aria-label={`Select section ${section.section_id}`}
+                type="checkbox"
+                disabled={busy}
+                checked={selected.has(evidenceKey(section))}
+                onClick={(event) => event.stopPropagation()}
+                onChange={(event) => {
+                  const checked = event.target.checked
+                  setSelected((current) => {
+                    const next = new Set(current)
+                    if (checked) next.add(evidenceKey(section))
+                    else next.delete(evidenceKey(section))
+                    return next
+                  })
+                }}
+              />
+            }
+          >
+            <RetrievedSectionContent section={section} agreement={result.agreement} />
+          </ActivityResultDisclosure>
+        ))}
+      </ResultTree>
       {!result.sections.length && <p className="activity-muted">No matching sections found.</p>}
       {!!result.sections.length && actions}
     </div>

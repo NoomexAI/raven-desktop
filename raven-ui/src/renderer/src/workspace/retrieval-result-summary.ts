@@ -18,10 +18,7 @@ export function retrievalResultSummary(
     result.sections.map((section) => JSON.stringify([section.knowledge_name, section.file_name]))
   )
   return {
-    title: resultExcerpt(
-      input?.query ? `Retrieved sections for “${input.query}”` : 'Retrieved document sections',
-      150
-    ),
+    title: input?.query ? `Retrieved sections for “${input.query}”` : 'Retrieved document sections',
     description: resultExcerpt(
       [
         `${count(result.sections.length, 'section')} across ${count(files.size, 'file')}`,
@@ -45,12 +42,9 @@ export function reconstructionResultSummary(files: readonly ReconstructedFile[])
     0
   )
   return {
-    title: resultExcerpt(
-      names.length
-        ? `Reconstructed ${names.join(', ')}${files.length > 2 ? ` and ${files.length - 2} more files` : ''}`
-        : 'Reconstructed source files',
-      150
-    ),
+    title: names.length
+      ? `Reconstructed ${names.join(', ')}${files.length > 2 ? ` and ${files.length - 2} more files` : ''}`
+      : 'Reconstructed source files',
     description: `${count(files.length, 'source file')} · ${count(selected, 'selected section')}`
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Conversation } from '../../../shared/backend'
 import type { ActivitySearch } from '../workspace/activity-search'
 import { ActivityScopeView } from './ActivityScopeView'
@@ -43,12 +43,14 @@ export function ActivityNotebookHeader({
   conversation,
   search,
   onSearchChange,
-  agentBusy
+  agentBusy,
+  children
 }: {
   conversation: Conversation
   search: ActivitySearch
   onSearchChange: (search: ActivitySearch) => void
   agentBusy: boolean
+  children?: ReactNode
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const selectedField = search.field ?? 'all'
@@ -86,7 +88,12 @@ export function ActivityNotebookHeader({
   return (
     <header className="activity-notebook__header">
       <div className="activity-notebook__heading">
-        <h2>{conversation.title || 'Untitled conversation'}</h2>
+        <h2
+          className="single-line-title"
+          data-tooltip={conversation.title || 'Untitled conversation'}
+        >
+          {conversation.title || 'Untitled conversation'}
+        </h2>
         <div className="activity-notebook__header-actions">
           <button
             ref={trigger}
@@ -149,6 +156,7 @@ export function ActivityNotebookHeader({
           />
         </div>
       )}
+      {children}
     </header>
   )
 }

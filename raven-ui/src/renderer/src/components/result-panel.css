@@ -1,0 +1,77 @@
+.result-group {
+  min-width: 0;
+}
+.result-group__context {
+  margin: 0 0 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.result-panel {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}
+.result-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 0 12px;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.result-panel__header > svg {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+.result-panel__header strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+}
+.result-panel__header strong mark {
+  font-weight: inherit;
+}
+.result-panel__summary {
+  margin: 0 0 12px 26px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+summary.result-panel__header::before {
+  margin: 0;
+  opacity: 0.5;
+}
+.result-panel[open] > .result-panel__header,
+.result-panel > header {
+  border: 0;
+}
+.result-panel__body {
+  padding: 0 0 4px;
+  min-width: 0;
+  max-height: 720px;
+  overflow: auto;
+  overscroll-behavior: auto;
+}
+.result-panel__body > .activity-result-tree__box-actions {
+  padding-top: 10px;
+}
+.result-panel__description {
+  margin: 12px 0;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+.result-panel__body > .activity-card__restore {
+  padding-block: 12px;
+}
+.result-panel__body > :is(.agent-chain__result, .agent-chain__fields) {
+  padding-top: 12px;
+}
+.activity-editor__tool[data-locked='true'] .result-panel__body {
+  max-height: var(--activity-locked-result-height, 300px);
+}

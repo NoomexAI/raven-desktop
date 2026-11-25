@@ -1,12 +1,15 @@
 import type { AgentTurn, AgentRun } from '../../../../shared/agent'
 import { taskIsActive } from '../../../../shared/backend'
 import { agentChainDocument } from '../../workspace/agent-documents'
-import { agentTurnSummary } from '../../workspace/agent-turn-summary'
-import { ActivityResultDisclosure } from '../ActivityResultDisclosure'
+import { useContext, useId, useState } from 'react'
+import { useActivityDisclosure } from '../../workspace/activity-view'
+import { SearchHighlightFieldContext } from '../../workspace/search-highlight-context'
+import { ActivityCardHeader } from '../ActivityCardHeader'
+import { ResultPanel } from '../ResultPanel'
 import { ChatMarkdown } from '../ChatMarkdown'
-import { formatResourceDate } from '../resourceDate'
 import { AgentTurnChain } from './AgentTurnChain'
-import { SearchHighlight } from '../SearchHighlight'
+import { ActivityMetadata, ActivityStatusDetails } from '../ActivityStatusDetails'
+import { OpenInViewerButton } from '../OpenInViewerButton'
 
 export function AgentTurnCard({
   conversationId,
@@ -23,51 +26,66 @@ export function AgentTurnCard({
   const committed = !!turn?.result || run?.status === 'completed'
   const turnId = turn?.turn_id ?? run?.turnId
   const timestamp = turn?.committed_at ?? run?.startedAt
-  const summary = agentTurnSummary(turn, run)
+  const [expanded, setExpanded] = useActivityDisclosure(!committed, true, 'header')
+  const [activated, setActivated] = useState(expanded)
+  if (expanded && !activated) setActivated(true)
+  const bodyId = useId()
+  const searchField = useContext(SearchHighlightFieldContext)
   return (
     <>
       <section className="activity-card agent-turn-card" aria-label="Agent message">
-        <header className="activity-card__header">
-          <h3>
-            <SearchHighlight text="Agent message" field="name" />
-          </h3>
-          <span
-            className="activity-card__status"
-            data-status={committed ? 'completed' : run?.status}
-          >
-            {committed
-              ? 'Committed'
-              : taskIsActive(run)
-                ? 'Running'
-                : run?.status === 'cancelled'
-                  ? 'Cancelled'
-                  : 'Failed'}
-          </span>
-        </header>
-        {timestamp && (
-          <div className="activity-card__meta">
-            <time dateTime={timestamp}>
-              <SearchHighlight text={formatResourceDate(timestamp)} field="date" />
-            </time>
-          </div>
-        )}
-        <div className="agent-turn-card__query">
-          <ChatMarkdown>{query}</ChatMarkdown>
+        <ActivityCardHeader
+          title="Agent message"
+          kind="agent"
+          expanded={expanded}
+          controls={`${bodyId} ${bodyId}-result`}
+          onToggle={() => setExpanded((value) => !value)}
+          status={
+            <ActivityStatusDetails
+              timestamp={timestamp}
+              status={committed ? 'completed' : run?.status}
+              label={
+                committed
+                  ? 'Committed'
+                  : taskIsActive(run)
+                    ? 'Running'
+                    : run?.status === 'cancelled'
+                      ? 'Cancelled'
+                      : 'Failed'
+              }
+            />
+          }
+        >
+          {committed && turnId && (
+            <OpenInViewerButton document={agentChainDocument(conversationId, turnId, query)} />
+          )}
+        </ActivityCardHeader>
+        <div id={bodyId} className="activity-card__body" hidden={!expanded}>
+          {searchField === 'date' && <ActivityMetadata timestamp={timestamp} />}
+          {!committed && (
+            <div className="agent-turn-card__query">
+              <ChatMarkdown>{query}</ChatMarkdown>
+            </div>
+          )}
+          {!committed && run?.error && <p role="alert">{run.error}</p>}
         </div>
-        {!committed && run?.error && <p role="alert">{run.error}</p>}
       </section>
       {committed && turnId && (
-        <section className="activity-result" aria-label="Agent turn result">
-          <ActivityResultDisclosure
-            title={summary.title}
-            description={summary.description}
-            kind="agent"
-            defaultOpen={false}
-            lazy
-            viewer={agentChainDocument(conversationId, turnId, query)}
-          >
-            <AgentTurnChain conversationId={conversationId} turnId={turnId} connected={connected} />
-          </ActivityResultDisclosure>
+        <section
+          className="activity-result"
+          id={`${bodyId}-result`}
+          hidden={!expanded}
+          aria-label="Agent turn result"
+        >
+          {activated && (
+            <ResultPanel embedded>
+              <AgentTurnChain
+                conversationId={conversationId}
+                turnId={turnId}
+                connected={connected}
+              />
+            </ResultPanel>
+          )}
         </section>
       )}
     </>

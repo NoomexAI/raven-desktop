@@ -22,7 +22,9 @@ export function ViewerPage({
     <section className="viewer-page">
       <header className="viewer-page__header">
         <span>Viewer</span>
-        <h2>{document.title}</h2>
+        <h2 className="single-line-title" data-tooltip={document.title}>
+          {document.title}
+        </h2>
       </header>
       <div className="viewer-page__content">
         {document.kind === 'agent-chain' ? (
@@ -45,7 +47,7 @@ export function ViewerPage({
         ) : document.kind === 'preference' ? (
           <PreferenceContent item={document.item} />
         ) : document.kind === 'metadata' ? (
-          <MetadataContent item={document.item} />
+          <MetadataContent item={document.item} title={document.title} />
         ) : document.kind === 'retrieved-section' ? (
           <RetrievedSectionContent section={document.section} agreement={document.agreement} />
         ) : (

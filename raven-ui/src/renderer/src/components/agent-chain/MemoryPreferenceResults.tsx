@@ -1,4 +1,5 @@
 import { ActivityResultDisclosure } from '../ActivityResultDisclosure'
+import { ResultTree } from '../ResultTree'
 import { MetadataContent } from '../ResultContent'
 import { ChatMarkdown } from '../ChatMarkdown'
 import './agent-chain.css'
@@ -91,34 +92,36 @@ export function MemoryResults({
   if (!results.length) return <p className="activity-muted">No matching conversation turns.</p>
   return (
     <div className="agent-memory-results">
-      {results.map((value, index) => {
-        const item = record(value)
-        const messages = Array.isArray(item.messages) ? item.messages.map(record) : []
-        const prompt = messageText(messages.find((message) => message.role === 'user')?.content)
-        let query = prompt
-        try {
-          const payload = record(JSON.parse(prompt))
-          if (typeof payload.current_query === 'string') query = payload.current_query
-        } catch {
-          /* A plain prompt needs no decoding. */
-        }
-        const title = `Memory match ${index + 1}${query ? ` · ${preview(query)}` : ''}`
-        return (
-          <ActivityResultDisclosure
-            key={String(item.turn_id ?? index)}
-            kind="memory"
-            title={title}
-            viewer={{
-              kind: 'memory-match',
-              key: JSON.stringify([sourceKey, 'memory', item.turn_id ?? index]),
-              title,
-              item
-            }}
-          >
-            <MemoryMatchContent item={item} />
-          </ActivityResultDisclosure>
-        )
-      })}
+      <ResultTree>
+        {results.map((value, index) => {
+          const item = record(value)
+          const messages = Array.isArray(item.messages) ? item.messages.map(record) : []
+          const prompt = messageText(messages.find((message) => message.role === 'user')?.content)
+          let query = prompt
+          try {
+            const payload = record(JSON.parse(prompt))
+            if (typeof payload.current_query === 'string') query = payload.current_query
+          } catch {
+            /* A plain prompt needs no decoding. */
+          }
+          const title = `Memory match ${index + 1}${query ? ` · ${preview(query)}` : ''}`
+          return (
+            <ActivityResultDisclosure
+              key={String(item.turn_id ?? index)}
+              kind="memory"
+              title={title}
+              viewer={{
+                kind: 'memory-match',
+                key: JSON.stringify([sourceKey, 'memory', item.turn_id ?? index]),
+                title,
+                item
+              }}
+            >
+              <MemoryMatchContent item={item} />
+            </ActivityResultDisclosure>
+          )
+        })}
+      </ResultTree>
     </div>
   )
 }
@@ -132,26 +135,28 @@ export function PreferenceResults({
     return <p className="activity-muted">No saved conversation preferences.</p>
   return (
     <div className="agent-preference-results">
-      {preferences.map((value, index) => {
-        const item = record(value)
-        const text = typeof item.text === 'string' ? item.text : ''
-        const title = text ? `Preference · ${preview(text)}` : `Preference ${index + 1}`
-        return (
-          <ActivityResultDisclosure
-            key={String(item.preference_id ?? index)}
-            kind="preference"
-            title={title}
-            viewer={{
-              kind: 'preference',
-              key: JSON.stringify([sourceKey, 'preference', item.preference_id ?? index]),
-              title,
-              item
-            }}
-          >
-            <PreferenceContent item={item} />
-          </ActivityResultDisclosure>
-        )
-      })}
+      <ResultTree>
+        {preferences.map((value, index) => {
+          const item = record(value)
+          const text = typeof item.text === 'string' ? item.text : ''
+          const title = text ? `Preference · ${preview(text)}` : `Preference ${index + 1}`
+          return (
+            <ActivityResultDisclosure
+              key={String(item.preference_id ?? index)}
+              kind="preference"
+              title={title}
+              viewer={{
+                kind: 'preference',
+                key: JSON.stringify([sourceKey, 'preference', item.preference_id ?? index]),
+                title,
+                item
+              }}
+            >
+              <PreferenceContent item={item} />
+            </ActivityResultDisclosure>
+          )
+        })}
+      </ResultTree>
     </div>
   )
 }

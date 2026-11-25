@@ -26,6 +26,8 @@ export const generalChannels = {
   update: 'general:update',
   changed: 'general:changed',
   saveWorkspace: 'general:workspace',
+  getActivityNotebook: 'general:activity-notebook:get',
+  saveActivityNotebook: 'general:activity-notebook:save',
   openFolder: 'general:open-folder'
 } as const
 export interface GeneralApi {
@@ -33,6 +35,8 @@ export interface GeneralApi {
   updateGeneral(preferences: GeneralPreferences): Promise<GeneralPreferences>
   onGeneralChanged(listener: (preferences: GeneralPreferences) => void): () => void
   saveWorkspace(workspace: SavedWorkspace): Promise<void>
+  getActivityNotebook(conversationId: string): Promise<ActivityNotebookLayout>
+  saveActivityNotebook(conversationId: string, layout: ActivityNotebookLayout): Promise<void>
   openStorageFolder(location: StorageLocation): Promise<void>
 }
 export function validGeneral(value: unknown): value is GeneralPreferences {
@@ -66,3 +70,4 @@ export function validWorkspace(value: unknown): value is SavedWorkspace {
   )
 }
 import { validToolState, type ToolTabState } from './tool-state'
+import type { ActivityNotebookLayout } from './activity-notebook'

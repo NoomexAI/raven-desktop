@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { KnowledgeSection } from '../../../shared/navigation'
 import type { FileHits, FindOptions, TextHit } from '../workspace/document-find'
 import { ActivityResultDisclosure } from './ActivityResultDisclosure'
+import { ResultPanel } from './ResultPanel'
+import { ResultTree } from './ResultTree'
 
 function SectionCard({
   source,
@@ -148,16 +150,20 @@ export function FindResults({
 }): React.JSX.Element {
   return (
     <section className="find-results" aria-label="Search results">
-      {results.flatMap((source) =>
-        source.hits.map((hit) => (
-          <SectionCard
-            key={JSON.stringify([source.knowledge, source.file, hit.sectionId])}
-            source={source}
-            hit={hit}
-            options={options}
-          />
-        ))
-      )}
+      <ResultPanel>
+        <ResultTree>
+          {results.flatMap((source) =>
+            source.hits.map((hit) => (
+              <SectionCard
+                key={JSON.stringify([source.knowledge, source.file, hit.sectionId])}
+                source={source}
+                hit={hit}
+                options={options}
+              />
+            ))
+          )}
+        </ResultTree>
+      </ResultPanel>
     </section>
   )
 }

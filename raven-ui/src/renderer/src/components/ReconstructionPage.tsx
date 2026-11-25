@@ -67,7 +67,9 @@ export function ReconstructionPage({
   return (
     <div className="retrieval-page reconstruction-page">
       <header>
-        <h2>Reconstruct</h2>
+        <h2 className="single-line-title" data-tooltip="Reconstruct">
+          Reconstruct
+        </h2>
         <p className="retrieval-page__muted">
           Reconstruct source files from exported evidence. Referenced knowledges and files must be
           available in RAVEN.
@@ -123,12 +125,7 @@ export function ReconstructionPage({
       )}
       <div className="retrieval-page__outputs">
         {operation?.status === 'completed' && operation.files && (
-          <ActivityResultDisclosure
-            kind="reconstruction"
-            title={summary.title}
-            description={summary.description}
-            root
-          >
+          <ActivityResultDisclosure kind="reconstruction" title={summary.title} root>
             <ReconstructedSources
               key={operation.id}
               sourceKey={operation.id ?? tabId}

@@ -1,6 +1,6 @@
 import { activityTools, type ActivityInput } from '../../../shared/activities'
 import { activityInputFromRecord, activityResultTitle, activitySummary } from './activity-content'
-import { activityResultSummary } from './activity-result-summary'
+import { activityHeaderTitle, activityResultSummary } from './activity-result-summary'
 import { agentTurnSummary } from './agent-turn-summary'
 import type { ActivityTimelineEntry } from './activity-timeline'
 import { formatResourceDate } from '../components/resourceDate'
@@ -86,7 +86,7 @@ export function activityMatchesSearch(
       result = `${summary.title} ${summary.description}`
   } else {
     const input = entry.run?.input ?? activityInputFromRecord(entry.activity!)
-    name = manualName(input)
+    name = activityHeaderTitle(input, entry.activity, entry.run)
     body = manualBody(input)
     if (entry.activity || entry.run?.activityId) {
       const summary = activityResultSummary(input, entry.activity, entry.run)

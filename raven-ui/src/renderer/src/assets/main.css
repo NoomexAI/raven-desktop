@@ -11,6 +11,8 @@
   /* 360px at the default 1280px window width. */
   --command-palette-width: 28.125vw;
   position: relative;
+  /* Keep title-bar menus above sticky workspace headers. */
+  z-index: 10;
   flex: none;
   height: calc(env(titlebar-area-height, 36px) + 1px);
   background: var(--color-background-soft);

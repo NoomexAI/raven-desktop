@@ -98,7 +98,9 @@ export function RetrievalPage({
   return (
     <div className="retrieval-page">
       <header>
-        <h2>Retrieve</h2>
+        <h2 className="single-line-title" data-tooltip="Retrieve">
+          Retrieve
+        </h2>
         <p className="retrieval-page__muted">
           Search your documents and reconstruct the sources behind the results.
         </p>
@@ -151,12 +153,7 @@ export function RetrievalPage({
       )}
       <div className="retrieval-page__outputs">
         {retrieval?.status === 'completed' && retrieval.result && (
-          <ActivityResultDisclosure
-            kind="retrieval"
-            title={retrievedSummary.title}
-            description={retrievedSummary.description}
-            root
-          >
+          <ActivityResultDisclosure kind="retrieval" title={retrievedSummary.title} root>
             <RetrievalResults
               sourceKey={retrieval.id ?? tabId}
               key={retrieval.id}
@@ -171,12 +168,7 @@ export function RetrievalPage({
           <OperationStatus operation={reconstruction} onCancel={cancel} />
         )}
         {reconstruction?.status === 'completed' && reconstruction.files && (
-          <ActivityResultDisclosure
-            kind="reconstruction"
-            title={reconstructedSummary.title}
-            description={reconstructedSummary.description}
-            root
-          >
+          <ActivityResultDisclosure kind="reconstruction" title={reconstructedSummary.title} root>
             <ReconstructedSources
               key={reconstruction.id}
               sourceKey={reconstruction.id ?? tabId}
