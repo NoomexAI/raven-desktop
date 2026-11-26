@@ -5,6 +5,7 @@ import { useBackendStatus } from './backend/useBackendStatus'
 import { useIngestionQueue } from './backend/useIngestionQueue'
 import { useModels } from './backend/useModels'
 import { CommandPalette } from './components/CommandPalette'
+import { ThemeToggleButton } from './components/ThemeToggleButton'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
 import { StatusHistory } from './components/StatusHistory'
@@ -86,6 +87,7 @@ function PanelResizeHandle({
   return (
     <div
       className="panel-resize-handle"
+      data-side={side}
       role="separator"
       aria-label={side === 'left' ? 'Resize left panel' : 'Resize right panel'}
       aria-controls={`${side}-panel`}
@@ -298,32 +300,35 @@ function App(): React.JSX.Element {
               ])
             }
           />
-          {!isFullPage && (
-            <div className="title-bar__panels" role="group" aria-label="Panel controls">
-              <button
-                className="icon-button"
-                type="button"
-                aria-label="Left panel"
-                aria-controls="left-panel"
-                aria-expanded={leftPanelOpen}
-                data-tooltip={leftPanelOpen ? 'Hide left panel' : 'Show left panel'}
-                onClick={() => setLeftPanelOpen((open) => !open)}
-              >
-                <PanelIcon side="left" />
-              </button>
-              <button
-                className="icon-button"
-                type="button"
-                aria-label="Right panel"
-                aria-controls="right-panel"
-                aria-expanded={rightPanelOpen}
-                data-tooltip={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
-                onClick={() => setRightPanelOpen((open) => !open)}
-              >
-                <PanelIcon side="right" />
-              </button>
-            </div>
-          )}
+          <div className="title-bar__panels" role="group" aria-label="Title bar controls">
+            <ThemeToggleButton />
+            {!isFullPage && (
+              <>
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label="Left panel"
+                  aria-controls="left-panel"
+                  aria-expanded={leftPanelOpen}
+                  data-tooltip={leftPanelOpen ? 'Hide left panel' : 'Show left panel'}
+                  onClick={() => setLeftPanelOpen((open) => !open)}
+                >
+                  <PanelIcon side="left" />
+                </button>
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label="Right panel"
+                  aria-controls="right-panel"
+                  aria-expanded={rightPanelOpen}
+                  data-tooltip={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
+                  onClick={() => setRightPanelOpen((open) => !open)}
+                >
+                  <PanelIcon side="right" />
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
       <div
@@ -366,7 +371,7 @@ function App(): React.JSX.Element {
                   height="22"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.2"
+                  strokeWidth={item === 'Tools' ? 0.94 : 1.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"

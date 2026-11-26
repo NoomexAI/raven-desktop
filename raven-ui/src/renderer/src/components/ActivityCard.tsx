@@ -25,6 +25,7 @@ import { useActivityDisclosure } from '../workspace/activity-view'
 
 export function ActivityDraftCard({
   hideRemove = false,
+  runBlocked = false,
   id,
   initial,
   connected,
@@ -35,6 +36,7 @@ export function ActivityDraftCard({
   onToggleLock
 }: {
   hideRemove?: boolean
+  runBlocked?: boolean
   id: string
   initial: ActivityInput
   connected: boolean
@@ -58,7 +60,7 @@ export function ActivityDraftCard({
   }
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (submitting || busy || !connected) return
+    if (submitting || busy || !connected || runBlocked) return
     setError('')
     setSubmitting(true)
     try {
@@ -85,8 +87,14 @@ export function ActivityDraftCard({
         onToggle={() => setExpanded((value) => !value)}
       >
         <ActivityRunButton
-          label={submitting ? 'Starting…' : 'Run'}
-          disabled={!connected || busy || submitting}
+          label={
+            runBlocked
+              ? 'Run or remove the earlier activity first'
+              : submitting
+                ? 'Starting…'
+                : 'Run'
+          }
+          disabled={!connected || busy || submitting || runBlocked}
           onClick={runTool}
         />
         <ActivityLockButton locked={locked} onClick={onToggleLock} />
@@ -112,6 +120,8 @@ export function ActivityDraftCard({
 
 export function ActivityHistoryCard({
   readOnly = false,
+  retryBlocked = false,
+  onRetry,
   activity,
   run,
   connected,
@@ -122,6 +132,8 @@ export function ActivityHistoryCard({
   onToggleLock
 }: {
   readOnly?: boolean
+  retryBlocked?: boolean
+  onRetry?: (input: ActivityInput) => Promise<void>
   activity?: ActivityRecord
   run?: ActivityRun
   connected: boolean
@@ -133,6 +145,7 @@ export function ActivityHistoryCard({
 }): React.JSX.Element {
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const [expanded, setExpanded] = useActivityDisclosure(true, true, 'header')
   const bodyId = useId()
   const searchField = useContext(SearchHighlightFieldContext)
@@ -151,6 +164,19 @@ export function ActivityHistoryCard({
   const running = taskIsActive(run)
   const confirmed = Boolean(activity) && !running
   const status = confirmed ? 'completed' : (run?.status ?? 'completed')
+  const retryable = !activity && !run?.activityId && (status === 'failed' || status === 'cancelled')
+  async function retry(): Promise<void> {
+    if (!onRetry || retryBlocked || retrying || busy || !connected) return
+    setError('')
+    setRetrying(true)
+    try {
+      await onRetry(input)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setRetrying(false)
+    }
+  }
   const timestamp = activity?.recorded_at ?? run?.startedAt
   const progress =
     status === 'completed'
@@ -210,9 +236,22 @@ export function ActivityHistoryCard({
             </button>
           )}
           <ActivityRunButton
-            label="Run again"
-            disabled={!connected || busy || running || removing}
-            onClick={() => onInsert(input)}
+            label={
+              retryable
+                ? retryBlocked
+                  ? 'Run or remove the earlier activity first'
+                  : 'Retry'
+                : 'Run again'
+            }
+            disabled={
+              !connected ||
+              busy ||
+              running ||
+              removing ||
+              retrying ||
+              (retryable && (retryBlocked || !onRetry))
+            }
+            onClick={() => (retryable ? void retry() : onInsert(input))}
           />
           <ActivityLockButton locked={locked} onClick={onToggleLock} />
           {!activity?.turn_id && !readOnly && (
@@ -224,7 +263,7 @@ export function ActivityHistoryCard({
                     ? 'Cancel the activity before removing it'
                     : 'Remove activity'
               }
-              disabled={!connected || running || removing}
+              disabled={!connected || running || removing || retrying}
               onClick={() => void remove()}
             />
           )}

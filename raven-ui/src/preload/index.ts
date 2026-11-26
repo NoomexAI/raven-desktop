@@ -94,6 +94,7 @@ const api: BackendApi = {
   restartApplication: () => invoke(backendChannels.restartApplication),
   getAppearance: () => invoke(backendChannels.appearance),
   setAppearance: (value) => invoke(backendChannels.setAppearance, value),
+  toggleThemeMode: () => invoke(backendChannels.toggleThemeMode),
   setThemeWeight: (weight) => invoke(backendChannels.setThemeWeight, weight),
   createTheme: (value, overwriteId) => invoke(backendChannels.createTheme, value, overwriteId),
   deleteTheme: (id) => invoke(backendChannels.deleteTheme, id),

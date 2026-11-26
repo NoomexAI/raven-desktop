@@ -1,10 +1,22 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
 import type { ActivityRun } from '../../../shared/activities'
+import type { AgentRun } from '../../../shared/agent'
 import type { ActivityNotebookLayout } from '../../../shared/activity-notebook'
 import { errorMessage } from '../backend/errorMessage'
 import type { ActivityEditorBlock } from './activity-editor'
 import type { ActivityExpansion } from './activity-view'
-import { restoreNotebookBlocks, saveNotebookLayout } from './activity-notebook-layout'
+import {
+  anchorAgentNotes,
+  restoreNotebookBlocks,
+  saveNotebookLayout
+} from './activity-notebook-layout'
 
 type NotebookState = {
   blocks: ActivityEditorBlock[]
@@ -24,7 +36,8 @@ type NotebookState = {
 
 export function useActivityNotebookState(
   conversationId: string,
-  runs: ActivityRun[]
+  runs: ActivityRun[],
+  agentRuns: AgentRun[] = []
 ): NotebookState {
   const [blocks, setBlocks] = useState<ActivityEditorBlock[]>([])
   const [compactView, setCompactView] = useState(true)
@@ -39,6 +52,8 @@ export function useActivityNotebookState(
   const [saveError, setSaveError] = useState('')
   const [loadRetry, setLoadRetry] = useState(0)
   const [saveRetry, setSaveRetry] = useState(0)
+  const [openedAt] = useState(() => Date.now())
+  const seenAgentRuns = useRef(new Set<string>())
 
   useEffect(() => {
     let current = true
@@ -66,13 +81,21 @@ export function useActivityNotebookState(
     }
   }, [conversationId, loadRetry])
 
+  const ready = loaded === conversationId
+  useLayoutEffect(() => {
+    if (!ready) return
+    const fresh = agentRuns.filter((run) => !seenAgentRuns.current.has(run.id))
+    for (const run of fresh) seenAgentRuns.current.add(run.id)
+    const startedHere = fresh.filter((run) => Date.parse(run.startedAt ?? '') >= openedAt)
+    if (startedHere.length) setBlocks((previous) => anchorAgentNotes(previous, startedHere))
+  }, [ready, agentRuns, openedAt])
+
   const view: ActivityNotebookLayout['view'] = {
     ...(expansion ? { allExpanded: expansion.expanded } : {}),
     headersExpanded: headerExpansion.expanded,
     compact: compactView
   }
-  const serialized = JSON.stringify(saveNotebookLayout(blocks, runs, view))
-  const ready = loaded === conversationId
+  const serialized = JSON.stringify(saveNotebookLayout(blocks, runs, view, agentRuns))
   useEffect(() => {
     if (!ready || lastSaved === serialized) return
     let current = true

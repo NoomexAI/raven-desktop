@@ -43,6 +43,16 @@
   overflow-wrap: anywhere;
   overscroll-behavior-y: contain;
 }
+.agent-panel__messages::-webkit-scrollbar {
+  width: 6px;
+}
+.agent-panel__messages::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.agent-panel__messages::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
 .agent-panel__history {
   display: flow-root;
   min-width: 0;

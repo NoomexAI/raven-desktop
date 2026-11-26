@@ -1,4 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  shell,
+  type IpcMainInvokeEvent
+} from 'electron'
 import { randomUUID } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
 import { basename, dirname } from 'node:path'
@@ -500,6 +508,9 @@ export function registerBackendIpc(
   registerNavigationIpc(handle, request)
   handle(backendChannels.appearance, appearance.get)
   handle(backendChannels.setAppearance, appearance.set)
+  handle(backendChannels.toggleThemeMode, () =>
+    appearance.toggleMode(nativeTheme.shouldUseDarkColors)
+  )
   handle(backendChannels.setThemeWeight, appearance.setWeight)
   handle(backendChannels.createTheme, appearance.createTheme)
   handle(backendChannels.deleteTheme, appearance.deleteTheme)

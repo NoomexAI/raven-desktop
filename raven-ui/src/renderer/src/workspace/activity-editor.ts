@@ -1,9 +1,20 @@
-import type { ActivityInput } from '../../../shared/activities'
+import { activityTools, type ActivityInput, type ActivityKind } from '../../../shared/activities'
+
+export type ActivityEditorCommandKind = ActivityKind | 'comment'
+export const activityEditorCommands = {
+  ...activityTools,
+  comment: {
+    command: 'comment',
+    label: 'Comment',
+    description: 'Add a comment to group the following activities.'
+  }
+} as const
 
 export type ActivityEditorBlock =
   | { id: string; type: 'text'; text: string }
   | { id: string; type: 'tool'; input: ActivityInput }
   | { id: string; type: 'anchor'; activityId: string }
+  | { id: string; type: 'agent-anchor'; runId?: string; turnId?: string }
 
 export type ActivityCommand = { query: string; start: number; end: number }
 export type ActivityEditorCursor = { blockId: string; offset: number; revision: number }
@@ -51,7 +62,12 @@ export function activityTextAnchors(
   const anchors = new Map<string, Extract<ActivityEditorBlock, { type: 'text' }>>()
   blocks.forEach((block, index) => {
     const previous = blocks[index - 1]
-    const key = block.type === 'anchor' ? block.activityId : block.id
+    const key =
+      block.type === 'anchor'
+        ? block.activityId
+        : block.type === 'agent-anchor'
+          ? `agent-${block.turnId ?? block.runId}`
+          : block.id
     if (block.type !== 'text' && executedCards.has(key) && previous?.type === 'text')
       anchors.set(key, previous)
   })
@@ -88,6 +104,23 @@ export function insertActivityTool(
   })
 }
 
+export function insertActivityComment(
+  blocks: ActivityEditorBlock[],
+  textId: string,
+  command: ActivityCommand
+): ActivityEditorBlock[] {
+  const last = blocks.at(-1)
+  if (last?.type !== 'text' || last.id !== textId) return blocks
+  return blocks.map((block) =>
+    block.id === textId && block.type === 'text'
+      ? {
+          ...block,
+          text: block.text.slice(0, command.start) + '# ' + block.text.slice(command.end)
+        }
+      : block
+  )
+}
+
 export function removeActivityTool(
   blocks: ActivityEditorBlock[],
   id: string
@@ -112,8 +145,12 @@ export function removeActivityTool(
 export { sanitizeNotebookText as sanitizeActivityText } from '../../../shared/activity-notebook'
 
 /** A new comment needs a blank line after the previous comment's coverage. */
-export function activityCommentsAllowed(text: string, initiallyScoped: boolean): boolean {
-  let scoped = initiallyScoped
+export function activityCommentsAllowed(
+  text: string,
+  initiallyScoped: boolean,
+  immediatelyAfterBlock = false
+): boolean {
+  let scoped = initiallyScoped || immediatelyAfterBlock
   const lines = text.split('\n')
   return lines.every((line, index) => {
     if (!line && index < lines.length - 1) scoped = false

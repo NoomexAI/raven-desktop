@@ -1,38 +1,48 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { activityTools, type ActivityKind } from '../../../shared/activities'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react'
+import type { ActivityKind } from '../../../shared/activities'
+import { notebookCommentPrefix } from '../../../shared/activity-notebook'
+import { UiIcon } from './UiIcon'
 import {
   activityCaretRect,
+  activityEditorCommands,
+  type ActivityEditorCommandKind,
   activityCommandAt,
   activityCommentsAllowed,
   sanitizeActivityText,
   type ActivityEditorBoundaryKey,
   type ActivityCommand
 } from '../workspace/activity-editor'
-import { ActivityCommentGuide } from './ActivityAnnotations'
+import { ActivityInputGuide } from './ActivityAnnotations'
 
 export function ActivityCommandMenu({
   value = '',
   onChange,
   onInsert,
+  onComment,
   autoFocus = false,
   trailing = false,
   commentScoped = false,
-  commentPreview = false,
+  inputGuide = false,
+  commentAllowed = true,
   hasPreviousLines = false,
   hasFollowingLines = false,
   caretRequest,
+  onContextMenu,
   onBoundaryKey
 }: {
   value?: string
   onChange?: (value: string, caret: number) => void
   onInsert: (kind: ActivityKind, command: ActivityCommand) => void
+  onComment?: (command: ActivityCommand) => void
   autoFocus?: boolean
   trailing?: boolean
   commentScoped?: boolean
-  commentPreview?: boolean
+  inputGuide?: boolean
+  commentAllowed?: boolean
   hasPreviousLines?: boolean
   hasFollowingLines?: boolean
   caretRequest?: { position: number; revision: number }
+  onContextMenu?: MouseEventHandler<HTMLDivElement>
   onBoundaryKey?: (key: ActivityEditorBoundaryKey, caret: number) => void
 }): React.JSX.Element {
   const input = useRef<HTMLTextAreaElement>(null)
@@ -41,15 +51,25 @@ export function ActivityCommandMenu({
   const [anchor, setAnchor] = useState<DOMRect>()
   const [active, setActive] = useState(0)
   const id = useId()
+  const commentPrefix = notebookCommentPrefix(value)
+  const isComment = commentPrefix > 0
+  const displayValue = value.slice(commentPrefix)
   const tools = (
-    Object.entries(activityTools) as [ActivityKind, (typeof activityTools)[ActivityKind]][]
-  ).filter(([kind, tool]) =>
-    `${kind} ${tool.command} ${tool.label} ${tool.description}`
-      .toLocaleLowerCase()
-      .includes(command?.query.toLocaleLowerCase() ?? '')
+    Object.entries(activityEditorCommands) as [
+      ActivityEditorCommandKind,
+      (typeof activityEditorCommands)[ActivityEditorCommandKind]
+    ][]
+  ).filter(
+    ([kind, tool]) =>
+      (kind !== 'comment' || (commentAllowed && !commentScoped && Boolean(onComment))) &&
+      `${kind} ${tool.command} ${tool.label} ${tool.description}`
+        .toLocaleLowerCase()
+        .includes(command?.query.toLocaleLowerCase() ?? '')
   )
   const index = Math.min(active, Math.max(0, tools.length - 1))
-  const requestedCaret = caretRequest?.position
+  const requestedCaret = caretRequest
+    ? Math.max(0, caretRequest.position - commentPrefix)
+    : undefined
   const caretRevision = caretRequest?.revision
   useLayoutEffect(() => {
     const field = input.current
@@ -75,7 +95,8 @@ export function ActivityCommandMenu({
     input.current.setSelectionRange(requestedCaret, requestedCaret)
   }, [requestedCaret, caretRevision])
   function updateCommand(field: HTMLTextAreaElement): void {
-    const next = trailing ? activityCommandAt(field.value, field.selectionStart) : undefined
+    const next =
+      trailing && !isComment ? activityCommandAt(field.value, field.selectionStart) : undefined
     setCommand(next)
     setActive(0)
     if (next) setAnchor(activityCaretRect(field))
@@ -109,9 +130,10 @@ export function ActivityCommandMenu({
   useEffect(() => {
     menu.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
-  function insert(kind: ActivityKind): void {
+  function insert(kind: ActivityEditorCommandKind): void {
     if (!trailing || !command) return
-    onInsert(kind, command)
+    if (kind === 'comment') onComment?.(command)
+    else onInsert(kind, command)
     setCommand(undefined)
   }
   return (
@@ -119,23 +141,27 @@ export function ActivityCommandMenu({
       className="activity-editor__text-block"
       data-empty={value.length === 0}
       data-trailing={trailing}
+      data-comment-line={isComment}
       data-comment-scoped={commentScoped}
+      data-input-guide={inputGuide}
       data-following-lines={hasFollowingLines}
+      onContextMenu={onContextMenu}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           input.current?.focus()
-          input.current?.setSelectionRange(value.length, value.length)
+          input.current?.setSelectionRange(displayValue.length, displayValue.length)
         }
       }}
     >
-      {commentPreview && <ActivityCommentGuide />}
+      {inputGuide && <ActivityInputGuide />}
+      {isComment && (
+        <UiIcon name="comment" size={16} className="activity-editor__comment-input-icon" />
+      )}
       <textarea
         ref={input}
         className="activity-editor__text"
-        value={value}
-        data-comments={
-          value.includes('#') && value.split('\n').every((line) => !line || line.startsWith('#'))
-        }
+        value={displayValue}
+        data-comments={isComment}
         rows={1}
         autoFocus={autoFocus}
         aria-label="Activity editor"
@@ -148,16 +174,30 @@ export function ActivityCommandMenu({
         spellCheck={false}
         onChange={(event) => {
           const field = event.currentTarget
-          const caret = sanitizeActivityText(field.value.slice(0, field.selectionStart)).length
-          const text = sanitizeActivityText(field.value)
-          if (!activityCommentsAllowed(text, commentScoped)) {
-            field.value = value
-            field.setSelectionRange(Math.min(caret, value.length), Math.min(caret, value.length))
+          if (!isComment && field.value.startsWith('#')) {
+            field.value = displayValue
             return
           }
-          if (field.value !== text) {
-            field.value = text
-            field.setSelectionRange(caret, caret)
+          const raw = value.slice(0, commentPrefix) + field.value
+          const caret = sanitizeActivityText(
+            raw.slice(0, field.selectionStart + commentPrefix)
+          ).length
+          const text = sanitizeActivityText(raw)
+          if (!activityCommentsAllowed(text, commentScoped, !commentAllowed)) {
+            field.value = displayValue
+            field.setSelectionRange(
+              Math.max(0, Math.min(caret - commentPrefix, displayValue.length)),
+              Math.max(0, Math.min(caret - commentPrefix, displayValue.length))
+            )
+            return
+          }
+          const displayedText = text.slice(commentPrefix)
+          if (field.value !== displayedText) {
+            field.value = displayedText
+            field.setSelectionRange(
+              Math.max(0, caret - commentPrefix),
+              Math.max(0, caret - commentPrefix)
+            )
           }
           onChange?.(text, caret)
           updateCommand(field)
@@ -168,19 +208,23 @@ export function ActivityCommandMenu({
         onBlur={() => setCommand(undefined)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
-          if (event.key === '#' && commentScoped && event.currentTarget.selectionStart === 0) {
+          if (event.key === '#' && !isComment && event.currentTarget.selectionStart === 0) {
             event.preventDefault()
+            return
+          }
+          if (
+            event.key === 'Backspace' &&
+            isComment &&
+            !displayValue &&
+            event.currentTarget.selectionStart === event.currentTarget.selectionEnd
+          ) {
+            event.preventDefault()
+            onChange?.('', 0)
             return
           }
           if (event.key === ' ' || event.key === 'Tab') {
             // Tab retains its normal focus-navigation behavior without inserting indentation.
-            const field = event.currentTarget
-            const start =
-              field.selectionStart > 0
-                ? field.value.lastIndexOf('\n', field.selectionStart - 1) + 1
-                : 0
-            if (event.key === ' ' && (field.selectionStart <= start || field.value[start] !== '#'))
-              event.preventDefault()
+            if (event.key === ' ' && !isComment) event.preventDefault()
             return
           }
           const field = event.currentTarget
@@ -200,7 +244,12 @@ export function ActivityCommandMenu({
             if (boundary) {
               event.preventDefault()
               setCommand(undefined)
-              onBoundaryKey(event.key as ActivityEditorBoundaryKey, field.selectionStart)
+              onBoundaryKey(
+                event.key as ActivityEditorBoundaryKey,
+                isComment && atStart && (event.key === 'ArrowLeft' || event.key === 'Backspace')
+                  ? 0
+                  : field.selectionStart + commentPrefix
+              )
               return
             }
           }

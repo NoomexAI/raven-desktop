@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import './chat-markdown.css'
@@ -71,7 +71,11 @@ function ChatCodeBlock({ children }: { children?: ReactNode }): React.JSX.Elemen
   )
 }
 
-export function ChatMarkdown({ children }: { children: string }): React.JSX.Element {
+export const ChatMarkdown = memo(function ChatMarkdown({
+  children
+}: {
+  children: string
+}): React.JSX.Element {
   const inheritedTerms = useContext(SearchHighlightContext)
   const field = useContext(SearchHighlightFieldContext)
   const contentField = useContext(SearchHighlightContentContext)
@@ -120,4 +124,4 @@ export function ChatMarkdown({ children }: { children: string }): React.JSX.Elem
       </Markdown>
     </div>
   )
-}
+})

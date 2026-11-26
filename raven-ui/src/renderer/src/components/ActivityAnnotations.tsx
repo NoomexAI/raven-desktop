@@ -1,31 +1,111 @@
+import { useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react'
 import { Chevron } from './Chevron'
+import { UiIcon } from './UiIcon'
+import { notebookCommentText } from '../../../shared/activity-notebook'
 
 export function ActivityCommentHeading({
   text,
   expanded,
   onToggle,
   onEdit,
+  onContextMenu,
   hidden = false
 }: {
   text: string
   expanded: boolean
   onToggle: () => void
   onEdit?: () => void
+  onContextMenu?: MouseEventHandler<HTMLButtonElement>
   hidden?: boolean
 }): React.JSX.Element {
+  const content = notebookCommentText(text)
   return (
     <button
       type="button"
       className="activity-editor__comment-heading"
       hidden={hidden}
       aria-expanded={expanded}
+      aria-label={content || 'Comment'}
       onClick={onToggle}
       onDoubleClick={onEdit}
-      data-tooltip={text}
+      onContextMenu={onContextMenu}
+      data-tooltip={content || 'Comment'}
     >
-      <span className="single-line-title">{text}</span>
+      <UiIcon name="comment" size={16} className="activity-editor__comment-marker" />
+      {expanded ? (
+        <span className="single-line-title">{content || 'Comment'}</span>
+      ) : (
+        <span className="activity-editor__comment-full">{content || 'Comment'}</span>
+      )}
       <Chevron size={14} expanded={expanded} />
     </button>
+  )
+}
+
+export function ActivityCommentEditor({
+  text,
+  onSave,
+  onCancel
+}: {
+  text: string
+  onSave: (text: string) => void
+  onCancel: () => void
+}): React.JSX.Element {
+  const [value, setValue] = useState(() => notebookCommentText(text))
+  const input = useRef<HTMLTextAreaElement>(null)
+  const finished = useRef(false)
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!field) return
+    field.focus({ preventScroll: true })
+    field.setSelectionRange(field.value.length, field.value.length)
+  }, [])
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!field) return
+    const resize = (): void => {
+      field.style.height = '0px'
+      field.style.height = `${field.scrollHeight}px`
+    }
+    resize()
+    let width = field.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (field.clientWidth !== width) {
+        width = field.clientWidth
+        resize()
+      }
+    })
+    observer.observe(field)
+    return () => observer.disconnect()
+  }, [value])
+  function finish(cancel = false): void {
+    if (finished.current) return
+    finished.current = true
+    if (cancel) onCancel()
+    else onSave(value)
+  }
+  return (
+    <div className="activity-editor__comment-edit">
+      <UiIcon name="comment" size={16} className="activity-editor__comment-marker" />
+      <textarea
+        ref={input}
+        className="activity-editor__text"
+        data-comments="true"
+        aria-label="Edit comment"
+        rows={1}
+        maxLength={100_000}
+        value={value}
+        onChange={(event) => setValue(event.target.value.replace(/\r\n?|\n/g, ' '))}
+        onBlur={() => finish()}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter' || event.key === 'Escape') {
+            event.preventDefault()
+            finish(event.key === 'Escape')
+          }
+        }}
+      />
+    </div>
   )
 }
 
@@ -35,7 +115,7 @@ export function ActivitySpacer({
   onActivate,
   lastInput = false,
   commentScoped = false,
-  commentPreview = false,
+  inputGuide = false,
   text
 }: {
   lines: number
@@ -43,7 +123,7 @@ export function ActivitySpacer({
   onActivate?: () => void
   lastInput?: boolean
   commentScoped?: boolean
-  commentPreview?: boolean
+  inputGuide?: boolean
   text?: string
 }): React.JSX.Element {
   return (
@@ -54,6 +134,7 @@ export function ActivitySpacer({
       data-editable={Boolean(onActivate)}
       data-last-input={lastInput}
       data-comment-scoped={commentScoped}
+      data-input-guide={inputGuide}
       aria-hidden={onActivate ? undefined : true}
       role={onActivate ? 'button' : undefined}
       tabIndex={onActivate ? 0 : undefined}
@@ -77,16 +158,12 @@ export function ActivitySpacer({
           : undefined
       }
     >
-      {commentPreview && <ActivityCommentGuide />}
+      {inputGuide && <ActivityInputGuide />}
       {text}
     </div>
   )
 }
 
-export function ActivityCommentGuide(): React.JSX.Element {
-  return (
-    <svg className="activity-editor__comment-guide" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M.5 0v6a5 5 0 0 0 5 5H18" />
-    </svg>
-  )
+export function ActivityInputGuide(): React.JSX.Element {
+  return <span className="activity-editor__input-guide" aria-hidden="true" />
 }

@@ -1,6 +1,10 @@
+export type ActivityNotebookGap = { text: string } & (
+  { activityId: string } | { turnId: string } | { agentRunId: string }
+)
+
 export type ActivityNotebookLayout = {
   version: 2
-  gaps: { activityId: string; text: string }[]
+  gaps: ActivityNotebookGap[]
   trailingText: string
   view: { allExpanded?: boolean; headersExpanded: boolean; compact: boolean }
 }
@@ -14,23 +18,33 @@ export function defaultActivityNotebookLayout(): ActivityNotebookLayout {
   }
 }
 
+export function notebookCommentPrefix(text: string): number {
+  return text.startsWith('# ') ? 2 : text.startsWith('#') ? 1 : 0
+}
+
+export function notebookCommentText(text: string): string {
+  return text.slice(notebookCommentPrefix(text))
+}
+
 export function validActivityNotebookLayout(value: unknown): value is ActivityNotebookLayout {
   if (!value || typeof value !== 'object') return false
   const layout = value as ActivityNotebookLayout
   const annotations = (text: unknown): text is string =>
     typeof text === 'string' && text.length <= 100_000 && text === activityAnnotations(text)
+  const anchorKey = (gap: ActivityNotebookGap): string | undefined => {
+    const refs = ['activityId', 'turnId', 'agentRunId'].flatMap((key) =>
+      Object.hasOwn(gap, key) ? [[key, (gap as unknown as Record<string, unknown>)[key]]] : []
+    )
+    return refs.length === 1 && typeof refs[0][1] === 'string' && /^[\w-]{1,100}$/.test(refs[0][1])
+      ? `${refs[0][0]}:${refs[0][1]}`
+      : undefined
+  }
   return (
     layout.version === 2 &&
     Array.isArray(layout.gaps) &&
     layout.gaps.length <= 10_000 &&
-    layout.gaps.every(
-      (gap) =>
-        gap &&
-        typeof gap.activityId === 'string' &&
-        /^[\w-]{1,100}$/.test(gap.activityId) &&
-        annotations(gap.text)
-    ) &&
-    new Set(layout.gaps.map((gap) => gap.activityId)).size === layout.gaps.length &&
+    layout.gaps.every((gap) => gap && Boolean(anchorKey(gap)) && annotations(gap.text)) &&
+    new Set(layout.gaps.map(anchorKey)).size === layout.gaps.length &&
     annotations(layout.trailingText) &&
     !!layout.view &&
     (layout.view.allExpanded === undefined || typeof layout.view.allExpanded === 'boolean') &&

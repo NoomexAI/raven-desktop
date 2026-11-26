@@ -8,27 +8,33 @@ import './agent-panel.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
 import { useAgentScroll } from '../backend/useAgentScroll'
+import { useStreamedText } from '../backend/useStreamedText'
 
 function Reply({
   response,
   thinking,
   tools,
+  streaming = false,
   completed = false,
   onOpenChain
 }: {
   response: string
   thinking: string
   tools: { call_id: string; name: string; ok?: boolean | null }[]
+  streaming?: boolean
   completed?: boolean
   onOpenChain?: () => void
 }): React.JSX.Element {
+  const visibleResponse = useStreamedText(response, streaming)
+  const visibleThinking = useStreamedText(thinking, streaming)
+  const finished = completed && visibleResponse === response && visibleThinking === thinking
   return (
     <div className="agent-reply">
-      {thinking && (
+      {visibleThinking && (
         <details className="agent-reply__thinking">
           <summary>Thinking</summary>
           <div className="agent-reply__text">
-            <ChatMarkdown>{thinking}</ChatMarkdown>
+            <ChatMarkdown>{visibleThinking}</ChatMarkdown>
           </div>
         </details>
       )}
@@ -45,10 +51,10 @@ function Reply({
           </ul>
         </details>
       )}
-      {(response || completed) && (
+      {(visibleResponse || finished) && (
         <div className="agent-reply__text">
-          {response && <ChatMarkdown>{response}</ChatMarkdown>}
-          {completed && <AgentResponseActions response={response} onOpenChain={onOpenChain} />}
+          {visibleResponse && <ChatMarkdown>{visibleResponse}</ChatMarkdown>}
+          {finished && <AgentResponseActions response={response} onOpenChain={onOpenChain} />}
         </div>
       )}
     </div>
@@ -97,6 +103,11 @@ export function AgentPanel({
   const turns = history && history.id === id ? history.turns : []
   const saved = new Set(turns.map((turn) => turn.turn_id))
   const pending = ownRuns.filter((run) => !run.turnId || !saved.has(run.turnId))
+  // One keyed list keeps the live reply mounted when its committed turn enters history.
+  const messages: { key: string; turn?: AgentTurn; run?: AgentRun }[] = [
+    ...turns.map((turn) => ({ key: turn.turn_id, turn })),
+    ...pending.map((run) => ({ key: run.turnId ?? run.id, run }))
+  ]
   const loadKey = `${id}:${revision}:${refresh}`
   const loading = connected && !!id && loadedKey !== loadKey
   const error = failure?.id === id ? failure?.message : ''
@@ -199,50 +210,37 @@ export function AgentPanel({
                   Ask the agent to investigate this conversation’s documents.
                 </p>
               )}
-              {turns.map((turn) => (
-                <article className="agent-turn" key={turn.turn_id}>
+              {messages.map(({ key, turn, run }) => (
+                <article className="agent-turn" key={key}>
                   <div className="agent-query">
-                    <ChatMarkdown>{turn.user_query}</ChatMarkdown>
+                    <ChatMarkdown>{turn?.user_query ?? run!.query}</ChatMarkdown>
                   </div>
-                  {turn.result && (
+                  {(turn?.result || run) && (
                     <Reply
-                      response={turn.result.response}
-                      thinking={turn.result.thinking}
-                      tools={turn.result.tool_calls}
-                      completed
+                      response={turn?.result?.response ?? run?.response ?? ''}
+                      thinking={turn?.result?.thinking ?? run?.thinking ?? ''}
+                      tools={turn?.result?.tool_calls ?? run?.tools ?? []}
+                      streaming={taskIsActive(run)}
+                      completed={Boolean(turn?.result) || run?.status === 'completed'}
                       onOpenChain={
-                        onOpenChain ? () => onOpenChain(turn.turn_id, turn.user_query) : undefined
+                        onOpenChain && (turn || run?.turnId)
+                          ? () =>
+                              onOpenChain(
+                                turn?.turn_id ?? run!.turnId!,
+                                turn?.user_query ?? run!.query
+                              )
+                          : undefined
                       }
                     />
                   )}
-                  {turn.result?.iteration_limit_reached && (
+                  {turn?.result?.iteration_limit_reached && (
                     <p className="agent-panel__hint">The agent reached its iteration limit.</p>
                   )}
-                </article>
-              ))}
-              {pending.map((run) => (
-                <article className="agent-turn" key={run.id}>
-                  <div className="agent-query">
-                    <ChatMarkdown>{run.query}</ChatMarkdown>
-                  </div>
-                  <Reply
-                    response={run.response}
-                    thinking={run.thinking}
-                    tools={run.tools}
-                    completed={run.status === 'completed'}
-                    onOpenChain={
-                      run.turnId && onOpenChain
-                        ? () => onOpenChain(run.turnId!, run.query)
-                        : undefined
-                    }
-                  />
-                  {taskIsActive(run) && (
-                    <p className="agent-panel__hint">
-                      {run.cancelling ? 'Stopping…' : run.response ? 'Responding…' : 'Working…'}
-                    </p>
+                  {run && taskIsActive(run) && (run.cancelling || !run.response) && (
+                    <p className="agent-panel__hint">{run.cancelling ? 'Stopping…' : 'Working…'}</p>
                   )}
-                  {run.status === 'cancelled' && <p className="agent-panel__hint">Cancelled</p>}
-                  {(run.error || run.statusError) && (
+                  {run?.status === 'cancelled' && <p className="agent-panel__hint">Cancelled</p>}
+                  {(run?.error || run?.statusError) && (
                     <p className="agent-panel__error">{run.error || run.statusError}</p>
                   )}
                 </article>

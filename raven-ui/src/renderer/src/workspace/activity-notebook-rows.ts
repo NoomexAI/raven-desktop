@@ -7,17 +7,23 @@ import {
   type ActivityEditorCursor
 } from './activity-editor'
 import type { ActivityTimelineEntry } from './activity-timeline'
+import type { ActivityCommentLocation } from './activity-comments'
 
 type RowBase = { id: string; hidden: boolean; groupId?: string }
 export type ActivityNotebookRow = RowBase &
   (
-    | { kind: 'comment'; text: string; editorOffset?: number }
+    | {
+        kind: 'comment'
+        text: string
+        location: ActivityCommentLocation
+        editorOffset?: number
+      }
     | {
         kind: 'spacer'
         lines: number
         editorOffset?: number
         lastInput?: boolean
-        commentPreview?: boolean
+        inputGuide?: boolean
         text?: string
       }
     | { kind: 'activity'; entry: ActivityTimelineEntry }
@@ -27,7 +33,9 @@ export type ActivityNotebookRow = RowBase &
         block: Extract<ActivityEditorBlock, { type: 'text' }>
         prefix: string
         suffix: string
-        commentPreview: boolean
+        inputGuide: boolean
+        commentAllowed: boolean
+        initialNeedsBreak: boolean
       }
   )
 
@@ -42,6 +50,7 @@ export function activityNotebookRows(
 ): ActivityNotebookRow[] {
   const rows: ActivityNotebookRow[] = []
   let groupId: string | undefined
+  let afterBlock = false
   const byCard = new Map(runs.map((run) => [run.cardId, run]))
   const anchors = activityTextAnchors(
     blocks,
@@ -51,7 +60,7 @@ export function activityNotebookRows(
           ? [entry.run?.cardId, entry.activity?.activity_id].filter((id): id is string =>
               Boolean(id)
             )
-          : []
+          : [entry.id, ...(entry.run ? [`agent-${entry.run.id}`] : [])]
       )
     )
   )
@@ -76,15 +85,21 @@ export function activityNotebookRows(
         })
       blanks = 0
     }
+    let offset = 0
+    const sourceLines = block.text.split('\n')
     lines.forEach((line, index) => {
+      const location = { blockId: block.id, offset }
+      offset += sourceLines[index].length + 1
       if (!line.startsWith('#')) {
         groupId = undefined
+        afterBlock = false
         blanks++
         return
       }
       flush(index)
       groupId = `${block.id}:comment:${index}`
-      rows.push({ id: groupId, kind: 'comment', text: line, hidden: false, groupId })
+      afterBlock = true
+      rows.push({ id: groupId, kind: 'comment', text: line, location, hidden: false, groupId })
     })
     flush(lines.length)
   }
@@ -92,17 +107,19 @@ export function activityNotebookRows(
     const before =
       entry.kind === 'activity'
         ? (anchors.get(entry.run?.cardId ?? '') ?? anchors.get(entry.activity?.activity_id ?? ''))
-        : undefined
+        : (anchors.get(entry.id) ?? anchors.get(`agent-${entry.run?.id}`))
     if (before) {
       anchored.add(before.id)
       annotations(before, !visibleIds.has(entry.id))
     }
     rows.push({ id: entry.id, kind: 'activity', entry, hidden: !visibleIds.has(entry.id), groupId })
+    afterBlock = true
   }
   blocks.forEach((block, index) => {
     if (block.type === 'text') {
       if (anchored.has(block.id)) return
       if (index === blocks.length - 1) {
+        const initialNeedsBreak = afterBlock || Boolean(groupId)
         const selected = activityEditorLine(
           block.text,
           cursor?.blockId === block.id ? cursor.offset : block.text.length
@@ -110,7 +127,7 @@ export function activityNotebookRows(
         let offset = 0
         const lines = block.text.split('\n')
         lines.forEach((line, lineIndex) => {
-          const preview = Boolean(groupId)
+          const preview = Boolean(groupId || afterBlock)
           if (offset === selected.start) {
             rows.push({
               id: block.id,
@@ -118,7 +135,9 @@ export function activityNotebookRows(
               block: { ...block, text: line },
               prefix: block.text.slice(0, offset),
               suffix: block.text.slice(offset + line.length),
-              commentPreview: preview,
+              inputGuide: preview,
+              commentAllowed: !afterBlock && !groupId,
+              initialNeedsBreak,
               hidden: false,
               groupId
             })
@@ -127,6 +146,7 @@ export function activityNotebookRows(
               id: `${block.id}:comment:${lineIndex}`,
               kind: 'comment',
               text: line,
+              location: { blockId: block.id, offset },
               hidden: false,
               groupId: `${block.id}:comment:${lineIndex}`,
               editorOffset: offset + line.length
@@ -140,14 +160,16 @@ export function activityNotebookRows(
               groupId,
               editorOffset: offset,
               lastInput: lineIndex === lines.length - 1,
-              commentPreview: preview,
+              inputGuide: preview,
               text: line
             })
           }
           if (line.startsWith('#')) {
             groupId = `${block.id}:comment:${lineIndex}`
+            afterBlock = true
           } else if (!line && lineIndex < lines.length - 1) {
             groupId = undefined
+            afterBlock = false
           }
           offset += line.length + 1
         })
@@ -160,6 +182,7 @@ export function activityNotebookRows(
         hidden: !visibleDraftIds.has(block.id),
         groupId
       })
+      afterBlock = true
     }
   })
   if (searching) {

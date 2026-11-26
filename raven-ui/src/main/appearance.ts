@@ -30,6 +30,7 @@ export function createAppearancePreferences(publish: (settings: Appearance) => v
   importThemes(themes: ThemeDraft[], policy: 'skip' | 'rename' | 'replace'): Appearance
   setWeight(weight: unknown): Appearance
   set(value: unknown): Appearance
+  toggleMode(currentlyDark: boolean): Appearance
   createTheme(value: unknown, overwriteId: unknown): Appearance
   deleteTheme(id: unknown): Appearance
 } {
@@ -118,6 +119,9 @@ export function createAppearancePreferences(publish: (settings: Appearance) => v
         throw new Error('Choose a valid appearance mode and color theme.')
       }
       return save({ ...settings, mode: value.mode, theme: value.theme })
+    },
+    toggleMode(currentlyDark: boolean): Appearance {
+      return save({ ...settings, mode: currentlyDark ? 'light' : 'dark' })
     },
     createTheme(value: unknown, overwriteId: unknown): Appearance {
       if (!isThemeDraft(value))

@@ -16,6 +16,7 @@ export const backendChannels = {
   restartApplication: 'desktop:restart-application',
   appearance: 'desktop:appearance',
   setAppearance: 'desktop:set-appearance',
+  toggleThemeMode: 'desktop:toggle-theme-mode',
   setThemeWeight: 'desktop:set-theme-weight',
   createTheme: 'desktop:create-theme',
   deleteTheme: 'desktop:delete-theme',
@@ -199,6 +200,7 @@ export interface BackendApi
   restartApplication(): Promise<void>
   getAppearance(): Promise<Appearance>
   setAppearance(value: AppearanceSelection): Promise<Appearance>
+  toggleThemeMode(): Promise<Appearance>
   setThemeWeight(weight: number): Promise<Appearance>
   createTheme(value: ThemeDraft, overwriteId?: string): Promise<Appearance>
   deleteTheme(id: string): Promise<Appearance>

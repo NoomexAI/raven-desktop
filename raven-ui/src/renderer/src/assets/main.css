@@ -180,6 +180,14 @@
   width: 28px;
   height: 26px;
 }
+.title-bar__theme-toggle:has(+ .icon-button) {
+  margin-inline-end: 12px;
+}
+.title-bar__panels .icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
 
 .icon-button:hover,
 .icon-button[aria-pressed='true'],
@@ -298,6 +306,11 @@
 .panel-resize-handle:is(:hover, :active, :focus-visible)::after {
   background: linear-gradient(var(--color-resize-highlight), var(--color-resize-highlight)) center /
     3px 100% no-repeat;
+}
+.panel-resize-handle[data-side='right']::after {
+  /* Keep the enlarged grab area off the workspace scrollbar. */
+  inset: 0 -6px 0 0;
+  background-position: left;
 }
 
 .panel-resize-handle:focus-visible {

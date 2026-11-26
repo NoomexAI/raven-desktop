@@ -23,11 +23,10 @@
 }
 .result-tree {
   --result-tree-junction: var(--result-row-junction, 17px);
-  --result-tree-line-width: 1px;
-  --result-tree-stroke: color-mix(
-    in srgb,
-    var(--color-resize-highlight) 18%,
-    var(--color-background)
+  --result-tree-line-width: var(--activity-line-width, 1px);
+  --result-tree-stroke: var(
+    --activity-line-color,
+    color-mix(in srgb, var(--color-resize-highlight) 35%, var(--color-background))
   );
   min-width: 0;
   margin-inline-start: 8px;

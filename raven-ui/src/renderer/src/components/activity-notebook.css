@@ -1,9 +1,30 @@
+.workspace-tabs__panel:has(> .activity-notebook)::-webkit-scrollbar {
+  width: 6px;
+}
+.workspace-tabs__panel:has(> .activity-notebook)::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.workspace-tabs__panel:has(> .activity-notebook)::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
 .activity-notebook {
   --activity-expanded-margin: 40px;
   --activity-collapsed-margin: 8px;
   --activity-content-indent: 44px;
   --activity-timeline-offset: -16px;
+  --activity-line-width: 1px;
+  --activity-line-color: color-mix(
+    in srgb,
+    var(--color-resize-highlight) 25%,
+    var(--color-background)
+  );
   --activity-comment-color: color-mix(in srgb, var(--color-text-secondary) 75%, transparent);
+  --activity-comment-icon-size: 16px;
+  --activity-comment-icon-gap: 8px;
+  --activity-comment-inset: calc(
+    var(--activity-comment-icon-size) + var(--activity-comment-icon-gap)
+  );
   min-width: 0;
   min-height: 100%;
   display: flex;
@@ -167,26 +188,44 @@
   margin-inline-start: var(--activity-timeline-offset);
   cursor: text;
 }
-.activity-editor__text-block[data-comment-scoped='true'] {
+.activity-editor__text-block[data-input-guide='true'] {
   margin-inline-start: calc(var(--activity-timeline-offset) + 24px);
 }
-.activity-editor__comment-guide {
+.activity-editor__text-block[data-comment-line='true'] {
+  padding-inline-start: var(--activity-comment-inset);
+  color: var(--activity-comment-color);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.activity-editor__comment-input-icon {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc((1lh - var(--activity-comment-icon-size)) / 2);
+  width: var(--activity-comment-icon-size);
+  height: var(--activity-comment-icon-size);
+  pointer-events: none;
+}
+.activity-editor__input-guide {
   visibility: hidden;
   position: absolute;
   inset-inline-start: -24px;
   top: 0;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: color-mix(in srgb, var(--color-resize-highlight) 35%, var(--color-background));
-  stroke-width: 1px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  box-sizing: border-box;
+  width: 18px;
+  height: 12px;
+  border-left: var(--activity-line-width) solid var(--activity-line-color);
+  border-bottom: var(--activity-line-width) solid var(--activity-line-color);
+  border-bottom-left-radius: 5px;
   pointer-events: none;
 }
-.activity-editor__text-block:focus-within > .activity-editor__comment-guide,
-.activity-editor__spacer:focus > .activity-editor__comment-guide {
+.activity-editor__text-block:focus-within > .activity-editor__input-guide,
+.activity-editor__spacer:focus > .activity-editor__input-guide {
   visibility: visible;
+}
+.activity-editor__tool:not([hidden])
+  + :is(.activity-editor__text-block, .activity-editor__spacer)[data-input-guide='true']
+  > .activity-editor__input-guide {
+  display: none;
 }
 .activity-editor__spacer {
   flex: none;
@@ -200,17 +239,18 @@
   white-space: pre-wrap;
   line-height: 1.8;
 }
-.activity-editor__spacer[data-editable='true'][data-comment-scoped='true'] {
+.activity-editor__spacer[data-editable='true'][data-input-guide='true'] {
   margin-inline-start: calc(var(--activity-timeline-offset) + 24px);
 }
 .activity-editor__spacer[data-last-input='true'] {
   flex: 1;
   min-height: 180px;
 }
-.activity-notebook button.activity-editor__comment-heading {
+.activity-notebook button.activity-editor__comment-heading,
+.activity-editor__comment-edit {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--activity-comment-icon-gap);
   flex: none;
   min-width: 0;
   margin-inline-start: var(--activity-timeline-offset);
@@ -223,8 +263,27 @@
   line-height: 1.8;
   text-align: start;
 }
-.activity-editor__comment-heading > svg {
+.activity-editor__comment-edit textarea {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+}
+.activity-editor__comment-heading > svg:last-child {
   flex: none;
+  align-self: flex-start;
+  margin-top: calc((1lh - 14px) / 2);
+}
+.activity-editor__comment-full {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.activity-editor__comment-marker {
+  flex: none;
+  width: var(--activity-comment-icon-size);
+  height: var(--activity-comment-icon-size);
+  align-self: flex-start;
+  margin-top: calc((1lh - var(--activity-comment-icon-size)) / 2);
 }
 .activity-notebook button.activity-editor__comment-heading:hover {
   color: var(--color-text);
@@ -264,16 +323,19 @@
 .activity-editor__text[data-comments='true'] {
   color: var(--activity-comment-color);
   font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .activity-editor__tool {
   --activity-bottom-margin: var(--activity-expanded-margin);
+  --activity-effective-margin: var(--activity-bottom-margin);
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   padding: 0;
-  margin-bottom: var(--activity-bottom-margin);
+  margin-bottom: var(--activity-effective-margin);
   cursor: auto;
 }
 .activity-editor__tool::before {
@@ -282,8 +344,9 @@
   inset-inline-start: var(--activity-timeline-offset);
   top: 14px;
   bottom: 0;
-  width: 1px;
-  background: var(--color-border);
+  box-sizing: border-box;
+  width: 18px;
+  border-left: var(--activity-line-width) solid var(--activity-line-color);
   pointer-events: none;
 }
 .activity-editor__timeline-marker {
@@ -308,10 +371,18 @@
   --activity-bottom-margin: var(--activity-collapsed-margin);
 }
 .activity-editor__tool:not(:has(~ .activity-editor__tool:not([hidden]))) {
-  margin-bottom: min(var(--activity-bottom-margin), 12px);
+  --activity-effective-margin: min(var(--activity-bottom-margin), 12px);
 }
 .activity-editor__tool[data-timeline-connect='true']::before {
-  bottom: calc(-1 * var(--activity-bottom-margin) - 14px);
+  bottom: calc(-1 * var(--activity-effective-margin) - 14px);
+}
+.activity-editor__tool:has(
+    + .activity-editor__text-block[data-input-guide='true']:focus-within,
+    + .activity-editor__spacer[data-input-guide='true']:focus
+  )::before {
+  bottom: calc(-1 * var(--activity-effective-margin) - 12px);
+  border-bottom: var(--activity-line-width) solid var(--activity-line-color);
+  border-bottom-left-radius: 5px;
 }
 .activity-editor__tool[hidden] {
   display: none;
@@ -726,6 +797,9 @@
 .activity-command__menu small {
   font-size: 11px;
   color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.activity-comment-menu button[data-danger] {
+  color: light-dark(#b33232, #ff9999);
 }
 .activity-notebook .retrieval-page__actions {
   display: flex;

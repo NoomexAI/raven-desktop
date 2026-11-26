@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { Conversation } from '../../../shared/backend'
 import { taskIsActive } from '../../../shared/backend'
 import type {
@@ -11,14 +11,22 @@ import { useActivityHistory } from '../backend/useActivityHistory'
 import { useActivityScrollLock } from '../backend/useActivityScrollLock'
 import {
   insertActivityTool,
+  insertActivityComment,
   activityEditorBoundary,
+  activityCommentsAllowed,
   removeActivityTool,
   type ActivityCommand,
   type ActivityEditorBlock,
   type ActivityEditorCursor
 } from '../workspace/activity-editor'
 import { ActivityCommandMenu } from './ActivityCommandMenu'
-import { ActivityCommentHeading, ActivitySpacer } from './ActivityAnnotations'
+import {
+  ActivityCommentEditor,
+  ActivityCommentHeading,
+  ActivitySpacer
+} from './ActivityAnnotations'
+import { ActivityCommentActions, type ActivityCommentTarget } from './ActivityCommentActions'
+import { changeActivityComment, type ActivityCommentLocation } from '../workspace/activity-comments'
 import { ActivityDraftCard, ActivityHistoryCard } from './ActivityCard'
 import { ActivityNotebookHeader } from './ActivityNotebookHeader'
 import { ActivityViewToolbar } from './ActivityViewToolbar'
@@ -40,6 +48,7 @@ import { ConversationAccessNotice } from './ConversationAccessNotice'
 import type { AgentRun } from '../../../shared/agent'
 import { useAgentHistory } from '../backend/useAgentHistory'
 import { activityTimeline } from '../workspace/activity-timeline'
+import { firstPendingActivity, latestActivityRuns } from '../workspace/activity-order'
 import { AgentTurnCard } from './agent-chain/AgentTurnCard'
 import {
   SearchHighlightContext,
@@ -96,7 +105,17 @@ export function ActivityNotebook({
   const [removedIds, setRemovedIds] = useState(() => new Set<string>())
   const [lockedId, setLockedId] = useState<string>()
   const [editorCursor, setEditorCursor] = useState<ActivityEditorCursor>()
-  const allRuns = runs.filter((run) => run.conversationId === conversation.conversation_id)
+  const [commentTarget, setCommentTarget] = useState<ActivityCommentTarget>()
+  const [editingComment, setEditingComment] = useState<{
+    location: ActivityCommentLocation
+    text: string
+  }>()
+  const allRuns = latestActivityRuns(
+    runs.filter((run) => run.conversationId === conversation.conversation_id)
+  )
+  const ownAgentRuns = agentRuns.filter(
+    (run) => run.conversationId === conversation.conversation_id
+  )
   const {
     blocks,
     setBlocks,
@@ -111,7 +130,7 @@ export function ActivityNotebook({
     saveError,
     retryLoad,
     retrySave
-  } = useActivityNotebookState(conversation.conversation_id, allRuns)
+  } = useActivityNotebookState(conversation.conversation_id, allRuns, ownAgentRuns)
   const commentGroups = useActivityCommentGroups(expansion)
   const [search, setSearch] = useState<ActivitySearch>({ query: '', kind: 'all', field: 'all' })
   const searchTerms = useMemo(
@@ -168,12 +187,7 @@ export function ActivityNotebook({
   }
   const byCard = new Map(allRuns.map((run) => [run.cardId, run]))
   const recorded = history.items.filter((activity) => !removedIds.has(activity.activity_id))
-  const cards = activityTimeline(
-    recorded,
-    ownRuns,
-    agentHistory.turns,
-    agentRuns.filter((run) => run.conversationId === conversation.conversation_id)
-  )
+  const cards = activityTimeline(recorded, ownRuns, agentHistory.turns, ownAgentRuns)
   const visibleIds = new Set(
     cards.filter((entry) => activityMatchesSearch(entry, search)).map((entry) => entry.id)
   )
@@ -208,6 +222,13 @@ export function ActivityNotebook({
     editorCursor
   )
   const timelineConnections = notebookTimelineConnections(rows, commentGroups.isExpanded)
+  const nextActivityId = firstPendingActivity(rows)
+  async function runCard(id: string, input: ActivityInput): Promise<void> {
+    if (id !== nextActivityId) throw new Error('Run or remove the earlier activity first.')
+    if (busy || !connected)
+      throw new Error('Wait until this conversation is ready to run activities.')
+    await window.api.runActivity(conversation.conversation_id, id, input)
+  }
   function moveEditor(offset: number): void {
     const last = blocks.at(-1)
     if (last?.type !== 'text') return
@@ -217,21 +238,67 @@ export function ActivityNotebook({
       revision: (previous?.revision ?? 0) + 1
     }))
   }
+  function openCommentMenu(
+    event: MouseEvent<HTMLElement>,
+    location: ActivityCommentLocation,
+    text: string
+  ): void {
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = event.currentTarget.getBoundingClientRect()
+    setCommentTarget({
+      location,
+      text,
+      x: event.clientX || rect.left,
+      y: event.clientY || rect.bottom
+    })
+  }
+  function changeComment(content: string | null): void {
+    if (!commentTarget) return
+    setLockedId(undefined)
+    setEditorCursor(undefined)
+    setBlocks((previous) => changeActivityComment(previous, commentTarget.location, content))
+  }
+  function renderCommentEditor(location: ActivityCommentLocation): React.JSX.Element | null {
+    if (
+      !editingComment ||
+      editingComment.location.blockId !== location.blockId ||
+      editingComment.location.offset !== location.offset
+    )
+      return null
+    return (
+      <ActivityCommentEditor
+        key={`comment-edit:${location.blockId}:${location.offset}`}
+        text={editingComment.text}
+        onSave={(text) => {
+          setBlocks((previous) => changeActivityComment(previous, location, text))
+          setEditorCursor(undefined)
+          setEditingComment(undefined)
+        }}
+        onCancel={() => setEditingComment(undefined)}
+      />
+    )
+  }
   function renderText(
     block: Extract<ActivityEditorBlock, { type: 'text' }>,
     prefix: string,
     suffix: string,
     commentScoped: boolean,
-    commentPreview: boolean
+    inputGuide: boolean,
+    commentAllowed: boolean,
+    initialNeedsBreak: boolean
   ): React.JSX.Element | null {
     if (scopeBlocked) return null
+    const commentEditor = renderCommentEditor({ blockId: block.id, offset: prefix.length })
+    if (commentEditor) return commentEditor
     return (
       <ActivityCommandMenu
         key={block.id}
         value={block.text}
         trailing
         commentScoped={commentScoped}
-        commentPreview={commentPreview}
+        inputGuide={inputGuide}
+        commentAllowed={commentAllowed}
         hasPreviousLines={Boolean(prefix)}
         hasFollowingLines={Boolean(suffix)}
         caretRequest={
@@ -246,6 +313,12 @@ export function ActivityNotebook({
             : undefined
         }
         autoFocus={blocks[0]?.id === block.id && cards.length === 0}
+        onContextMenu={
+          block.text.startsWith('#')
+            ? (event) =>
+                openCommentMenu(event, { blockId: block.id, offset: prefix.length }, block.text)
+            : undefined
+        }
         onChange={(text, caret) => {
           setBlocks((previous) =>
             previous.map((item) =>
@@ -256,11 +329,26 @@ export function ActivityNotebook({
           )
           moveEditor(prefix.length + caret)
         }}
+        onComment={(command) => {
+          if (!commentAllowed || commentScoped) return
+          const location = {
+            ...command,
+            start: prefix.length + command.start,
+            end: prefix.length + command.end
+          }
+          setBlocks((previous) => insertActivityComment(previous, block.id, location))
+          moveEditor(location.start + 2)
+        }}
         onBoundaryKey={(key, caret) => {
           const current = blocks.at(-1)
           if (current?.type !== 'text') return
           const next = activityEditorBoundary(current.text, prefix.length + caret, key)
           if (!next) return
+          if (
+            next.text !== current.text &&
+            !activityCommentsAllowed(next.text, false, initialNeedsBreak)
+          )
+            return
           setBlocks((previous) =>
             previous.map((item) =>
               item.id === block.id && item.type === 'text' ? { ...item, text: next.text } : item
@@ -364,7 +452,9 @@ export function ActivityNotebook({
                 </p>
               )}
               {rows.map((row) => {
-                if (row.kind === 'comment')
+                if (row.kind === 'comment') {
+                  const commentEditor = renderCommentEditor(row.location)
+                  if (commentEditor) return commentEditor
                   return (
                     <ActivityCommentHeading
                       key={row.id}
@@ -375,20 +465,20 @@ export function ActivityNotebook({
                         setLockedId(undefined)
                         commentGroups.setExpanded(row.id, !commentGroups.isExpanded(row.id))
                       }}
-                      onEdit={
-                        row.editorOffset === undefined
-                          ? undefined
-                          : () => moveEditor(row.editorOffset!)
-                      }
+                      onEdit={() => setEditingComment({ location: row.location, text: row.text })}
+                      onContextMenu={(event) => openCommentMenu(event, row.location, row.text)}
                     />
                   )
+                }
                 if (row.kind === 'editor')
                   return renderText(
                     row.block,
                     row.prefix,
                     row.suffix,
                     Boolean(row.groupId),
-                    row.commentPreview
+                    row.inputGuide,
+                    row.commentAllowed,
+                    row.initialNeedsBreak
                   )
                 const hidden = notebookRowHidden(row, commentGroups.isExpanded)
                 if (row.kind === 'spacer')
@@ -405,7 +495,7 @@ export function ActivityNotebook({
                       }
                       lastInput={row.lastInput}
                       commentScoped={Boolean(row.groupId)}
-                      commentPreview={row.commentPreview}
+                      inputGuide={row.inputGuide}
                     />
                   )
                 const entry = row.kind === 'activity' ? row.entry : undefined
@@ -437,9 +527,8 @@ export function ActivityNotebook({
                           initial={row.block.input}
                           connected={connected}
                           busy={busy}
-                          onRun={(id, input) =>
-                            window.api.runActivity(conversation.conversation_id, id, input)
-                          }
+                          runBlocked={row.id !== nextActivityId}
+                          onRun={runCard}
                           onRemove={() =>
                             setBlocks((previous) => removeActivityTool(previous, row.id))
                           }
@@ -460,6 +549,8 @@ export function ActivityNotebook({
                           run={row.entry.run}
                           connected={connected}
                           busy={busy}
+                          retryBlocked={row.id !== nextActivityId}
+                          onRetry={(input) => runCard(row.id, input)}
                           onInsert={insert}
                           onRemove={() => remove(activity?.activity, activity?.run)}
                           locked={lockedId === row.id}
@@ -473,6 +564,15 @@ export function ActivityNotebook({
             </div>
           </SearchHighlightContext.Provider>
         </SearchHighlightFieldContext.Provider>
+        {commentTarget && (
+          <ActivityCommentActions
+            key={`${commentTarget.location.blockId}:${commentTarget.location.offset}`}
+            target={commentTarget}
+            onEdit={() => setEditingComment(commentTarget)}
+            onDelete={() => changeComment(null)}
+            onClose={() => setCommentTarget(undefined)}
+          />
+        )}
       </div>
     </ActivityHeaderExpansionContext.Provider>
   )
