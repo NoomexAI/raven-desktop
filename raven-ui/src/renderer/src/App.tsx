@@ -16,7 +16,7 @@ import { workspaceTabsReducer } from './workspace/tabs'
 import { RetrievalPage } from './components/RetrievalPage'
 import { ReconstructionPage } from './components/ReconstructionPage'
 import { FindPage } from './components/FindPage'
-import { ActivityNotebook } from './components/ActivityNotebook'
+import { TimelineEditor } from './components/TimelineEditor'
 import { useActivityRuns } from './backend/useActivityRuns'
 import { useAgentRuns } from './backend/useAgentRuns'
 import { AgentPanel } from './components/AgentPanel'
@@ -431,7 +431,7 @@ function App(): React.JSX.Element {
                       tab: {
                         id: `conversation-${conversation.conversation_id}`,
                         title: conversation.title || 'Untitled conversation',
-                        kind: 'activity',
+                        kind: 'timeline',
                         conversation
                       }
                     })
@@ -525,7 +525,7 @@ function App(): React.JSX.Element {
                       workspace={retrievalWorkspaces.get(id)}
                     />
                   ) : workspace.tabs.find((tab) => tab.id === id)?.conversation ? (
-                    <ActivityNotebook
+                    <TimelineEditor
                       access={conversationAccess.get(
                         workspace.tabs.find((tab) => tab.id === id)!.conversation!.conversation_id
                       )}

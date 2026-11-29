@@ -1,5 +1,5 @@
 import type { ActivityRun } from '../../../shared/activities'
-import type { ActivityNotebookRow } from './activity-notebook-rows'
+import type { TimelineRow } from './timeline-rows'
 
 /** A retry replaces its failed attempt in the editor, keeping the original card position. */
 export function latestActivityRuns(runs: ActivityRun[]): ActivityRun[] {
@@ -7,7 +7,7 @@ export function latestActivityRuns(runs: ActivityRun[]): ActivityRun[] {
 }
 
 /** Hidden and collapsed cards still block later cards until recorded or removed. */
-export function firstPendingActivity(rows: ActivityNotebookRow[]): string | undefined {
+export function firstPendingActivity(rows: TimelineRow[]): string | undefined {
   return rows.find(
     (row) =>
       row.kind === 'draft' ||

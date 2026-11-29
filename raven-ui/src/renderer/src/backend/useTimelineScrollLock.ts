@@ -1,17 +1,17 @@
 import { useLayoutEffect, type RefObject } from 'react'
-import { innerCanScroll, toolScrollBoundary } from '../workspace/activity-scroll-lock'
+import { innerCanScroll, toolScrollBoundary } from '../workspace/timeline-scroll-lock'
 
-export function useActivityScrollLock(
+export function useTimelineScrollLock(
   root: RefObject<HTMLDivElement | null>,
   lockedId: string | undefined,
   release: () => void
 ): void {
   useLayoutEffect(() => {
-    const notebook = root.current
-    const parent = notebook?.closest<HTMLElement>('.workspace-tabs__panel')
-    if (!notebook || !parent || !lockedId) return
+    const timeline = root.current
+    const parent = timeline?.closest<HTMLElement>('.workspace-tabs__panel')
+    if (!timeline || !parent || !lockedId) return
     const tool = (): HTMLElement | undefined =>
-      [...notebook.querySelectorAll<HTMLElement>('[data-activity-tool]')].find(
+      [...timeline.querySelectorAll<HTMLElement>('[data-activity-tool]')].find(
         (element) => element.dataset.activityTool === lockedId
       )
     const overflow = parent.style.getPropertyValue('overflow-y')
@@ -28,7 +28,7 @@ export function useActivityScrollLock(
       if (!parent!.clientHeight) return
       const height = selected.querySelector<HTMLElement>('.activity-card')?.offsetHeight ?? 0
       const headerHeight =
-        notebook!.querySelector<HTMLElement>('.activity-notebook__header')?.offsetHeight ?? 0
+        timeline!.querySelector<HTMLElement>('.timeline__header')?.offsetHeight ?? 0
       const available = `${Math.max(120, parent!.clientHeight - headerHeight - height - 120)}px`
       if (selected.style.getPropertyValue('--activity-locked-result-height') !== available)
         selected.style.setProperty('--activity-locked-result-height', available)
@@ -55,11 +55,11 @@ export function useActivityScrollLock(
     parent.addEventListener('wheel', wheel, { passive: false })
     const resize = new ResizeObserver(update)
     resize.observe(parent)
-    resize.observe(notebook)
-    const header = notebook.querySelector<HTMLElement>('.activity-notebook__header')
+    resize.observe(timeline)
+    const header = timeline.querySelector<HTMLElement>('.timeline__header')
     if (header) resize.observe(header)
     const mutation = new MutationObserver(update)
-    mutation.observe(notebook, { childList: true, subtree: true })
+    mutation.observe(timeline, { childList: true, subtree: true })
     return () => {
       parent.removeEventListener('scroll', scroll)
       parent.removeEventListener('wheel', wheel)

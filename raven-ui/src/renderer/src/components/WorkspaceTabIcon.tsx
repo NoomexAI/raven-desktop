@@ -3,7 +3,7 @@ import { UiIcon, type UiIconName } from './UiIcon'
 
 const icons: Record<WorkspaceTab['kind'], UiIconName> = {
   pack: 'archive',
-  activity: 'sections',
+  timeline: 'sections',
   navigation: 'navigate',
   retrieval: 'search',
   find: 'search',

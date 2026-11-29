@@ -1,21 +1,21 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import type { ActivityCommentLocation } from '../workspace/activity-comments'
+import type { TimelineCommentLocation } from '../workspace/timeline-comments'
 
-export type ActivityCommentTarget = {
-  location: ActivityCommentLocation
+export type TimelineCommentTarget = {
+  location: TimelineCommentLocation
   text: string
   x: number
   y: number
 }
 
-export function ActivityCommentActions({
+export function TimelineCommentActions({
   target,
   onEdit,
   onDelete,
   onClose
 }: {
-  target: ActivityCommentTarget
+  target: TimelineCommentTarget
   onEdit: () => void
   onDelete: () => void
   onClose: () => void

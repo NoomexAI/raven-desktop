@@ -2,7 +2,7 @@ import type { AgentTurn, AgentRun } from '../../../../shared/agent'
 import { taskIsActive } from '../../../../shared/backend'
 import { agentChainDocument } from '../../workspace/agent-documents'
 import { useContext, useId, useState } from 'react'
-import { useActivityDisclosure } from '../../workspace/activity-view'
+import { useTimelineDisclosure } from '../../workspace/timeline-view'
 import { SearchHighlightFieldContext } from '../../workspace/search-highlight-context'
 import { ActivityCardHeader } from '../ActivityCardHeader'
 import { ResultPanel } from '../ResultPanel'
@@ -26,7 +26,7 @@ export function AgentTurnCard({
   const committed = !!turn?.result || run?.status === 'completed'
   const turnId = turn?.turn_id ?? run?.turnId
   const timestamp = turn?.committed_at ?? run?.startedAt
-  const [expanded, setExpanded] = useActivityDisclosure(!committed, true, 'header')
+  const [expanded, setExpanded] = useTimelineDisclosure(!committed, true, 'header')
   const [activated, setActivated] = useState(expanded)
   if (expanded && !activated) setActivated(true)
   const bodyId = useId()

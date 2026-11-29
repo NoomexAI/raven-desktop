@@ -45,6 +45,25 @@
   line-height: 1.6;
   margin: 0;
 }
+.pack-import-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.pack-page:not(.pack-page--compact) .pack-import-row > p {
+  flex: 1 1 240px;
+}
+.pack-page:not(.pack-page--compact) .pack-import-row > .pack-button {
+  box-sizing: border-box;
+  width: 144px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.pack-page--compact .pack-import-row {
+  flex-direction: column;
+  align-items: stretch;
+}
 .pack-create-heading {
   display: flex;
   justify-content: space-between;

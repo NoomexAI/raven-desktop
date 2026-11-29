@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, Menu, MenuItem, nativeTheme } from 'electron'
+import { app, shell, BrowserWindow, dialog, Menu, MenuItem, nativeTheme } from 'electron'
 import { dirname, join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -17,6 +17,38 @@ import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
 import { createProfiles } from './profiles'
 import { createGeneralStore, registerGeneralIpc } from './general'
+import { createTimelineWindowFlusher } from './timelines/window-flush'
+
+let generalStore: ReturnType<typeof createGeneralStore> | undefined
+let timelineWindows: ReturnType<typeof createTimelineWindowFlusher> | undefined
+
+async function confirmDiscardTimelineChanges(error: unknown): Promise<boolean> {
+  const result = await dialog.showMessageBox({
+    type: 'error',
+    title: 'Could not save timelines',
+    message: 'The latest timeline changes could not be saved.',
+    detail: `${error instanceof Error ? error.message : String(error)}\n\nKeep Raven open to retry saving, or close without those changes.`,
+    buttons: ['Keep app open', 'Close without saving'],
+    defaultId: 0,
+    cancelId: 0
+  })
+  return result.response === 1
+}
+
+async function flushTimelineWindow(window: BrowserWindow): Promise<void> {
+  let failure: unknown
+  try {
+    await timelineWindows?.flush(window)
+  } catch (error) {
+    failure = error
+  }
+  try {
+    await generalStore?.timelines.flush()
+  } catch (error) {
+    failure ??= error
+  }
+  if (failure) throw failure
+}
 
 const projectRoot = join(app.getAppPath(), '..')
 if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
@@ -173,6 +205,32 @@ function createWindow(): void {
     mainWindow.show()
   })
   mainWindow.on('closed', () => quickAccessWindow?.destroy())
+  let preparingClose = false
+  let allowClose = false
+  mainWindow.on('close', (event) => {
+    if (shutdownComplete || allowClose) return
+    event.preventDefault()
+    if (preparingClose || shutdownStarted) return
+    preparingClose = true
+    void (async () => {
+      try {
+        await flushTimelineWindow(mainWindow)
+        if (shutdownStarted) return
+        allowClose = true
+        mainWindow.close()
+      } catch (error) {
+        if (shutdownStarted) return
+        if (await confirmDiscardTimelineChanges(error)) {
+          await generalStore?.timelines.flush().catch(() => undefined)
+          generalStore?.timelines.discardFailures()
+          allowClose = true
+          mainWindow.close()
+        }
+      } finally {
+        preparingClose = false
+      }
+    })().catch((error) => console.error('Could not close the workspace:', error))
+  })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -207,8 +265,13 @@ app.whenReady().then(() => {
     'appearence'
   )
   appearance.load(join(appearanceDirectory, 'appearance.json'))
+  generalStore = createGeneralStore(
+    join(storageRoot, '.raven', 'preferences'),
+    join(storageRoot, '.raven', 'timelines')
+  )
+  timelineWindows = createTimelineWindowFlusher()
   registerGeneralIpc(
-    createGeneralStore(join(storageRoot, '.raven', 'preferences')),
+    generalStore,
     developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href,
     profiles.activeId,
     { home: ravenHome, appearance: appearanceDirectory, logs: join(storageRoot, '.raven', 'logs') }
@@ -257,6 +320,7 @@ app.whenReady().then(() => {
     statusHistory,
     appearance,
     profiles,
+    generalStore.timelines,
     storageRoot
   )
   const python =
@@ -305,9 +369,29 @@ app.on('before-quit', (event) => {
   event.preventDefault()
   if (shutdownStarted) return
   shutdownStarted = true
-  void backend.stop().finally(() => {
+  void (async () => {
+    try {
+      for (const window of BrowserWindow.getAllWindows()) await flushTimelineWindow(window)
+      await backend.stop().catch((error) => console.error('Could not stop the backend:', error))
+      // Stopping a running turn can produce a final layout update.
+      for (const window of BrowserWindow.getAllWindows()) await flushTimelineWindow(window)
+      await generalStore?.timelines.close()
+    } catch (error) {
+      if (!(await confirmDiscardTimelineChanges(error))) {
+        shutdownStarted = false
+        return
+      }
+      await generalStore?.timelines
+        .close(true)
+        .catch((failure) => console.error('Could not close timeline storage:', failure))
+      await backend.stop().catch(() => undefined)
+    }
+    timelineWindows?.dispose()
     shutdownComplete = true
     app.quit()
+  })().catch((error) => {
+    shutdownStarted = false
+    console.error('Could not finish saving before exit:', error)
   })
 })
 

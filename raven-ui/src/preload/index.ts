@@ -42,8 +42,11 @@ const api: BackendApi = {
   updateGeneral: (value) => invoke(generalChannels.update, value),
   onGeneralChanged: (listener) => subscribe(generalChannels.changed, listener),
   saveWorkspace: (value) => invoke(generalChannels.saveWorkspace, value),
-  getActivityNotebook: (id) => invoke(generalChannels.getActivityNotebook, id),
-  saveActivityNotebook: (id, layout) => invoke(generalChannels.saveActivityNotebook, id, layout),
+  getTimeline: (id) => invoke(generalChannels.getTimeline, id),
+  saveTimeline: (id, layout) => invoke(generalChannels.saveTimeline, id, layout),
+  onFlushTimelines: (listener) => subscribe(generalChannels.flushTimelines, listener),
+  completeTimelineFlush: (token, error) =>
+    ipcRenderer.send(generalChannels.timelinesFlushed, token, error),
   openStorageFolder: (location) => invoke(generalChannels.openFolder, location),
   getProfiles: () => invoke(profileChannels.list),
   createProfile: (name, copyRuntime) => invoke(profileChannels.create, name, copyRuntime),

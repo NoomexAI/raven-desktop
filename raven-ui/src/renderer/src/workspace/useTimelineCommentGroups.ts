@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import type { ActivityExpansion } from './activity-view'
+import type { TimelineExpansion } from './timeline-view'
 
-export function useActivityCommentGroups(command?: ActivityExpansion): {
+export function useTimelineCommentGroups(command?: TimelineExpansion): {
   isExpanded: (id: string) => boolean
   setExpanded: (id: string, expanded: boolean) => void
 } {
   const [state, setState] = useState<{
-    command?: ActivityExpansion
+    command?: TimelineExpansion
     overrides: Map<string, boolean>
   }>({ overrides: new Map() })
   return {

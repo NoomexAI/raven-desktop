@@ -8,25 +8,22 @@ import {
 } from 'react'
 import type { ActivityRun } from '../../../shared/activities'
 import type { AgentRun } from '../../../shared/agent'
-import type { ActivityNotebookLayout } from '../../../shared/activity-notebook'
+import type { TimelineLayout } from '../../../shared/timeline'
 import { errorMessage } from '../backend/errorMessage'
-import type { ActivityEditorBlock } from './activity-editor'
-import type { ActivityExpansion } from './activity-view'
-import {
-  anchorAgentNotes,
-  restoreNotebookBlocks,
-  saveNotebookLayout
-} from './activity-notebook-layout'
+import type { TimelineEditorBlock } from './timeline-editor'
+import type { TimelineExpansion } from './timeline-view'
+import { saveTimelineLayoutSnapshot } from './timeline-saves'
+import { anchorAgentNotes, restoreTimelineBlocks, saveTimelineLayout } from './timeline-layout'
 
-type NotebookState = {
-  blocks: ActivityEditorBlock[]
-  setBlocks: Dispatch<SetStateAction<ActivityEditorBlock[]>>
+type TimelineState = {
+  blocks: TimelineEditorBlock[]
+  setBlocks: Dispatch<SetStateAction<TimelineEditorBlock[]>>
   compactView: boolean
   setCompactView: Dispatch<SetStateAction<boolean>>
-  expansion?: ActivityExpansion
-  setExpansion: Dispatch<SetStateAction<ActivityExpansion | undefined>>
-  headerExpansion: ActivityExpansion
-  setHeaderExpansion: Dispatch<SetStateAction<ActivityExpansion>>
+  expansion?: TimelineExpansion
+  setExpansion: Dispatch<SetStateAction<TimelineExpansion | undefined>>
+  headerExpansion: TimelineExpansion
+  setHeaderExpansion: Dispatch<SetStateAction<TimelineExpansion>>
   ready: boolean
   loadError: string
   saveError: string
@@ -34,15 +31,15 @@ type NotebookState = {
   retrySave: () => void
 }
 
-export function useActivityNotebookState(
+export function useTimelineState(
   conversationId: string,
   runs: ActivityRun[],
   agentRuns: AgentRun[] = []
-): NotebookState {
-  const [blocks, setBlocks] = useState<ActivityEditorBlock[]>([])
+): TimelineState {
+  const [blocks, setBlocks] = useState<TimelineEditorBlock[]>([])
   const [compactView, setCompactView] = useState(true)
-  const [expansion, setExpansion] = useState<ActivityExpansion>()
-  const [headerExpansion, setHeaderExpansion] = useState<ActivityExpansion>({
+  const [expansion, setExpansion] = useState<TimelineExpansion>()
+  const [headerExpansion, setHeaderExpansion] = useState<TimelineExpansion>({
     expanded: true,
     revision: 0
   })
@@ -57,10 +54,10 @@ export function useActivityNotebookState(
 
   useEffect(() => {
     let current = true
-    void window.api.getActivityNotebook(conversationId).then(
+    void window.api.getTimeline(conversationId).then(
       (layout) => {
         if (!current) return
-        setBlocks(restoreNotebookBlocks(layout))
+        setBlocks(restoreTimelineBlocks(layout))
         setCompactView(layout.view.compact)
         setExpansion(
           layout.view.allExpanded === undefined
@@ -90,17 +87,17 @@ export function useActivityNotebookState(
     if (startedHere.length) setBlocks((previous) => anchorAgentNotes(previous, startedHere))
   }, [ready, agentRuns, openedAt])
 
-  const view: ActivityNotebookLayout['view'] = {
+  const view: TimelineLayout['view'] = {
     ...(expansion ? { allExpanded: expansion.expanded } : {}),
     headersExpanded: headerExpansion.expanded,
     compact: compactView
   }
-  const serialized = JSON.stringify(saveNotebookLayout(blocks, runs, view, agentRuns))
-  useEffect(() => {
+  const serialized = JSON.stringify(saveTimelineLayout(blocks, runs, view, agentRuns))
+  useLayoutEffect(() => {
     if (!ready || lastSaved === serialized) return
     let current = true
     // Save immediately: there is no debounce window that can lose the last line break on close.
-    void window.api.saveActivityNotebook(conversationId, JSON.parse(serialized)).then(
+    void saveTimelineLayoutSnapshot(conversationId, JSON.parse(serialized)).then(
       () => {
         if (!current) return
         setLastSaved(serialized)

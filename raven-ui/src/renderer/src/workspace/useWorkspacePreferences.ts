@@ -28,11 +28,11 @@ export function useWorkspacePreferences(
     let current = true
     async function restore(): Promise<void> {
       const saved = initial!.workspace
-      const conversations = saved.tabs.some((tab) => tab.kind === 'activity')
+      const conversations = saved.tabs.some((tab) => tab.kind === 'timeline')
         ? await window.api.listConversations()
         : []
       const tabs: WorkspaceTab[] = saved.tabs.flatMap((tab): WorkspaceTab[] => {
-        if (tab.kind !== 'activity')
+        if (tab.kind !== 'timeline')
           return [{ id: tab.id, kind: tab.kind, title: titles[tab.kind], toolState: tab.state }]
         const conversation = conversations.find(
           (item) => item.conversation_id === tab.conversationId
@@ -41,7 +41,7 @@ export function useWorkspacePreferences(
           ? [
               {
                 id: tab.id,
-                kind: 'activity',
+                kind: 'timeline',
                 title: conversation.title || 'Untitled conversation',
                 conversation
               }

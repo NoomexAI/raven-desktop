@@ -1,7 +1,7 @@
 import { activityTools, type ActivityInput, type ActivityKind } from '../../../shared/activities'
 
-export type ActivityEditorCommandKind = ActivityKind | 'comment'
-export const activityEditorCommands = {
+export type TimelineEditorCommandKind = ActivityKind | 'comment'
+export const timelineEditorCommands = {
   ...activityTools,
   comment: {
     command: 'comment',
@@ -10,37 +10,37 @@ export const activityEditorCommands = {
   }
 } as const
 
-export type ActivityEditorBlock =
+export type TimelineEditorBlock =
   | { id: string; type: 'text'; text: string }
   | { id: string; type: 'tool'; input: ActivityInput }
   | { id: string; type: 'anchor'; activityId: string }
   | { id: string; type: 'agent-anchor'; runId?: string; turnId?: string }
 
-export type ActivityCommand = { query: string; start: number; end: number }
-export type ActivityEditorCursor = { blockId: string; offset: number; revision: number }
-export type ActivityEditorBoundaryKey =
+export type TimelineCommand = { query: string; start: number; end: number }
+export type TimelineEditorCursor = { blockId: string; offset: number; revision: number }
+export type TimelineEditorBoundaryKey =
   'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Backspace' | 'Delete'
 
-export function activityEditorLine(text: string, offset: number): { start: number; end: number } {
+export function timelineEditorLine(text: string, offset: number): { start: number; end: number } {
   const caret = Math.max(0, Math.min(offset, text.length))
   const start = caret ? text.lastIndexOf('\n', caret - 1) + 1 : 0
   const next = text.indexOf('\n', caret)
   return { start, end: next < 0 ? text.length : next }
 }
 
-export function activityEditorBoundary(
+export function timelineEditorBoundary(
   text: string,
   offset: number,
-  key: ActivityEditorBoundaryKey
+  key: TimelineEditorBoundaryKey
 ): { text: string; offset: number } | undefined {
   const caret = Math.max(0, Math.min(offset, text.length))
-  const { start, end } = activityEditorLine(text, caret)
+  const { start, end } = timelineEditorLine(text, caret)
   if (key === 'ArrowUp' && start > 0) {
-    const previous = activityEditorLine(text, start - 1)
+    const previous = timelineEditorLine(text, start - 1)
     return { text, offset: Math.min(previous.start + caret - start, previous.end) }
   }
   if (key === 'ArrowDown' && end < text.length) {
-    const next = activityEditorLine(text, end + 1)
+    const next = timelineEditorLine(text, end + 1)
     return { text, offset: Math.min(next.start + caret - start, next.end) }
   }
   if ((key === 'ArrowLeft' || key === 'Backspace') && caret > 0)
@@ -55,11 +55,11 @@ export function activityEditorBoundary(
 }
 
 /** Keep local notes beside their executed tool when cards join the durable timeline. */
-export function activityTextAnchors(
-  blocks: ActivityEditorBlock[],
+export function timelineTextAnchors(
+  blocks: TimelineEditorBlock[],
   executedCards: ReadonlySet<string>
-): Map<string, Extract<ActivityEditorBlock, { type: 'text' }>> {
-  const anchors = new Map<string, Extract<ActivityEditorBlock, { type: 'text' }>>()
+): Map<string, Extract<TimelineEditorBlock, { type: 'text' }>> {
+  const anchors = new Map<string, Extract<TimelineEditorBlock, { type: 'text' }>>()
   blocks.forEach((block, index) => {
     const previous = blocks[index - 1]
     const key =
@@ -74,7 +74,7 @@ export function activityTextAnchors(
   return anchors
 }
 
-export function activityCommandAt(text: string, caret: number): ActivityCommand | undefined {
+export function timelineCommandAt(text: string, caret: number): TimelineCommand | undefined {
   const start = caret > 0 ? text.lastIndexOf('\n', caret - 1) + 1 : 0
   const next = text.indexOf('\n', caret)
   const end = next < 0 ? text.length : next
@@ -82,17 +82,17 @@ export function activityCommandAt(text: string, caret: number): ActivityCommand 
   return match ? { query: match[1], start, end } : undefined
 }
 
-export function insertActivityTool(
-  blocks: ActivityEditorBlock[],
+export function insertTimelineTool(
+  blocks: TimelineEditorBlock[],
   textId: string,
-  command: ActivityCommand,
+  command: TimelineCommand,
   input: ActivityInput,
   toolId: string,
   afterId: string
-): ActivityEditorBlock[] {
+): TimelineEditorBlock[] {
   const last = blocks.at(-1)
   if (last?.type !== 'text' || last.id !== textId) return blocks
-  return blocks.flatMap((block): ActivityEditorBlock[] => {
+  return blocks.flatMap((block): TimelineEditorBlock[] => {
     if (block.id !== textId || block.type !== 'text') return [block]
     const before = block.text.slice(0, command.start)
     const after = block.text.slice(command.end).replace(/^\n/, '')
@@ -104,11 +104,11 @@ export function insertActivityTool(
   })
 }
 
-export function insertActivityComment(
-  blocks: ActivityEditorBlock[],
+export function insertTimelineComment(
+  blocks: TimelineEditorBlock[],
   textId: string,
-  command: ActivityCommand
-): ActivityEditorBlock[] {
+  command: TimelineCommand
+): TimelineEditorBlock[] {
   const last = blocks.at(-1)
   if (last?.type !== 'text' || last.id !== textId) return blocks
   return blocks.map((block) =>
@@ -121,10 +121,10 @@ export function insertActivityComment(
   )
 }
 
-export function removeActivityTool(
-  blocks: ActivityEditorBlock[],
+export function removeTimelineTool(
+  blocks: TimelineEditorBlock[],
   id: string
-): ActivityEditorBlock[] {
+): TimelineEditorBlock[] {
   const index = blocks.findIndex(
     (block) =>
       block.type !== 'text' &&
@@ -142,10 +142,10 @@ export function removeActivityTool(
   ]
 }
 
-export { sanitizeNotebookText as sanitizeActivityText } from '../../../shared/activity-notebook'
+export { sanitizeTimelineText } from '../../../shared/timeline'
 
 /** A new comment needs a blank line after the previous comment's coverage. */
-export function activityCommentsAllowed(
+export function timelineCommentsAllowed(
   text: string,
   initiallyScoped: boolean,
   immediatelyAfterBlock = false
@@ -161,7 +161,7 @@ export function activityCommentsAllowed(
   })
 }
 
-export function activityCaretRect(input: HTMLTextAreaElement): DOMRect {
+export function timelineCaretRect(input: HTMLTextAreaElement): DOMRect {
   const rect = input.getBoundingClientRect()
   const computed = getComputedStyle(input)
   const mirror = document.createElement('div')

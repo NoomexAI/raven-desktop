@@ -11,7 +11,7 @@ export const defaultGeneralPreferences: GeneralPreferences = {
 export type SavedTab = {
   state?: ToolTabState
   id: string
-  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'pack'
+  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'timeline' | 'pack'
   conversationId?: string
 }
 export type SavedWorkspace = { tabs: SavedTab[]; activeId?: string }
@@ -26,8 +26,10 @@ export const generalChannels = {
   update: 'general:update',
   changed: 'general:changed',
   saveWorkspace: 'general:workspace',
-  getActivityNotebook: 'general:activity-notebook:get',
-  saveActivityNotebook: 'general:activity-notebook:save',
+  getTimeline: 'general:timeline:get',
+  saveTimeline: 'general:timeline:save',
+  flushTimelines: 'general:timeline:flush-request',
+  timelinesFlushed: 'general:timeline:flush-complete',
   openFolder: 'general:open-folder'
 } as const
 export interface GeneralApi {
@@ -35,8 +37,10 @@ export interface GeneralApi {
   updateGeneral(preferences: GeneralPreferences): Promise<GeneralPreferences>
   onGeneralChanged(listener: (preferences: GeneralPreferences) => void): () => void
   saveWorkspace(workspace: SavedWorkspace): Promise<void>
-  getActivityNotebook(conversationId: string): Promise<ActivityNotebookLayout>
-  saveActivityNotebook(conversationId: string, layout: ActivityNotebookLayout): Promise<void>
+  getTimeline(conversationId: string): Promise<TimelineLayout>
+  saveTimeline(conversationId: string, layout: TimelineLayout): Promise<void>
+  onFlushTimelines(listener: (token: string) => void): () => void
+  completeTimelineFlush(token: string, error?: string): void
   openStorageFolder(location: StorageLocation): Promise<void>
 }
 export function validGeneral(value: unknown): value is GeneralPreferences {
@@ -59,10 +63,10 @@ export function validWorkspace(value: unknown): value is SavedWorkspace {
       (tab) =>
         tab &&
         id(tab.id) &&
-        ['navigation', 'retrieval', 'find', 'reconstruction', 'activity', 'pack'].includes(
+        ['navigation', 'retrieval', 'find', 'reconstruction', 'timeline', 'pack'].includes(
           tab.kind
         ) &&
-        (tab.kind !== 'activity' || id(tab.conversationId)) &&
+        (tab.kind !== 'timeline' || id(tab.conversationId)) &&
         (tab.state === undefined || validToolState(tab.state))
     ) &&
     new Set(w.tabs.map((tab) => tab.id)).size === w.tabs.length &&
@@ -70,4 +74,4 @@ export function validWorkspace(value: unknown): value is SavedWorkspace {
   )
 }
 import { validToolState, type ToolTabState } from './tool-state'
-import type { ActivityNotebookLayout } from './activity-notebook'
+import type { TimelineLayout } from './timeline'

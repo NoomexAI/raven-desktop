@@ -1,21 +1,21 @@
-import { activityAnnotations } from '../../../shared/activity-notebook'
+import { timelineAnnotations } from '../../../shared/timeline'
 import type { ActivityRun } from '../../../shared/activities'
 import {
-  activityTextAnchors,
-  activityEditorLine,
-  type ActivityEditorBlock,
-  type ActivityEditorCursor
-} from './activity-editor'
-import type { ActivityTimelineEntry } from './activity-timeline'
-import type { ActivityCommentLocation } from './activity-comments'
+  timelineTextAnchors,
+  timelineEditorLine,
+  type TimelineEditorBlock,
+  type TimelineEditorCursor
+} from './timeline-editor'
+import type { TimelineEntry } from './timeline-entries'
+import type { TimelineCommentLocation } from './timeline-comments'
 
 type RowBase = { id: string; hidden: boolean; groupId?: string }
-export type ActivityNotebookRow = RowBase &
+export type TimelineRow = RowBase &
   (
     | {
         kind: 'comment'
         text: string
-        location: ActivityCommentLocation
+        location: TimelineCommentLocation
         editorOffset?: number
       }
     | {
@@ -26,11 +26,11 @@ export type ActivityNotebookRow = RowBase &
         inputGuide?: boolean
         text?: string
       }
-    | { kind: 'activity'; entry: ActivityTimelineEntry }
-    | { kind: 'draft'; block: Extract<ActivityEditorBlock, { type: 'tool' }> }
+    | { kind: 'activity'; entry: TimelineEntry }
+    | { kind: 'draft'; block: Extract<TimelineEditorBlock, { type: 'tool' }> }
     | {
         kind: 'editor'
-        block: Extract<ActivityEditorBlock, { type: 'text' }>
+        block: Extract<TimelineEditorBlock, { type: 'text' }>
         prefix: string
         suffix: string
         inputGuide: boolean
@@ -39,20 +39,20 @@ export type ActivityNotebookRow = RowBase &
       }
   )
 
-export function activityNotebookRows(
-  blocks: ActivityEditorBlock[],
-  cards: ActivityTimelineEntry[],
+export function timelineRows(
+  blocks: TimelineEditorBlock[],
+  cards: TimelineEntry[],
   runs: ActivityRun[],
   visibleIds: ReadonlySet<string>,
   visibleDraftIds: ReadonlySet<string>,
   searching: boolean,
-  cursor?: ActivityEditorCursor
-): ActivityNotebookRow[] {
-  const rows: ActivityNotebookRow[] = []
+  cursor?: TimelineEditorCursor
+): TimelineRow[] {
+  const rows: TimelineRow[] = []
   let groupId: string | undefined
   let afterBlock = false
   const byCard = new Map(runs.map((run) => [run.cardId, run]))
-  const anchors = activityTextAnchors(
+  const anchors = timelineTextAnchors(
     blocks,
     new Set(
       cards.flatMap((entry) =>
@@ -66,10 +66,10 @@ export function activityNotebookRows(
   )
   const anchored = new Set<string>()
   function annotations(
-    block: Extract<ActivityEditorBlock, { type: 'text' }>,
+    block: Extract<TimelineEditorBlock, { type: 'text' }>,
     hidden: boolean
   ): void {
-    const text = activityAnnotations(block.text)
+    const text = timelineAnnotations(block.text)
     if (!text) return
     const lines = text.split('\n')
     if (text.endsWith('\n')) lines.pop()
@@ -120,7 +120,7 @@ export function activityNotebookRows(
       if (anchored.has(block.id)) return
       if (index === blocks.length - 1) {
         const initialNeedsBreak = afterBlock || Boolean(groupId)
-        const selected = activityEditorLine(
+        const selected = timelineEditorLine(
           block.text,
           cursor?.blockId === block.id ? cursor.offset : block.text.length
         )
@@ -196,10 +196,7 @@ export function activityNotebookRows(
   return rows
 }
 
-export function notebookRowHidden(
-  row: ActivityNotebookRow,
-  isExpanded: (id: string) => boolean
-): boolean {
+export function timelineRowHidden(row: TimelineRow, isExpanded: (id: string) => boolean): boolean {
   return (
     row.hidden ||
     Boolean(
@@ -208,11 +205,11 @@ export function notebookRowHidden(
   )
 }
 
-export function notebookTimelineConnections(
-  rows: ActivityNotebookRow[],
+export function timelineConnections(
+  rows: TimelineRow[],
   isExpanded: (id: string) => boolean
 ): Set<string> {
-  const visible = rows.filter((row) => !notebookRowHidden(row, isExpanded))
+  const visible = rows.filter((row) => !timelineRowHidden(row, isExpanded))
   const connected = new Set<string>()
   for (let index = 0; index < visible.length - 1; index++) {
     const current = visible[index]

@@ -7,21 +7,21 @@ import {
   type SetStateAction
 } from 'react'
 
-export type ActivityExpansion = { expanded: boolean; revision: number }
-export const ActivityExpansionContext = createContext<ActivityExpansion | undefined>(undefined)
-export const ActivityHeaderExpansionContext = createContext<ActivityExpansion | undefined>(
+export type TimelineExpansion = { expanded: boolean; revision: number }
+export const TimelineExpansionContext = createContext<TimelineExpansion | undefined>(undefined)
+export const TimelineHeaderExpansionContext = createContext<TimelineExpansion | undefined>(
   undefined
 )
 
 // A command changes every disclosure once; individual toggles remain independent afterwards.
 // Lazy result children inherit the latest command, while new drafts still start expanded.
-export function useActivityDisclosure(
+export function useTimelineDisclosure(
   initialOpen: boolean,
   inheritCommand = true,
   level: 'content' | 'header' = 'content'
 ): readonly [boolean, Dispatch<SetStateAction<boolean>>] {
-  const allCommand = useContext(ActivityExpansionContext)
-  const headerCommand = useContext(ActivityHeaderExpansionContext)
+  const allCommand = useContext(TimelineExpansionContext)
+  const headerCommand = useContext(TimelineHeaderExpansionContext)
   const command = level === 'header' ? (headerCommand ?? allCommand) : allCommand
   const [state, setState] = useState({
     command,

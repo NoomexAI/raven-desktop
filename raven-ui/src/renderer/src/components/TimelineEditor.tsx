@@ -8,46 +8,42 @@ import type {
   ActivityRun
 } from '../../../shared/activities'
 import { useActivityHistory } from '../backend/useActivityHistory'
-import { useActivityScrollLock } from '../backend/useActivityScrollLock'
+import { useTimelineScrollLock } from '../backend/useTimelineScrollLock'
 import {
-  insertActivityTool,
-  insertActivityComment,
-  activityEditorBoundary,
-  activityCommentsAllowed,
-  removeActivityTool,
-  type ActivityCommand,
-  type ActivityEditorBlock,
-  type ActivityEditorCursor
-} from '../workspace/activity-editor'
-import { ActivityCommandMenu } from './ActivityCommandMenu'
+  insertTimelineTool,
+  insertTimelineComment,
+  timelineEditorBoundary,
+  timelineCommentsAllowed,
+  removeTimelineTool,
+  type TimelineCommand,
+  type TimelineEditorBlock,
+  type TimelineEditorCursor
+} from '../workspace/timeline-editor'
+import { TimelineCommandMenu } from './TimelineCommandMenu'
 import {
-  ActivityCommentEditor,
-  ActivityCommentHeading,
-  ActivitySpacer
-} from './ActivityAnnotations'
-import { ActivityCommentActions, type ActivityCommentTarget } from './ActivityCommentActions'
-import { changeActivityComment, type ActivityCommentLocation } from '../workspace/activity-comments'
+  TimelineCommentEditor,
+  TimelineCommentHeading,
+  TimelineSpacer
+} from './TimelineAnnotations'
+import { TimelineCommentActions, type TimelineCommentTarget } from './TimelineCommentActions'
+import { changeTimelineComment, type TimelineCommentLocation } from '../workspace/timeline-comments'
 import { ActivityDraftCard, ActivityHistoryCard } from './ActivityCard'
-import { ActivityNotebookHeader } from './ActivityNotebookHeader'
-import { ActivityViewToolbar } from './ActivityViewToolbar'
+import { TimelineHeader } from './TimelineHeader'
+import { TimelineViewToolbar } from './TimelineViewToolbar'
 import { formatResourceDate } from './resourceDate'
 import {
-  ActivityExpansionContext,
-  ActivityHeaderExpansionContext
-} from '../workspace/activity-view'
-import { useActivityNotebookState } from '../workspace/useActivityNotebookState'
-import {
-  activityNotebookRows,
-  notebookRowHidden,
-  notebookTimelineConnections
-} from '../workspace/activity-notebook-rows'
-import { useActivityCommentGroups } from '../workspace/useActivityCommentGroups'
-import './activity-notebook.css'
+  TimelineExpansionContext,
+  TimelineHeaderExpansionContext
+} from '../workspace/timeline-view'
+import { useTimelineState } from '../workspace/useTimelineState'
+import { timelineRows, timelineRowHidden, timelineConnections } from '../workspace/timeline-rows'
+import { useTimelineCommentGroups } from '../workspace/useTimelineCommentGroups'
+import './timeline.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
 import type { AgentRun } from '../../../shared/agent'
 import { useAgentHistory } from '../backend/useAgentHistory'
-import { activityTimeline } from '../workspace/activity-timeline'
+import { timelineEntries } from '../workspace/timeline-entries'
 import { firstPendingActivity, latestActivityRuns } from '../workspace/activity-order'
 import { AgentTurnCard } from './agent-chain/AgentTurnCard'
 import {
@@ -55,16 +51,16 @@ import {
   SearchHighlightFieldContext
 } from '../workspace/search-highlight-context'
 import {
-  activityMatchesSearch,
-  activityDraftMatchesSearch,
-  type ActivitySearch
-} from '../workspace/activity-search'
+  timelineMatchesSearch,
+  timelineDraftMatchesSearch,
+  type TimelineSearch
+} from '../workspace/timeline-search'
 
 function TimelineMarker({ timestamp }: { timestamp?: string }): React.JSX.Element {
   const label = timestamp ? formatResourceDate(timestamp) : 'Not run yet'
   return (
     <span
-      className="activity-editor__timeline-marker"
+      className="timeline-editor__timeline-marker"
       role="img"
       aria-label={label}
       data-tooltip={label}
@@ -85,7 +81,7 @@ function toolInput(kind: ActivityKind): ActivityInput {
   }
 }
 
-export function ActivityNotebook({
+export function TimelineEditor({
   conversation,
   connected,
   runs,
@@ -104,10 +100,10 @@ export function ActivityNotebook({
 }): React.JSX.Element {
   const [removedIds, setRemovedIds] = useState(() => new Set<string>())
   const [lockedId, setLockedId] = useState<string>()
-  const [editorCursor, setEditorCursor] = useState<ActivityEditorCursor>()
-  const [commentTarget, setCommentTarget] = useState<ActivityCommentTarget>()
+  const [editorCursor, setEditorCursor] = useState<TimelineEditorCursor>()
+  const [commentTarget, setCommentTarget] = useState<TimelineCommentTarget>()
   const [editingComment, setEditingComment] = useState<{
-    location: ActivityCommentLocation
+    location: TimelineCommentLocation
     text: string
   }>()
   const allRuns = latestActivityRuns(
@@ -130,14 +126,14 @@ export function ActivityNotebook({
     saveError,
     retryLoad,
     retrySave
-  } = useActivityNotebookState(conversation.conversation_id, allRuns, ownAgentRuns)
-  const commentGroups = useActivityCommentGroups(expansion)
-  const [search, setSearch] = useState<ActivitySearch>({ query: '', kind: 'all', field: 'all' })
+  } = useTimelineState(conversation.conversation_id, allRuns, ownAgentRuns)
+  const commentGroups = useTimelineCommentGroups(expansion)
+  const [search, setSearch] = useState<TimelineSearch>({ query: '', kind: 'all', field: 'all' })
   const searchTerms = useMemo(
     () => search.query.trim().split(/\s+/).filter(Boolean),
     [search.query]
   )
-  const notebook = useRef<HTMLDivElement>(null)
+  const timeline = useRef<HTMLDivElement>(null)
   const releaseLock = useCallback(() => setLockedId(undefined), [])
   function toggleLock(id: string): void {
     setLockedId((previous) => (previous === id ? undefined : id))
@@ -169,14 +165,14 @@ export function ActivityNotebook({
       field?.focus({ preventScroll: true })
     })
   }
-  function insertAt(textId: string, command: ActivityCommand, input: ActivityInput): void {
+  function insertAt(textId: string, command: TimelineCommand, input: ActivityInput): void {
     if (scopeBlocked) return
     updateSearch({ query: '', kind: 'all', field: 'all' })
     const id = crypto.randomUUID()
     const after = crypto.randomUUID()
     const group = rows.find((row) => row.kind === 'editor')?.groupId
     if (group) commentGroups.setExpanded(group, true)
-    setBlocks((previous) => insertActivityTool(previous, textId, command, input, id, after))
+    setBlocks((previous) => insertTimelineTool(previous, textId, command, input, id, after))
     setEditorCursor(undefined)
     focusTool(id)
   }
@@ -187,15 +183,15 @@ export function ActivityNotebook({
   }
   const byCard = new Map(allRuns.map((run) => [run.cardId, run]))
   const recorded = history.items.filter((activity) => !removedIds.has(activity.activity_id))
-  const cards = activityTimeline(recorded, ownRuns, agentHistory.turns, ownAgentRuns)
+  const cards = timelineEntries(recorded, ownRuns, agentHistory.turns, ownAgentRuns)
   const visibleIds = new Set(
-    cards.filter((entry) => activityMatchesSearch(entry, search)).map((entry) => entry.id)
+    cards.filter((entry) => timelineMatchesSearch(entry, search)).map((entry) => entry.id)
   )
   const visibleDraftIds = new Set(
     blocks.flatMap((block) =>
       block.type === 'tool' &&
       !byCard.has(block.id) &&
-      activityDraftMatchesSearch(block.input, search)
+      timelineDraftMatchesSearch(block.input, search)
         ? [block.id]
         : []
     )
@@ -203,16 +199,16 @@ export function ActivityNotebook({
   const searching = Boolean(search.query.trim()) || search.kind !== 'all'
   const activeLock =
     lockedId && (visibleIds.has(lockedId) || visibleDraftIds.has(lockedId)) ? lockedId : undefined
-  useActivityScrollLock(notebook, activeLock, releaseLock)
+  useTimelineScrollLock(timeline, activeLock, releaseLock)
   useLayoutEffect(() => {
-    const panel = notebook.current?.closest<HTMLElement>('.workspace-tabs__panel')
+    const panel = timeline.current?.closest<HTMLElement>('.workspace-tabs__panel')
     if (panel) panel.scrollTop = 0
   }, [search.query, search.kind, search.field])
-  function updateSearch(next: ActivitySearch): void {
+  function updateSearch(next: TimelineSearch): void {
     setLockedId(undefined)
     setSearch(next)
   }
-  const rows = activityNotebookRows(
+  const rows = timelineRows(
     blocks,
     cards,
     allRuns,
@@ -221,7 +217,7 @@ export function ActivityNotebook({
     searching,
     editorCursor
   )
-  const timelineConnections = notebookTimelineConnections(rows, commentGroups.isExpanded)
+  const connectedRows = timelineConnections(rows, commentGroups.isExpanded)
   const nextActivityId = firstPendingActivity(rows)
   async function runCard(id: string, input: ActivityInput): Promise<void> {
     if (id !== nextActivityId) throw new Error('Run or remove the earlier activity first.')
@@ -240,7 +236,7 @@ export function ActivityNotebook({
   }
   function openCommentMenu(
     event: MouseEvent<HTMLElement>,
-    location: ActivityCommentLocation,
+    location: TimelineCommentLocation,
     text: string
   ): void {
     event.preventDefault()
@@ -257,9 +253,9 @@ export function ActivityNotebook({
     if (!commentTarget) return
     setLockedId(undefined)
     setEditorCursor(undefined)
-    setBlocks((previous) => changeActivityComment(previous, commentTarget.location, content))
+    setBlocks((previous) => changeTimelineComment(previous, commentTarget.location, content))
   }
-  function renderCommentEditor(location: ActivityCommentLocation): React.JSX.Element | null {
+  function renderCommentEditor(location: TimelineCommentLocation): React.JSX.Element | null {
     if (
       !editingComment ||
       editingComment.location.blockId !== location.blockId ||
@@ -267,11 +263,11 @@ export function ActivityNotebook({
     )
       return null
     return (
-      <ActivityCommentEditor
+      <TimelineCommentEditor
         key={`comment-edit:${location.blockId}:${location.offset}`}
         text={editingComment.text}
         onSave={(text) => {
-          setBlocks((previous) => changeActivityComment(previous, location, text))
+          setBlocks((previous) => changeTimelineComment(previous, location, text))
           setEditorCursor(undefined)
           setEditingComment(undefined)
         }}
@@ -280,7 +276,7 @@ export function ActivityNotebook({
     )
   }
   function renderText(
-    block: Extract<ActivityEditorBlock, { type: 'text' }>,
+    block: Extract<TimelineEditorBlock, { type: 'text' }>,
     prefix: string,
     suffix: string,
     commentScoped: boolean,
@@ -292,7 +288,7 @@ export function ActivityNotebook({
     const commentEditor = renderCommentEditor({ blockId: block.id, offset: prefix.length })
     if (commentEditor) return commentEditor
     return (
-      <ActivityCommandMenu
+      <TimelineCommandMenu
         key={block.id}
         value={block.text}
         trailing
@@ -336,17 +332,17 @@ export function ActivityNotebook({
             start: prefix.length + command.start,
             end: prefix.length + command.end
           }
-          setBlocks((previous) => insertActivityComment(previous, block.id, location))
+          setBlocks((previous) => insertTimelineComment(previous, block.id, location))
           moveEditor(location.start + 2)
         }}
         onBoundaryKey={(key, caret) => {
           const current = blocks.at(-1)
           if (current?.type !== 'text') return
-          const next = activityEditorBoundary(current.text, prefix.length + caret, key)
+          const next = timelineEditorBoundary(current.text, prefix.length + caret, key)
           if (!next) return
           if (
             next.text !== current.text &&
-            !activityCommentsAllowed(next.text, false, initialNeedsBreak)
+            !timelineCommentsAllowed(next.text, false, initialNeedsBreak)
           )
             return
           setBlocks((previous) =>
@@ -376,7 +372,7 @@ export function ActivityNotebook({
       await window.api.removeActivity(conversation.conversation_id, id, run?.id)
       if (id) setRemovedIds((previous) => new Set(previous).add(id))
       setBlocks((previous) =>
-        removeActivityTool(removeActivityTool(previous, run?.cardId ?? ''), id ?? '')
+        removeTimelineTool(removeTimelineTool(previous, run?.cardId ?? ''), id ?? '')
       )
       history.refresh()
     } catch (error) {
@@ -386,8 +382,8 @@ export function ActivityNotebook({
   }
   if (!ready)
     return (
-      <div className="activity-notebook">
-        <p role={loadError ? 'alert' : 'status'}>{loadError || 'Loading activity editor…'}</p>
+      <div className="timeline">
+        <p role={loadError ? 'alert' : 'status'}>{loadError || 'Loading timeline editor…'}</p>
         {loadError && (
           <button type="button" onClick={retryLoad}>
             Retry loading editor
@@ -396,20 +392,20 @@ export function ActivityNotebook({
       </div>
     )
   return (
-    <ActivityHeaderExpansionContext.Provider value={headerExpansion}>
+    <TimelineHeaderExpansionContext.Provider value={headerExpansion}>
       <div
-        className="activity-notebook"
-        ref={notebook}
+        className="timeline"
+        ref={timeline}
         data-tool-locked={Boolean(activeLock)}
         data-compact={compactView}
       >
-        <ActivityNotebookHeader
+        <TimelineHeader
           conversation={conversation}
           search={search}
           onSearchChange={updateSearch}
           agentBusy={agentBusy}
         >
-          <ActivityViewToolbar
+          <TimelineViewToolbar
             compact={compactView}
             onToggleCompact={() => setCompactView((value) => !value)}
             allExpanded={expansion?.expanded ?? false}
@@ -417,7 +413,7 @@ export function ActivityNotebook({
             headersExpanded={headerExpansion?.expanded ?? false}
             onToggleHeaders={() => expandHeaders(!headerExpansion?.expanded)}
           />
-        </ActivityNotebookHeader>
+        </TimelineHeader>
         {saveError && (
           <p role="alert">
             Could not save the editor layout: {saveError}{' '}
@@ -445,7 +441,7 @@ export function ActivityNotebook({
         )}
         <SearchHighlightFieldContext.Provider value={search.field ?? 'all'}>
           <SearchHighlightContext.Provider value={searchTerms}>
-            <div className="activity-notebook__editor">
+            <div className="timeline__editor">
               {searching && visibleIds.size === 0 && visibleDraftIds.size === 0 && (
                 <p className="activity-muted" role="status">
                   No matching activities or agent messages.
@@ -456,7 +452,7 @@ export function ActivityNotebook({
                   const commentEditor = renderCommentEditor(row.location)
                   if (commentEditor) return commentEditor
                   return (
-                    <ActivityCommentHeading
+                    <TimelineCommentHeading
                       key={row.id}
                       text={row.text}
                       hidden={row.hidden}
@@ -480,10 +476,10 @@ export function ActivityNotebook({
                     row.commentAllowed,
                     row.initialNeedsBreak
                   )
-                const hidden = notebookRowHidden(row, commentGroups.isExpanded)
+                const hidden = timelineRowHidden(row, commentGroups.isExpanded)
                 if (row.kind === 'spacer')
                   return (
-                    <ActivitySpacer
+                    <TimelineSpacer
                       key={row.id}
                       lines={row.lines}
                       hidden={hidden}
@@ -502,13 +498,13 @@ export function ActivityNotebook({
                 const activity = entry?.kind === 'activity' ? entry : undefined
                 return (
                   <div
-                    className="activity-editor__tool"
+                    className="timeline-editor__tool"
                     key={row.id}
                     id={
                       row.kind === 'draft' ? `activity-draft-${row.id}` : `activity-row-${row.id}`
                     }
                     data-activity-tool={row.id}
-                    data-timeline-connect={timelineConnections.has(row.id)}
+                    data-timeline-connect={connectedRows.has(row.id)}
                     data-locked={lockedId === row.id}
                     hidden={hidden}
                   >
@@ -519,7 +515,7 @@ export function ActivityNotebook({
                           : (entry?.activity?.recorded_at ?? entry?.run?.startedAt)
                       }
                     />
-                    <ActivityExpansionContext.Provider value={!row.hidden ? expansion : undefined}>
+                    <TimelineExpansionContext.Provider value={!row.hidden ? expansion : undefined}>
                       {row.kind === 'draft' ? (
                         <ActivityDraftCard
                           hideRemove={deletionLocked}
@@ -530,7 +526,7 @@ export function ActivityNotebook({
                           runBlocked={row.id !== nextActivityId}
                           onRun={runCard}
                           onRemove={() =>
-                            setBlocks((previous) => removeActivityTool(previous, row.id))
+                            setBlocks((previous) => removeTimelineTool(previous, row.id))
                           }
                           locked={lockedId === row.id}
                           onToggleLock={() => toggleLock(row.id)}
@@ -557,7 +553,7 @@ export function ActivityNotebook({
                           onToggleLock={() => toggleLock(row.id)}
                         />
                       )}
-                    </ActivityExpansionContext.Provider>
+                    </TimelineExpansionContext.Provider>
                   </div>
                 )
               })}
@@ -565,7 +561,7 @@ export function ActivityNotebook({
           </SearchHighlightContext.Provider>
         </SearchHighlightFieldContext.Provider>
         {commentTarget && (
-          <ActivityCommentActions
+          <TimelineCommentActions
             key={`${commentTarget.location.blockId}:${commentTarget.location.offset}`}
             target={commentTarget}
             onEdit={() => setEditingComment(commentTarget)}
@@ -574,6 +570,6 @@ export function ActivityNotebook({
           />
         )}
       </div>
-    </ActivityHeaderExpansionContext.Provider>
+    </TimelineHeaderExpansionContext.Provider>
   )
 }

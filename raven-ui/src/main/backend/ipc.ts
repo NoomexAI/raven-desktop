@@ -30,6 +30,7 @@ import { readOperationEvents } from './operation-events'
 import { createIngestionQueue } from './ingestion-queue'
 import type { createStatusHistory } from './status-history'
 import type { createAppearancePreferences } from '../appearance'
+import type { createTimelineStore } from '../timeline'
 import { defaultProfileId, profileChannels, type ProfileSnapshot } from '../../shared/profiles'
 import type { createProfiles } from '../profiles'
 import { registerNavigationIpc } from './navigation'
@@ -67,6 +68,7 @@ export function registerBackendIpc(
   history: ReturnType<typeof createStatusHistory>,
   appearance: ReturnType<typeof createAppearancePreferences>,
   profiles: ReturnType<typeof createProfiles>,
+  timelines: ReturnType<typeof createTimelineStore>,
   storageRoot?: string
 ): void {
   const userId = profiles.activeId()
@@ -426,6 +428,7 @@ export function registerBackendIpc(
     server,
     profiles,
     appearance,
+    timelines,
     storageRoot: storageRoot ?? dirname(server.storage.home),
     blocked: profileSwitchBlockedReason,
     maintain: async (action) => {
@@ -454,7 +457,16 @@ export function registerBackendIpc(
     history.selectProfile(profiles.activeId())
     history.recordStartup(server.status)
     quickAccess.reset?.()
-    registerBackendIpc(server, rendererUrl, quickAccess, history, appearance, profiles, storageRoot)
+    registerBackendIpc(
+      server,
+      rendererUrl,
+      quickAccess,
+      history,
+      appearance,
+      profiles,
+      timelines,
+      storageRoot
+    )
     await Promise.allSettled(
       BrowserWindow.getAllWindows().map((window) => window.loadURL(window.webContents.getURL()))
     )

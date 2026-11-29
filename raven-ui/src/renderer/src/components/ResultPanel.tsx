@@ -5,7 +5,7 @@ import { ActivityIcon } from './ActivityIcon'
 import { OpenInViewerButton } from './OpenInViewerButton'
 import { SearchHighlight } from './SearchHighlight'
 import './result-panel.css'
-import { useActivityDisclosure } from '../workspace/activity-view'
+import { useTimelineDisclosure } from '../workspace/timeline-view'
 
 export function ResultPanel({
   contextTitle,
@@ -27,7 +27,7 @@ export function ResultPanel({
   onExpandedChange?: (open: boolean) => void
 }): React.JSX.Element {
   const [activated, setActivated] = useState(defaultOpen || !collapsible)
-  const [expanded, setExpanded] = useActivityDisclosure(defaultOpen)
+  const [expanded, setExpanded] = useTimelineDisclosure(defaultOpen)
   const heading = (
     <>
       <ActivityIcon kind="result" />

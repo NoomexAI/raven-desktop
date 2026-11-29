@@ -2,18 +2,18 @@ import { activityTools, type ActivityInput } from '../../../shared/activities'
 import { activityInputFromRecord, activityResultTitle, activitySummary } from './activity-content'
 import { activityHeaderTitle, activityResultSummary } from './activity-result-summary'
 import { agentTurnSummary } from './agent-turn-summary'
-import type { ActivityTimelineEntry } from './activity-timeline'
+import type { TimelineEntry } from './timeline-entries'
 import { formatResourceDate } from '../components/resourceDate'
 
-export type ActivitySearchField = 'all' | 'name' | 'result' | 'date' | 'number'
-export type ActivitySearch = {
+export type TimelineSearchField = 'all' | 'name' | 'result' | 'date' | 'number'
+export type TimelineSearch = {
   query: string
   kind: 'all' | 'manual' | 'agent'
-  field: ActivitySearchField
+  field: TimelineSearchField
 }
 
 function matchesQuery(
-  search: ActivitySearch,
+  search: TimelineSearch,
   name: string,
   date = '',
   sequence?: number,
@@ -50,17 +50,14 @@ function manualBody(input: ActivityInput): string {
   return `${input.kind} ${activityTools[input.kind].command} ${activitySummary(input.kind, input.fields)}`
 }
 
-export function activityDraftMatchesSearch(input: ActivityInput, search: ActivitySearch): boolean {
+export function timelineDraftMatchesSearch(input: ActivityInput, search: TimelineSearch): boolean {
   return (
     search.kind !== 'agent' &&
     matchesQuery(search, manualName(input), '', undefined, '', manualBody(input))
   )
 }
 
-export function activityMatchesSearch(
-  entry: ActivityTimelineEntry,
-  search: ActivitySearch
-): boolean {
+export function timelineMatchesSearch(entry: TimelineEntry, search: TimelineSearch): boolean {
   if (search.kind === 'manual' && entry.kind !== 'activity') return false
   if (search.kind === 'agent' && entry.kind !== 'agent') return false
   if (!search.query.trim()) return true

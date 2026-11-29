@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react'
 import { Chevron } from './Chevron'
 import { UiIcon } from './UiIcon'
-import { notebookCommentText } from '../../../shared/activity-notebook'
+import { timelineCommentText } from '../../../shared/timeline'
 
-export function ActivityCommentHeading({
+export function TimelineCommentHeading({
   text,
   expanded,
   onToggle,
@@ -18,11 +18,11 @@ export function ActivityCommentHeading({
   onContextMenu?: MouseEventHandler<HTMLButtonElement>
   hidden?: boolean
 }): React.JSX.Element {
-  const content = notebookCommentText(text)
+  const content = timelineCommentText(text)
   return (
     <button
       type="button"
-      className="activity-editor__comment-heading"
+      className="timeline-editor__comment-heading"
       hidden={hidden}
       aria-expanded={expanded}
       aria-label={content || 'Comment'}
@@ -31,18 +31,18 @@ export function ActivityCommentHeading({
       onContextMenu={onContextMenu}
       data-tooltip={content || 'Comment'}
     >
-      <UiIcon name="comment" size={16} className="activity-editor__comment-marker" />
+      <UiIcon name="comment" size={16} className="timeline-editor__comment-marker" />
       {expanded ? (
         <span className="single-line-title">{content || 'Comment'}</span>
       ) : (
-        <span className="activity-editor__comment-full">{content || 'Comment'}</span>
+        <span className="timeline-editor__comment-full">{content || 'Comment'}</span>
       )}
       <Chevron size={14} expanded={expanded} />
     </button>
   )
 }
 
-export function ActivityCommentEditor({
+export function TimelineCommentEditor({
   text,
   onSave,
   onCancel
@@ -51,7 +51,7 @@ export function ActivityCommentEditor({
   onSave: (text: string) => void
   onCancel: () => void
 }): React.JSX.Element {
-  const [value, setValue] = useState(() => notebookCommentText(text))
+  const [value, setValue] = useState(() => timelineCommentText(text))
   const input = useRef<HTMLTextAreaElement>(null)
   const finished = useRef(false)
   useLayoutEffect(() => {
@@ -85,11 +85,11 @@ export function ActivityCommentEditor({
     else onSave(value)
   }
   return (
-    <div className="activity-editor__comment-edit">
-      <UiIcon name="comment" size={16} className="activity-editor__comment-marker" />
+    <div className="timeline-editor__comment-edit">
+      <UiIcon name="comment" size={16} className="timeline-editor__comment-marker" />
       <textarea
         ref={input}
-        className="activity-editor__text"
+        className="timeline-editor__text"
         data-comments="true"
         aria-label="Edit comment"
         rows={1}
@@ -109,7 +109,7 @@ export function ActivityCommentEditor({
   )
 }
 
-export function ActivitySpacer({
+export function TimelineSpacer({
   lines,
   hidden = false,
   onActivate,
@@ -128,7 +128,7 @@ export function ActivitySpacer({
 }): React.JSX.Element {
   return (
     <div
-      className="activity-editor__spacer"
+      className="timeline-editor__spacer"
       style={{ height: `${lines * 1.8}em` }}
       hidden={hidden}
       data-editable={Boolean(onActivate)}
@@ -158,12 +158,12 @@ export function ActivitySpacer({
           : undefined
       }
     >
-      {inputGuide && <ActivityInputGuide />}
+      {inputGuide && <TimelineInputGuide />}
       {text}
     </div>
   )
 }
 
-export function ActivityInputGuide(): React.JSX.Element {
-  return <span className="activity-editor__input-guide" aria-hidden="true" />
+export function TimelineInputGuide(): React.JSX.Element {
+  return <span className="timeline-editor__input-guide" aria-hidden="true" />
 }

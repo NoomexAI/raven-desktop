@@ -4,7 +4,7 @@ import {
   SearchHighlightFieldContext,
   SearchHighlightContentContext
 } from '../workspace/search-highlight-context'
-import type { ActivitySearchField } from '../workspace/activity-search'
+import type { TimelineSearchField } from '../workspace/timeline-search'
 import { searchHighlightParts } from '../workspace/search-highlights'
 
 export function SearchHighlight({
@@ -14,7 +14,7 @@ export function SearchHighlight({
 }: {
   text: string
   terms?: readonly string[]
-  field?: Exclude<ActivitySearchField, 'all'>
+  field?: Exclude<TimelineSearchField, 'all'>
 }): ReactNode {
   const inheritedTerms = useContext(SearchHighlightContext)
   const selectedField = useContext(SearchHighlightFieldContext)

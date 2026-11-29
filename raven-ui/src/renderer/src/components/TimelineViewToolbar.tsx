@@ -1,6 +1,6 @@
 import { UiIcon } from './UiIcon'
 
-export function ActivityViewToolbar({
+export function TimelineViewToolbar({
   compact,
   onToggleCompact,
   allExpanded,
@@ -16,7 +16,7 @@ export function ActivityViewToolbar({
   onToggleHeaders: () => void
 }): React.JSX.Element {
   return (
-    <div className="activity-view-toolbar" role="group" aria-label="Activity view controls">
+    <div className="timeline-view-toolbar" role="group" aria-label="Timeline view controls">
       <button type="button" onClick={onToggleAll}>
         <ToolbarIcon kind={allExpanded ? 'collapse' : 'expand'} />
         {allExpanded ? 'Collapse all' : 'Expand all'}

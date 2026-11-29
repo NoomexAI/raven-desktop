@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import type { Conversation } from '../../../shared/backend'
 import { Chevron } from './Chevron'
 
-export function ActivityScopeView({ scope }: { scope: Conversation['scope'] }): React.JSX.Element {
+export function TimelineScopeView({ scope }: { scope: Conversation['scope'] }): React.JSX.Element {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)

@@ -2,7 +2,7 @@ import { BrowserWindow, ipcMain, shell } from 'electron'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { createActivityNotebookStore } from './activity-notebook'
+import { createTimelineStore } from './timeline'
 import {
   defaultGeneralPreferences,
   generalChannels,
@@ -13,12 +13,15 @@ import {
   type StorageLocation
 } from '../shared/general'
 
-export function createGeneralStore(directory: string): {
+export function createGeneralStore(
+  directory: string,
+  timelineDirectory: string
+): {
   get: () => GeneralPreferences
   update: (value: unknown) => GeneralPreferences
   workspace: (profile: string) => SavedWorkspace
   saveWorkspace: (profile: string, value: unknown) => void
-  notebooks: ReturnType<typeof createActivityNotebookStore>
+  timelines: ReturnType<typeof createTimelineStore>
 } {
   const file = join(directory, 'general.json')
   function read(path: string): unknown {
@@ -48,7 +51,7 @@ export function createGeneralStore(directory: string): {
     return join(directory, 'workspaces', `${profile}.json`)
   }
   return {
-    notebooks: createActivityNotebookStore(join(directory, 'activities')),
+    timelines: createTimelineStore(timelineDirectory),
     get: () => ({ ...preferences }),
     update(value: unknown): GeneralPreferences {
       if (!validGeneral(value)) throw new Error('Invalid general preferences.')
@@ -71,8 +74,8 @@ export function createGeneralStore(directory: string): {
         tabs: value.tabs.map(({ id, kind, conversationId, state }) => ({
           id,
           kind,
-          ...(kind === 'activity' ? { conversationId } : {}),
-          ...(kind !== 'activity' && state ? { state } : {})
+          ...(kind === 'timeline' ? { conversationId } : {}),
+          ...(kind !== 'timeline' && state ? { state } : {})
         })),
         activeId: value.activeId
       })
@@ -90,8 +93,8 @@ export function registerGeneralIpc(
     generalChannels.get,
     generalChannels.update,
     generalChannels.saveWorkspace,
-    generalChannels.getActivityNotebook,
-    generalChannels.saveActivityNotebook,
+    generalChannels.getTimeline,
+    generalChannels.saveTimeline,
     generalChannels.openFolder
   ]) {
     ipcMain.handle(channel, async (event, context, value: unknown, layout: unknown) => {
@@ -112,14 +115,11 @@ export function registerGeneralIpc(
       }
       if (channel === generalChannels.saveWorkspace)
         return store.saveWorkspace(activeProfile(), value)
-      if (
-        channel === generalChannels.getActivityNotebook ||
-        channel === generalChannels.saveActivityNotebook
-      ) {
+      if (channel === generalChannels.getTimeline || channel === generalChannels.saveTimeline) {
         if (typeof value !== 'string') throw new Error('Choose a conversation.')
-        return channel === generalChannels.getActivityNotebook
-          ? store.notebooks.get(activeProfile(), value)
-          : store.notebooks.save(activeProfile(), value, layout)
+        return channel === generalChannels.getTimeline
+          ? store.timelines.get(activeProfile(), value)
+          : store.timelines.save(activeProfile(), value, layout)
       }
       if (typeof value !== 'string' || !Object.hasOwn(paths, value))
         throw new Error('Choose a Raven storage folder.')

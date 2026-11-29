@@ -1,20 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react'
 import type { ActivityKind } from '../../../shared/activities'
-import { notebookCommentPrefix } from '../../../shared/activity-notebook'
+import { timelineCommentPrefix } from '../../../shared/timeline'
 import { UiIcon } from './UiIcon'
 import {
-  activityCaretRect,
-  activityEditorCommands,
-  type ActivityEditorCommandKind,
-  activityCommandAt,
-  activityCommentsAllowed,
-  sanitizeActivityText,
-  type ActivityEditorBoundaryKey,
-  type ActivityCommand
-} from '../workspace/activity-editor'
-import { ActivityInputGuide } from './ActivityAnnotations'
+  timelineCaretRect,
+  timelineEditorCommands,
+  type TimelineEditorCommandKind,
+  timelineCommandAt,
+  timelineCommentsAllowed,
+  sanitizeTimelineText,
+  type TimelineEditorBoundaryKey,
+  type TimelineCommand
+} from '../workspace/timeline-editor'
+import { TimelineInputGuide } from './TimelineAnnotations'
 
-export function ActivityCommandMenu({
+export function TimelineCommandMenu({
   value = '',
   onChange,
   onInsert,
@@ -32,8 +32,8 @@ export function ActivityCommandMenu({
 }: {
   value?: string
   onChange?: (value: string, caret: number) => void
-  onInsert: (kind: ActivityKind, command: ActivityCommand) => void
-  onComment?: (command: ActivityCommand) => void
+  onInsert: (kind: ActivityKind, command: TimelineCommand) => void
+  onComment?: (command: TimelineCommand) => void
   autoFocus?: boolean
   trailing?: boolean
   commentScoped?: boolean
@@ -43,21 +43,21 @@ export function ActivityCommandMenu({
   hasFollowingLines?: boolean
   caretRequest?: { position: number; revision: number }
   onContextMenu?: MouseEventHandler<HTMLDivElement>
-  onBoundaryKey?: (key: ActivityEditorBoundaryKey, caret: number) => void
+  onBoundaryKey?: (key: TimelineEditorBoundaryKey, caret: number) => void
 }): React.JSX.Element {
   const input = useRef<HTMLTextAreaElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const [command, setCommand] = useState<ActivityCommand>()
+  const [command, setCommand] = useState<TimelineCommand>()
   const [anchor, setAnchor] = useState<DOMRect>()
   const [active, setActive] = useState(0)
   const id = useId()
-  const commentPrefix = notebookCommentPrefix(value)
+  const commentPrefix = timelineCommentPrefix(value)
   const isComment = commentPrefix > 0
   const displayValue = value.slice(commentPrefix)
   const tools = (
-    Object.entries(activityEditorCommands) as [
-      ActivityEditorCommandKind,
-      (typeof activityEditorCommands)[ActivityEditorCommandKind]
+    Object.entries(timelineEditorCommands) as [
+      TimelineEditorCommandKind,
+      (typeof timelineEditorCommands)[TimelineEditorCommandKind]
     ][]
   ).filter(
     ([kind, tool]) =>
@@ -96,10 +96,10 @@ export function ActivityCommandMenu({
   }, [requestedCaret, caretRevision])
   function updateCommand(field: HTMLTextAreaElement): void {
     const next =
-      trailing && !isComment ? activityCommandAt(field.value, field.selectionStart) : undefined
+      trailing && !isComment ? timelineCommandAt(field.value, field.selectionStart) : undefined
     setCommand(next)
     setActive(0)
-    if (next) setAnchor(activityCaretRect(field))
+    if (next) setAnchor(timelineCaretRect(field))
   }
   useEffect(() => {
     const popup = menu.current
@@ -108,7 +108,7 @@ export function ActivityCommandMenu({
     const position = (): void => {
       const field = input.current
       if (!field) return
-      const caret = activityCaretRect(field)
+      const caret = timelineCaretRect(field)
       const below = window.innerHeight - caret.bottom - 12
       const above = caret.top - 12
       const width = Math.min(360, Math.max(240, field.clientWidth), window.innerWidth - 24)
@@ -130,7 +130,7 @@ export function ActivityCommandMenu({
   useEffect(() => {
     menu.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
-  function insert(kind: ActivityEditorCommandKind): void {
+  function insert(kind: TimelineEditorCommandKind): void {
     if (!trailing || !command) return
     if (kind === 'comment') onComment?.(command)
     else onInsert(kind, command)
@@ -138,7 +138,7 @@ export function ActivityCommandMenu({
   }
   return (
     <div
-      className="activity-editor__text-block"
+      className="timeline-editor__text-block"
       data-empty={value.length === 0}
       data-trailing={trailing}
       data-comment-line={isComment}
@@ -153,18 +153,18 @@ export function ActivityCommandMenu({
         }
       }}
     >
-      {inputGuide && <ActivityInputGuide />}
+      {inputGuide && <TimelineInputGuide />}
       {isComment && (
-        <UiIcon name="comment" size={16} className="activity-editor__comment-input-icon" />
+        <UiIcon name="comment" size={16} className="timeline-editor__comment-input-icon" />
       )}
       <textarea
         ref={input}
-        className="activity-editor__text"
+        className="timeline-editor__text"
         value={displayValue}
         data-comments={isComment}
         rows={1}
         autoFocus={autoFocus}
-        aria-label="Activity editor"
+        aria-label="Timeline editor"
         role="combobox"
         aria-multiline="true"
         aria-autocomplete="list"
@@ -179,11 +179,11 @@ export function ActivityCommandMenu({
             return
           }
           const raw = value.slice(0, commentPrefix) + field.value
-          const caret = sanitizeActivityText(
+          const caret = sanitizeTimelineText(
             raw.slice(0, field.selectionStart + commentPrefix)
           ).length
-          const text = sanitizeActivityText(raw)
-          if (!activityCommentsAllowed(text, commentScoped, !commentAllowed)) {
+          const text = sanitizeTimelineText(raw)
+          if (!timelineCommentsAllowed(text, commentScoped, !commentAllowed)) {
             field.value = displayValue
             field.setSelectionRange(
               Math.max(0, Math.min(caret - commentPrefix, displayValue.length)),
@@ -245,7 +245,7 @@ export function ActivityCommandMenu({
               event.preventDefault()
               setCommand(undefined)
               onBoundaryKey(
-                event.key as ActivityEditorBoundaryKey,
+                event.key as TimelineEditorBoundaryKey,
                 isComment && atStart && (event.key === 'ArrowLeft' || event.key === 'Backspace')
                   ? 0
                   : field.selectionStart + commentPrefix

@@ -21,7 +21,7 @@ import { describeRetrievalEvent } from './operationEventLabels'
 import { ActivityInputSummary } from './ActivityInputSummary'
 import { SearchHighlightFieldContext } from '../workspace/search-highlight-context'
 import { ActivityMetadata, ActivityStatusDetails } from './ActivityStatusDetails'
-import { useActivityDisclosure } from '../workspace/activity-view'
+import { useTimelineDisclosure } from '../workspace/timeline-view'
 
 export function ActivityDraftCard({
   hideRemove = false,
@@ -49,7 +49,7 @@ export function ActivityDraftCard({
   const [fields, setFields] = useState(initial.fields)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [expanded, setExpanded] = useActivityDisclosure(true, false, 'header')
+  const [expanded, setExpanded] = useTimelineDisclosure(true, false, 'header')
   const bodyId = useId()
   const form = useRef<HTMLFormElement>(null)
   function runTool(): void {
@@ -146,7 +146,7 @@ export function ActivityHistoryCard({
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  const [expanded, setExpanded] = useActivityDisclosure(true, true, 'header')
+  const [expanded, setExpanded] = useTimelineDisclosure(true, true, 'header')
   const bodyId = useId()
   const searchField = useContext(SearchHighlightFieldContext)
   async function remove(): Promise<void> {

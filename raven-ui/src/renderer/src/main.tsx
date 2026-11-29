@@ -2,6 +2,9 @@ import './assets/main.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import { flushTimelineSaves } from './workspace/timeline-saves'
+import { errorMessage } from './backend/errorMessage'
 import App from './App'
 import { QuickAccess } from './components/QuickAccess'
 import { Tooltips } from './components/Tooltip'
@@ -28,6 +31,19 @@ function applyPalette(settings: Appearance): void {
 }
 
 let receivedUpdate = false
+window.api.onFlushTimelines((token) => {
+  // Commit pending React edits before waiting for their IPC save acknowledgements.
+  try {
+    flushSync(() => {})
+  } catch (error) {
+    window.api.completeTimelineFlush(token, errorMessage(error))
+    return
+  }
+  void flushTimelineSaves().then(
+    () => window.api.completeTimelineFlush(token),
+    (error) => window.api.completeTimelineFlush(token, errorMessage(error))
+  )
+})
 window.api.onAppearanceChanged((settings) => {
   receivedUpdate = true
   applyPalette(settings)

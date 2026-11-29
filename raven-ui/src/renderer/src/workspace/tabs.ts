@@ -6,7 +6,7 @@ export type WorkspaceTab = {
   toolState?: ToolTabState
   id: string
   title: string
-  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'activity' | 'viewer' | 'pack'
+  kind: 'navigation' | 'retrieval' | 'find' | 'reconstruction' | 'timeline' | 'viewer' | 'pack'
   viewer?: ViewerDocument
   conversation?: Conversation
 }

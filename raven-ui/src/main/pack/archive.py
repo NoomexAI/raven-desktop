@@ -1,8 +1,8 @@
 """Desktop pack storage. Standard library only; never imports or starts RAVEN.
 
 Data commands run only after Electron has stopped its owned backend process.
-The manifest is an allowlist: only knowledge/conversation resources, themes and
-explicit JSON attachments are accepted. No settings or operation stores.
+The manifest allows knowledge and conversation resources, timeline layouts,
+custom themes, and explicit JSON attachments.
 """
 from pathlib import Path, PurePosixPath
 from importlib.metadata import version
@@ -22,6 +22,9 @@ import zipfile
 
 MAX_BYTES = 8 * 1024 ** 3
 MAX_FILES = 100000
+PACK_VERSION = 2
+TIMELINES_FILE = 'timelines.json'
+MAX_TIMELINE_BYTES = 32 * 1024 ** 2
 KINDS = {'knowledges': 'knowledge_base', 'conversations': 'conversations'}
 TOKENS = ['background', 'background-soft', 'navigation', 'panel', 'resize-handle',
           'resize-highlight', 'border', 'text']
@@ -163,7 +166,7 @@ def export_pack(args):
     no_links(output)
     available = catalog(data)
     validate_themes(args['themes'])
-    manifest = {'format': 'raven-pack', 'version': 1, 'createdAt':
+    manifest = {'format': 'raven-pack', 'version': PACK_VERSION, 'createdAt':
         datetime.now(timezone.utc).isoformat(), 'sourceProfile': args['profileName'],
         'versions': versions(), 'knowledges': [], 'conversations': [],
         'themes': args['themes'], 'json': [], 'files': []}
@@ -177,6 +180,10 @@ def export_pack(args):
                 snapshot(data / folder / identity, target)
                 validate_resource(target, kind, entry)
                 manifest[kind].append(entry)
+        if manifest['conversations']:
+            timelines = json.dumps(args['timelines'], ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+            require(len(timelines) <= MAX_TIMELINE_BYTES, 'The packed timelines are too large.')
+            (stage / TIMELINES_FILE).write_bytes(timelines)
         names = set()
         for item in args['json']:
             source = Path(item).resolve()
@@ -252,7 +259,7 @@ def preview_pack(args):
             info = archive.getinfo('manifest.json')
             require(info.file_size <= 8 * 1024 ** 2, 'The pack manifest is too large.')
             manifest = json.loads(archive.read(info))
-            require(manifest.get('format') == 'raven-pack' and manifest.get('version') == 1,
+            require(manifest.get('format') == 'raven-pack' and manifest.get('version') == PACK_VERSION,
                     'This is not a supported Raven pack.')
             require(isinstance(manifest.get('sourceProfile'), str) and len(manifest['sourceProfile']) <= 80
                     and isinstance(manifest.get('createdAt'), str) and len(manifest['createdAt']) <= 60,
@@ -282,12 +289,17 @@ def preview_pack(args):
             files = manifest.get('files')
             require(isinstance(files, list) and len(files) <= MAX_FILES, 'Invalid file inventory.')
             listed = {'manifest.json'}
+            extra_files = {'json/' + name for name in attachments}
+            if manifest['conversations']:
+                extra_files.add(TIMELINES_FILE)
             for item in files:
                 path = safe_path(item['path'])
                 require(path not in listed and (any(path.startswith(p) for p in allowed) or
-                        path in {'json/' + name for name in attachments}), 'Unexpected packed file.')
+                        path in extra_files), 'Unexpected packed file.')
                 listed.add(path)
                 entry = archive.getinfo(path)
+                if path == TIMELINES_FILE:
+                    require(entry.file_size <= MAX_TIMELINE_BYTES, 'The packed timelines are too large.')
                 require(type(item['size']) is int and item['size'] == entry.file_size and
                         re.fullmatch(r'[a-f0-9]{64}', item['sha256']), 'Invalid file inventory.')
                 target = stage / path
@@ -296,6 +308,8 @@ def preview_pack(args):
                     shutil.copyfileobj(src, dest, 1024 * 1024)
                 require(digest(target) == item['sha256'], 'Pack checksum verification failed.')
             require(listed == {e.filename for e in entries}, 'Unlisted files in pack.')
+            require(not manifest['conversations'] or TIMELINES_FILE in listed,
+                    'The pack is missing its conversation timelines.')
         for kind, folder in KINDS.items():
             for resource in manifest[kind]:
                 validate_resource(stage / 'data' / folder / resource['id'], kind, resource)
@@ -311,6 +325,8 @@ def preview_pack(args):
 
 def conflicts(stage, data):
     manifest = read_json(stage / 'manifest.json')
+    require(manifest.get('format') == 'raven-pack' and manifest.get('version') == PACK_VERSION,
+            'This is not a supported Raven pack.')
     result = {kind: [] for kind in KINDS}
     for kind, folder in KINDS.items():
         parent = data / folder
@@ -429,7 +445,7 @@ def main(args):
 
 if __name__ == '__main__':
     try:
-        print(json.dumps({'result': main(json.loads(sys.stdin.read()))}, ensure_ascii=True))
+        print(json.dumps({'result': main(json.loads(sys.stdin.buffer.read()))}, ensure_ascii=True))
     except Exception as error:
         print(json.dumps({'error': str(error)}))
         sys.exit(1)

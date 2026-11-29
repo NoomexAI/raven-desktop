@@ -72,6 +72,6 @@ summary.result-panel__header::before {
 .result-panel__body > :is(.agent-chain__result, .agent-chain__fields) {
   padding-top: 12px;
 }
-.activity-editor__tool[data-locked='true'] .result-panel__body {
+.timeline-editor__tool[data-locked='true'] .result-panel__body {
   max-height: var(--activity-locked-result-height, 300px);
 }

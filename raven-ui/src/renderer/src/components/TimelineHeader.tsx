@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Conversation } from '../../../shared/backend'
-import type { ActivitySearch } from '../workspace/activity-search'
-import { ActivityScopeView } from './ActivityScopeView'
+import type { TimelineSearch } from '../workspace/timeline-search'
+import { TimelineScopeView } from './TimelineScopeView'
 import { FieldFilterMenu } from './SearchFieldFilter'
 
 const options = [
@@ -39,7 +39,7 @@ function SearchIcon(): React.JSX.Element {
   )
 }
 
-export function ActivityNotebookHeader({
+export function TimelineHeader({
   conversation,
   search,
   onSearchChange,
@@ -47,8 +47,8 @@ export function ActivityNotebookHeader({
   children
 }: {
   conversation: Conversation
-  search: ActivitySearch
-  onSearchChange: (search: ActivitySearch) => void
+  search: TimelineSearch
+  onSearchChange: (search: TimelineSearch) => void
   agentBusy: boolean
   children?: ReactNode
 }): React.JSX.Element {
@@ -86,19 +86,19 @@ export function ActivityNotebookHeader({
     }
   }, [open, search, onSearchChange])
   return (
-    <header className="activity-notebook__header">
-      <div className="activity-notebook__heading">
+    <header className="timeline__header">
+      <div className="timeline__heading">
         <h2
           className="single-line-title"
           data-tooltip={conversation.title || 'Untitled conversation'}
         >
           {conversation.title || 'Untitled conversation'}
         </h2>
-        <div className="activity-notebook__header-actions">
+        <div className="timeline__header-actions">
           <button
             ref={trigger}
             type="button"
-            className="activity-notebook__search-toggle"
+            className="timeline__search-toggle"
             aria-label="Search activities"
             data-tooltip="Search activities"
             aria-expanded={open}
@@ -111,18 +111,18 @@ export function ActivityNotebookHeader({
             value={search.kind}
             options={options}
             label="Filter activities"
-            menuClassName="activity-notebook__filter-menu"
+            menuClassName="timeline__filter-menu"
             disabled={agentBusy}
             onChange={(kind) => onSearchChange({ ...search, kind })}
           />
-          <ActivityScopeView scope={conversation.scope} />
+          <TimelineScopeView scope={conversation.scope} />
         </div>
       </div>
       {open && (
         <div
           id={searchId}
           ref={searchField}
-          className="activity-notebook__search search-field"
+          className="timeline__search search-field"
           role="search"
           aria-label="Search activities"
         >
@@ -151,7 +151,7 @@ export function ActivityNotebookHeader({
             value={selectedField}
             options={searchOptions}
             label="Search field"
-            menuClassName="activity-notebook__filter-menu"
+            menuClassName="timeline__filter-menu"
             onChange={(field) => onSearchChange({ ...search, field })}
           />
         </div>

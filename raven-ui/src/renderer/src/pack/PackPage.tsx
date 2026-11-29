@@ -157,16 +157,21 @@ export function PackPage({
         )}
       </header>
       <div className="pack-body">
-        <p className="pack-muted">
-          Share a library, conversations, custom themes, or evidence in one Raven pack.
-        </p>
-        <button
-          className="pack-button"
-          disabled={model.busy || !!model.preview}
-          onClick={() => void model.open()}
-        >
-          Import a pack…
-        </button>
+        <div className="pack-import-row">
+          <p className="pack-muted">
+            {compact
+              ? 'Share a library, conversations, custom themes, or evidence in one Raven pack.'
+              : 'Open a .raven pack to review its contents before importing. Packs can include knowledges, conversations with their activity history, custom themes, and JSON files such as exported retrieval evidence.'}
+          </p>
+          <button
+            type="button"
+            className="pack-button"
+            disabled={model.busy || !!model.preview}
+            onClick={() => void model.open()}
+          >
+            Import a pack…
+          </button>
+        </div>
         <div className="pack-create-heading">
           <h3>Create a pack</h3>
           <button
@@ -179,7 +184,8 @@ export function PackPage({
           </button>
         </div>
         <p className="pack-muted">
-          Choose from the active profile. Conversation activities travel with their history.
+          Choose from the active profile. Selected conversations include their history and saved
+          timeline layout.
         </p>
         <SelectionBranch
           title="Data"

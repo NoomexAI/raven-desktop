@@ -6,7 +6,7 @@ import type { ViewerDocument } from '../workspace/viewer'
 import { ResultDetailHeader } from './ResultDetailHeader'
 import { SearchHighlight } from './SearchHighlight'
 import { SearchHighlightContentContext } from '../workspace/search-highlight-context'
-import { useActivityDisclosure } from '../workspace/activity-view'
+import { useTimelineDisclosure } from '../workspace/timeline-view'
 
 type ResultIcon = ActivityIconKind
 
@@ -40,7 +40,7 @@ export function ActivityResultDisclosure({
   onExpandedChange?: (expanded: boolean) => void
 }): React.JSX.Element {
   const [activated, setActivated] = useState(defaultOpen ?? root)
-  const [expanded, setExpanded] = useActivityDisclosure(defaultOpen ?? false)
+  const [expanded, setExpanded] = useTimelineDisclosure(defaultOpen ?? false)
   if (root)
     return (
       <ResultPanel

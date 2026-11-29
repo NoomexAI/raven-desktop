@@ -1,17 +1,17 @@
 import type { ActivityRecord, ActivityRun } from '../../../shared/activities'
 import type { AgentRun, AgentTurn } from '../../../shared/agent'
 
-export type ActivityTimelineEntry =
+export type TimelineEntry =
   | { kind: 'activity'; id: string; activity?: ActivityRecord; run?: ActivityRun }
   | { kind: 'agent'; id: string; turn?: AgentTurn; run?: AgentRun }
 
 /** Recorded activities and committed turns share one chronological timeline. */
-export function activityTimeline(
+export function timelineEntries(
   activities: ActivityRecord[],
   runs: ActivityRun[],
   turns: AgentTurn[],
   agentRuns: AgentRun[]
-): ActivityTimelineEntry[] {
+): TimelineEntry[] {
   const byActivity = new Map(
     runs.filter((run) => run.activityId).map((run) => [run.activityId!, run])
   )
@@ -19,7 +19,7 @@ export function activityTimeline(
     runs.filter((run) => run.operationId).map((run) => [run.operationId!, run])
   )
   const matchedRuns = new Set<string>()
-  const entries: ActivityTimelineEntry[] = activities.map((activity) => {
+  const entries: TimelineEntry[] = activities.map((activity) => {
     const run = byActivity.get(activity.activity_id) ?? byOperation.get(activity.operation_id)
     if (run) matchedRuns.add(run.id)
     return { kind: 'activity', id: run?.cardId ?? activity.activity_id, activity, run }
@@ -40,7 +40,7 @@ export function activityTimeline(
   for (const run of agentRuns)
     if (!run.turnId || !saved.has(run.turnId))
       entries.push({ kind: 'agent', id: `agent-${run.turnId ?? run.id}`, run })
-  function timestamp(entry: ActivityTimelineEntry): number {
+  function timestamp(entry: TimelineEntry): number {
     const value =
       entry.kind === 'agent'
         ? (entry.turn?.committed_at ?? entry.run?.startedAt)

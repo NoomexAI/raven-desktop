@@ -6,6 +6,8 @@ import { basename, join, relative, isAbsolute } from 'node:path'
 import type { RavenProcess } from '../backend/process'
 import type { createProfiles } from '../profiles'
 import type { createAppearancePreferences } from '../appearance'
+import type { createTimelineStore } from '../timeline'
+import { readPackTimelines, snapshotTimelines } from './timelines'
 import {
   appearanceThemes,
   builtInThemes,
@@ -29,6 +31,7 @@ type Deps = {
   server: RavenProcess
   profiles: ReturnType<typeof createProfiles>
   appearance: ReturnType<typeof createAppearancePreferences>
+  timelines: ReturnType<typeof createTimelineStore>
   blocked: () => string | undefined
   maintain: <T>(action: () => Promise<T>) => Promise<T>
   storageRoot: string
@@ -65,7 +68,7 @@ export async function runArchive<T>(python: string, args: object): Promise<T> {
 }
 
 export function registerPackIpc(handle: Handle, deps: Deps): void {
-  const { server, profiles, appearance } = deps
+  const { server, profiles, appearance, timelines } = deps
   const directory = join(deps.storageRoot, '.raven')
   const stages = new Map<string, PackPreview>()
   const jsonFiles = new Map<string, string>()
@@ -158,15 +161,17 @@ export function registerPackIpc(handle: Handle, deps: Deps): void {
     guard()
     const work = join(directory, 'pack-staging')
     await mkdir(work, { recursive: true })
-    const action = (): Promise<unknown> =>
+    const source = profile(profiles.activeId())
+    const action = async (): Promise<unknown> =>
       run({
         command: 'export',
-        data: data(profiles.activeId()),
+        data: data(source.id),
         output: save.filePath,
         work,
-        profileName: profile(profiles.activeId()).name,
+        profileName: source.name,
         knowledges: selection.knowledges,
         conversations: selection.conversations,
+        timelines: await snapshotTimelines(timelines, source.id, selection.conversations),
         themes,
         json
       })
@@ -191,6 +196,15 @@ export function registerPackIpc(handle: Handle, deps: Deps): void {
       stage: stage(token)
     })
     const entry = { ...result, token, name: basename(selection.filePaths[0]) }
+    try {
+      await readPackTimelines(
+        stage(token),
+        entry.conversations.map(({ id }) => id)
+      )
+    } catch (error) {
+      await rm(stage(token), { recursive: true, force: true }).catch(() => {})
+      throw error
+    }
     stages.set(token, entry)
     return entry
   })
@@ -262,25 +276,40 @@ export function registerPackIpc(handle: Handle, deps: Deps): void {
         `${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}`
       )
       const action = async (): Promise<PackImportResult> => {
+        const targetId = target!.id
+        const conversationIds = entry.conversations.map(({ id }) => id)
+        const importedTimelines = await readPackTimelines(stage(entry.token), conversationIds)
+        const oldTimelines = await snapshotTimelines(timelines, targetId, conversationIds)
         await mkdir(backup, { recursive: true })
         const oldAppearance = JSON.stringify(appearance.get())
         await writeFile(join(backup, 'appearance.before.json'), oldAppearance, 'utf8')
+        if (oldTimelines.layouts.length)
+          await writeFile(
+            join(backup, 'timelines.before.json'),
+            JSON.stringify(oldTimelines),
+            'utf8'
+          )
         // The data helper owns a separate transaction folder, including rollback journal.
         let applied = false
+        let timelinesApplied = false
         try {
           const result = await run<{ backup: string; jsonFolder?: string }>({
             command: 'apply',
             stage: stage(entry.token),
-            data: data(target!.id),
+            data: data(targetId),
             backup: join(backup, 'data'),
             imports: join(directory, 'imports'),
             force: input.force
           })
           applied = true
           if (entry.themes.length) appearance.importThemes(entry.themes, input.themePolicy)
+          if (importedTimelines.length) {
+            await timelines.replace(targetId, importedTimelines)
+            timelinesApplied = true
+          }
           await writeFile(
             join(backup, 'complete.json'),
-            JSON.stringify({ profileId: target!.id, pack: entry.name }),
+            JSON.stringify({ profileId: targetId, pack: entry.name }),
             'utf8'
           )
           stages.delete(entry.token)
@@ -288,9 +317,17 @@ export function registerPackIpc(handle: Handle, deps: Deps): void {
           return { profileName: target!.name, backup, jsonFolder: result.jsonFolder }
         } catch (error) {
           if (applied) {
-            await run({ command: 'rollback', backup: join(backup, 'data') })
-            // Restore preferences from their exact pre-import snapshot.
-            appearance.restore(JSON.parse(oldAppearance))
+            const rollback = await Promise.allSettled([
+              run({ command: 'rollback', backup: join(backup, 'data') }),
+              timelinesApplied
+                ? timelines.replace(targetId, oldTimelines.layouts)
+                : Promise.resolve(),
+              Promise.resolve().then(() => appearance.restore(JSON.parse(oldAppearance)))
+            ])
+            if (rollback.some((result) => result.status === 'rejected'))
+              throw new Error(`Pack import failed and rollback was incomplete. Backup: ${backup}`, {
+                cause: error
+              })
           }
           throw error
         }
