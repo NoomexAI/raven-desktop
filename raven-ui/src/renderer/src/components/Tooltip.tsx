@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { positionTooltip } from './tooltip-position'
 import './tooltip.css'
 
 export function Tooltip({
@@ -133,18 +134,9 @@ export function Tooltips(): React.JSX.Element | null {
       return
     }
     const rect = target.element.getBoundingClientRect()
-    const { width, height } = bubble.current.getBoundingClientRect()
     const x = target.cursor ? target.cursor.x + 18 : rect.left + 16
     const y = target.cursor?.y ?? rect.bottom
-    const left = Math.max(8, Math.min(x - 16, window.innerWidth - width - 8))
-    const above = y + height + 18 > window.innerHeight - 8
-    bubble.current.style.left = `${left}px`
-    bubble.current.style.top = `${Math.max(8, above ? y - height - 14 : y + 18)}px`
-    bubble.current.style.setProperty(
-      '--tooltip-tail-left',
-      `${Math.max(12, Math.min(x - left, width - 12))}px`
-    )
-    bubble.current.dataset.above = String(above)
+    positionTooltip(bubble.current, x, y)
   }, [target])
 
   if (!target) return null

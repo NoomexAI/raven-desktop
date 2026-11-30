@@ -28,6 +28,8 @@ export const generalChannels = {
   saveWorkspace: 'general:workspace',
   getTimeline: 'general:timeline:get',
   saveTimeline: 'general:timeline:save',
+  getTimelineRecency: 'general:timeline:recency',
+  timelineRecencyChanged: 'general:timeline:recency-changed',
   flushTimelines: 'general:timeline:flush-request',
   timelinesFlushed: 'general:timeline:flush-complete',
   openFolder: 'general:open-folder'
@@ -39,6 +41,8 @@ export interface GeneralApi {
   saveWorkspace(workspace: SavedWorkspace): Promise<void>
   getTimeline(conversationId: string): Promise<TimelineLayout>
   saveTimeline(conversationId: string, layout: TimelineLayout): Promise<void>
+  getTimelineRecency(): Promise<TimelineRecency>
+  onTimelineRecencyChanged(listener: (update: TimelineRecencyUpdate) => void): () => void
   onFlushTimelines(listener: (token: string) => void): () => void
   completeTimelineFlush(token: string, error?: string): void
   openStorageFolder(location: StorageLocation): Promise<void>
@@ -74,4 +78,4 @@ export function validWorkspace(value: unknown): value is SavedWorkspace {
   )
 }
 import { validToolState, type ToolTabState } from './tool-state'
-import type { TimelineLayout } from './timeline'
+import type { TimelineLayout, TimelineRecency, TimelineRecencyUpdate } from './timeline'

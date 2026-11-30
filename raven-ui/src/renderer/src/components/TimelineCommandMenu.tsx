@@ -7,12 +7,14 @@ import {
   timelineEditorCommands,
   type TimelineEditorCommandKind,
   timelineCommandAt,
+  timelineCommandMatch,
   timelineCommentsAllowed,
   sanitizeTimelineText,
   type TimelineEditorBoundaryKey,
   type TimelineCommand
 } from '../workspace/timeline-editor'
 import { TimelineInputGuide } from './TimelineAnnotations'
+import { positionTooltip } from './tooltip-position'
 
 export function TimelineCommandMenu({
   value = '',
@@ -48,22 +50,29 @@ export function TimelineCommandMenu({
   const input = useRef<HTMLTextAreaElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [command, setCommand] = useState<TimelineCommand>()
-  const [anchor, setAnchor] = useState<DOMRect>()
+  const [invalidCommand, setInvalidCommand] = useState(false)
   const [active, setActive] = useState(0)
   const id = useId()
   const commentPrefix = timelineCommentPrefix(value)
   const isComment = commentPrefix > 0
   const displayValue = value.slice(commentPrefix)
-  const tools = (
+  const availableTools = (
     Object.entries(timelineEditorCommands) as [
       TimelineEditorCommandKind,
       (typeof timelineEditorCommands)[TimelineEditorCommandKind]
     ][]
   ).filter(
-    ([kind, tool]) =>
-      (kind !== 'comment' || (commentAllowed && !commentScoped && Boolean(onComment))) &&
-      tool.label.toLowerCase().includes(command?.query ?? '')
+    ([kind]) => kind !== 'comment' || (commentAllowed && !commentScoped && Boolean(onComment))
   )
+  const tools = command
+    ? availableTools
+        .map((tool) => ({ tool, start: timelineCommandMatch(tool[1].label, command.query) }))
+        .filter(({ start }) => start >= 0)
+        .sort((left, right) => left.start - right.start)
+        .map(({ tool }) => tool)
+    : []
+  const showSuggestions = trailing && !isComment && !!command && !invalidCommand
+  const showValidation = trailing && !isComment && invalidCommand
   const index = Math.min(active, Math.max(0, tools.length - 1))
   const requestedCaret = caretRequest
     ? Math.max(0, caretRequest.position - commentPrefix)
@@ -97,16 +106,19 @@ export function TimelineCommandMenu({
       trailing && !isComment ? timelineCommandAt(field.value, field.selectionStart) : undefined
     setCommand(next)
     setActive(0)
-    if (next) setAnchor(timelineCaretRect(field))
   }
   useEffect(() => {
     const popup = menu.current
-    if (!trailing || !command || !anchor || !popup) return
+    if ((!showSuggestions && !showValidation) || !popup) return
     popup.showPopover()
     const position = (): void => {
       const field = input.current
       if (!field) return
       const caret = timelineCaretRect(field)
+      if (showValidation) {
+        positionTooltip(popup, caret.left + 16, caret.bottom, caret.top)
+        return
+      }
       const below = window.innerHeight - caret.bottom - 12
       const above = caret.top - 12
       const width = Math.min(360, Math.max(240, field.clientWidth), window.innerWidth - 24)
@@ -124,15 +136,16 @@ export function TimelineCommandMenu({
       window.removeEventListener('resize', position)
       window.removeEventListener('scroll', position, true)
     }
-  }, [trailing, command, anchor, tools.length])
+  }, [showSuggestions, showValidation, command, tools.length])
   useEffect(() => {
     menu.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
-  function insert(kind: TimelineEditorCommandKind): void {
-    if (!trailing || !command) return
-    if (kind === 'comment') onComment?.(command)
-    else onInsert(kind, command)
+  function insert(kind: TimelineEditorCommandKind, selection = command): void {
+    if (!trailing || !selection) return
+    if (kind === 'comment') onComment?.(selection)
+    else onInsert(kind, selection)
     setCommand(undefined)
+    setInvalidCommand(false)
   }
   return (
     <div
@@ -166,11 +179,14 @@ export function TimelineCommandMenu({
         role="combobox"
         aria-multiline="true"
         aria-autocomplete="list"
-        aria-expanded={trailing && Boolean(command)}
-        aria-controls={id}
-        aria-activedescendant={trailing && command && tools.length ? `${id}-${index}` : undefined}
+        aria-expanded={showSuggestions}
+        aria-controls={showSuggestions ? id : undefined}
+        aria-activedescendant={showSuggestions && tools.length ? `${id}-${index}` : undefined}
+        aria-invalid={showValidation || undefined}
+        aria-describedby={showValidation ? `${id}-validation` : undefined}
         spellCheck={false}
         onChange={(event) => {
+          setInvalidCommand(false)
           const field = event.currentTarget
           if (!isComment && field.value.startsWith('#')) {
             field.value = displayValue
@@ -201,9 +217,13 @@ export function TimelineCommandMenu({
           updateCommand(field)
         }}
         onSelect={(event) => {
-          if (document.activeElement === event.currentTarget) updateCommand(event.currentTarget)
+          if (!showValidation && document.activeElement === event.currentTarget)
+            updateCommand(event.currentTarget)
         }}
-        onBlur={() => setCommand(undefined)}
+        onBlur={() => {
+          setCommand(undefined)
+          setInvalidCommand(false)
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           if (isComment && event.key === 'Enter') {
@@ -227,6 +247,35 @@ export function TimelineCommandMenu({
             return
           }
           const field = event.currentTarget
+          if (
+            trailing &&
+            !isComment &&
+            event.key === 'Enter' &&
+            !event.shiftKey &&
+            field.value.trim()
+          ) {
+            event.preventDefault()
+            const selection = timelineCommandAt(field.value, field.selectionStart)
+            const tool =
+              selection &&
+              (command?.query === selection.query
+                ? tools[index]
+                : availableTools.find(
+                    ([, option]) => option.label.toLowerCase() === selection.query
+                  ))
+            if (selection && tool) insert(tool[0], selection)
+            else {
+              setCommand(undefined)
+              setInvalidCommand(true)
+            }
+            return
+          }
+          if (event.key === 'Escape' && (showSuggestions || showValidation)) {
+            event.preventDefault()
+            setCommand(undefined)
+            setInvalidCommand(false)
+            return
+          }
           if (onBoundaryKey && field.selectionStart === field.selectionEnd) {
             const atStart = field.selectionStart === 0
             const atEnd = field.selectionStart === field.value.length
@@ -243,6 +292,7 @@ export function TimelineCommandMenu({
             if (boundary) {
               event.preventDefault()
               setCommand(undefined)
+              setInvalidCommand(false)
               onBoundaryKey(
                 event.key as TimelineEditorBoundaryKey,
                 isComment && atStart && (event.key === 'ArrowLeft' || event.key === 'Backspace')
@@ -252,23 +302,19 @@ export function TimelineCommandMenu({
               return
             }
           }
-          if (!trailing || !command) return
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            setCommand(undefined)
-          }
-          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && tools.length) {
+          if (
+            showSuggestions &&
+            (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+            tools.length
+          ) {
             event.preventDefault()
             setActive((index + (event.key === 'ArrowDown' ? 1 : -1) + tools.length) % tools.length)
           }
-          if (event.key === 'Enter' && !event.shiftKey && tools[index]) {
-            event.preventDefault()
-            insert(tools[index][0])
-          }
         }}
       />
-      {trailing && command && (
+      {showSuggestions && (
         <div
+          key="suggestions"
           className="activity-command__menu"
           ref={menu}
           popover="manual"
@@ -292,6 +338,18 @@ export function TimelineCommandMenu({
               <small>{tool.description}</small>
             </button>
           ))}
+        </div>
+      )}
+      {showValidation && (
+        <div
+          key="validation"
+          ref={menu}
+          popover="manual"
+          id={`${id}-validation`}
+          role="tooltip"
+          className="app-tooltip timeline-command-tooltip"
+        >
+          The typed text is not a valid command.
         </div>
       )}
     </div>

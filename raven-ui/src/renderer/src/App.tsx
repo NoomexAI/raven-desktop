@@ -5,9 +5,15 @@ import { useBackendStatus } from './backend/useBackendStatus'
 import { useIngestionQueue } from './backend/useIngestionQueue'
 import { useModels } from './backend/useModels'
 import { CommandPalette } from './components/CommandPalette'
+import { FileMenu } from './components/FileMenu'
 import { ThemeToggleButton } from './components/ThemeToggleButton'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
+import {
+  InvestigationCreationDialog,
+  type InvestigationCreation,
+  type InvestigationResource
+} from './components/InvestigationCreationDialog'
 import { StatusHistory } from './components/StatusHistory'
 import { ToolsPanel } from './components/ToolsPanel'
 import { WorkspaceTabs } from './components/WorkspaceTabs'
@@ -36,7 +42,7 @@ import { usePack } from './pack/usePack'
 import { PackPage } from './pack/PackPage'
 import { PackImportDialog } from './pack/PackImportDialog'
 
-const menuLabels = ['File', 'Edit', 'View', 'Help']
+const menuLabels = ['Edit', 'View', 'Help']
 const navigationItems = [
   'Conversations',
   'Tools',
@@ -158,6 +164,7 @@ function StatusActivityIcon(): React.JSX.Element {
 function App(): React.JSX.Element {
   const { preferences } = useGeneralPreferences()
   const backend = useBackendStatus()
+  const connected = backend.state === 'connected'
   const pack = usePack(backend.state === 'connected')
   const models = useModels(backend.state === 'connected')
   const ingestionQueue = useIngestionQueue()
@@ -193,6 +200,8 @@ function App(): React.JSX.Element {
     preferences.startupPage
   )
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('General')
+  const [creatingResource, setCreatingResource] = useState<InvestigationResource>()
+  const [creation, setCreation] = useState<InvestigationCreation>()
   const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
   useEffect(() => window.api.onPackChanged(() => dispatchWorkspace({ type: 'clear' })), [])
   const workspaceError = useWorkspacePreferences(
@@ -275,6 +284,28 @@ function App(): React.JSX.Element {
     })
   }
 
+  function openPack(): void {
+    if (isFullPage) setActiveView('Pack')
+    const existing = workspace.tabs.find((tab) => tab.kind === 'pack')
+    if (existing) dispatchWorkspace({ type: 'select', id: existing.id })
+    else dispatchWorkspace({ type: 'open', tab: { id: 'pack', title: 'Pack', kind: 'pack' } })
+  }
+
+  function openIngestion(): void {
+    void window.api.openQuickAccess('ingestion')
+  }
+
+  function closeTab(id = workspace.activeId): void {
+    if (id) dispatchWorkspace({ type: 'close', id })
+  }
+
+  function revealCreation(result: InvestigationCreation): void {
+    setCreation(result)
+    setCreatingResource(undefined)
+    setActiveView(result.resource === 'conversation' ? 'Conversations' : 'Library')
+    setLeftPanelOpen(true)
+  }
+
   return (
     <>
       <header className={usesTrafficLights ? 'title-bar title-bar--mac' : 'title-bar'}>
@@ -282,6 +313,30 @@ function App(): React.JSX.Element {
           <div className="title-bar__start">
             <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
             <div className="title-bar__menu" role="group" aria-label="Application menu">
+              <FileMenu
+                groups={[
+                  [
+                    {
+                      label: 'New Conversation',
+                      disabled: !connected,
+                      run: () => setCreatingResource('conversation')
+                    },
+                    {
+                      label: 'New Knowledge',
+                      disabled: !connected,
+                      run: () => setCreatingResource('knowledge')
+                    }
+                  ],
+                  [
+                    { label: 'Ingest', run: openIngestion },
+                    { label: 'Pack', run: openPack }
+                  ],
+                  [
+                    { label: 'Close Tab', disabled: !workspace.activeId, run: () => closeTab() },
+                    { label: 'Close Window', run: () => void window.api.closeWindow() }
+                  ]
+                ]}
+              />
               {menuLabels.map((label) => (
                 <button key={label} type="button">
                   {label}
@@ -295,7 +350,7 @@ function App(): React.JSX.Element {
                 ['Quick access', () => void window.api.openQuickAccess()],
                 ['General', () => void window.api.openQuickAccess('general')],
                 ['Models', () => void window.api.openQuickAccess('models')],
-                ['Ingest', () => void window.api.openQuickAccess('ingestion')],
+                ['Ingest', openIngestion],
                 ['Themes', () => void window.api.openQuickAccess('themes')]
               ])
             }
@@ -420,7 +475,9 @@ function App(): React.JSX.Element {
                 <ConversationsPanel
                   lastConversationId={workspace.lastConversationId}
                   refreshKey={completedAgents}
-                  connected={backend.state === 'connected'}
+                  connected={connected}
+                  creation={creation?.resource === 'conversation' ? creation : undefined}
+                  onCreate={() => setCreatingResource('conversation')}
                   activeConversationId={
                     workspace.tabs.find((tab) => tab.id === workspace.activeId)?.conversation
                       ?.conversation_id
@@ -443,20 +500,13 @@ function App(): React.JSX.Element {
                 />
               )}
               {activeView === 'Library' && (
-                <LibraryPanel connected={backend.state === 'connected'} />
-              )}
-              {activeView === 'Pack' && (
-                <PackPage
-                  model={pack}
-                  compact
-                  onExpand={() =>
-                    dispatchWorkspace({
-                      type: 'open',
-                      tab: { id: 'pack', title: 'Pack', kind: 'pack' }
-                    })
-                  }
+                <LibraryPanel
+                  connected={connected}
+                  creation={creation?.resource === 'knowledge' ? creation : undefined}
+                  onCreate={() => setCreatingResource('knowledge')}
                 />
               )}
+              {activeView === 'Pack' && <PackPage model={pack} compact onExpand={openPack} />}
               {activeView === 'Tools' && (
                 <ToolsPanel
                   onOpen={openNavigationTool}
@@ -490,7 +540,7 @@ function App(): React.JSX.Element {
               state={workspace}
               hidden={isFullPage}
               onSelect={(id) => dispatchWorkspace({ type: 'select', id })}
-              onClose={(id) => dispatchWorkspace({ type: 'close', id })}
+              onClose={closeTab}
               onReorder={(id, targetId, side) =>
                 dispatchWorkspace({ type: 'move', id, targetId, side })
               }
@@ -709,6 +759,15 @@ function App(): React.JSX.Element {
           sidebarWidth={navigationRailWidth + leftPanelInitialWidth + panelDividerWidth}
         />
       </footer>
+      {creatingResource && (
+        <InvestigationCreationDialog
+          key={creatingResource}
+          resource={creatingResource}
+          connected={connected}
+          onClose={() => setCreatingResource(undefined)}
+          onCreated={revealCreation}
+        />
+      )}
       {pack.preview && pack.catalog && (
         <PackImportDialog
           preview={pack.preview}

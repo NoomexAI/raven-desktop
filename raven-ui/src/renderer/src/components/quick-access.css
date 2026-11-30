@@ -42,7 +42,7 @@
   app-region: no-drag;
 }
 
-.quick-access__header button:hover {
+.quick-access__header button[data-pointer-hover]:hover {
   background: #be252d;
   color: #fff;
 }

@@ -9,6 +9,7 @@ import { agentChannels } from '../shared/agent'
 import { conversationAccessChannels } from '../shared/conversation-access'
 import { profileChannels, type ProfileSnapshot } from '../shared/profiles'
 import { generalChannels } from '../shared/general'
+import type { TimelineRecencyUpdate } from '../shared/timeline'
 import { packChannels } from '../shared/pack'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
@@ -44,6 +45,16 @@ const api: BackendApi = {
   saveWorkspace: (value) => invoke(generalChannels.saveWorkspace, value),
   getTimeline: (id) => invoke(generalChannels.getTimeline, id),
   saveTimeline: (id, layout) => invoke(generalChannels.saveTimeline, id, layout),
+  getTimelineRecency: () => invoke(generalChannels.getTimelineRecency),
+  onTimelineRecencyChanged: (listener) =>
+    subscribe(generalChannels.timelineRecencyChanged, (update: TimelineRecencyUpdate) => {
+      void rendererProfile.then(
+        (profileId) => {
+          if (update.profileId === profileId) listener(update)
+        },
+        () => undefined
+      )
+    }),
   onFlushTimelines: (listener) => subscribe(generalChannels.flushTimelines, listener),
   completeTimelineFlush: (token, error) =>
     ipcRenderer.send(generalChannels.timelinesFlushed, token, error),
@@ -116,6 +127,7 @@ const api: BackendApi = {
   onStatusChange: (listener) => subscribe(backendChannels.statusChanged, listener),
   openQuickAccess: (section, knowledge) =>
     invoke(backendChannels.openQuickAccess, section, knowledge),
+  closeWindow: () => ipcRenderer.invoke(backendChannels.closeWindow),
   closeQuickAccess: () => invoke(backendChannels.closeQuickAccess),
   getQuickAccessRoute: () => invoke(backendChannels.quickAccessRoute),
   onQuickAccessRoute: (listener) => subscribe(backendChannels.quickAccessRouteChanged, listener),

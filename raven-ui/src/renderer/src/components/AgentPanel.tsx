@@ -15,6 +15,7 @@ function Reply({
   thinking,
   tools,
   streaming = false,
+  thinkingStreaming = false,
   completed = false,
   onOpenChain
 }: {
@@ -22,6 +23,7 @@ function Reply({
   thinking: string
   tools: { call_id: string; name: string; ok?: boolean | null }[]
   streaming?: boolean
+  thinkingStreaming?: boolean
   completed?: boolean
   onOpenChain?: () => void
 }): React.JSX.Element {
@@ -30,9 +32,11 @@ function Reply({
   const finished = completed && visibleResponse === response && visibleThinking === thinking
   return (
     <div className="agent-reply">
-      {visibleThinking && (
-        <details className="agent-reply__thinking">
-          <summary>Thinking</summary>
+      {thinking && (
+        <details className="agent-reply__thinking" data-streaming={streaming && thinkingStreaming}>
+          <summary>
+            <span className="agent-reply__thinking-label">Thinking</span>
+          </summary>
           <div className="agent-reply__text">
             <ChatMarkdown>{visibleThinking}</ChatMarkdown>
           </div>
@@ -221,6 +225,12 @@ export function AgentPanel({
                       thinking={turn?.result?.thinking ?? run?.thinking ?? ''}
                       tools={turn?.result?.tool_calls ?? run?.tools ?? []}
                       streaming={taskIsActive(run)}
+                      thinkingStreaming={
+                        connected &&
+                        !run?.cancelling &&
+                        run?.events?.findLast(({ type }) => type.startsWith('chat.'))?.type ===
+                          'chat.thinking_delta'
+                      }
                       completed={Boolean(turn?.result) || run?.status === 'completed'}
                       onOpenChain={
                         onOpenChain && (turn || run?.turnId)
@@ -237,9 +247,14 @@ export function AgentPanel({
                     <p className="agent-panel__hint">The agent reached its iteration limit.</p>
                   )}
                   {run && taskIsActive(run) && (run.cancelling || !run.response) && (
-                    <p className="agent-panel__hint">{run.cancelling ? 'Stopping…' : 'Working…'}</p>
+                    <p className="agent-panel__hint">
+                      {run.cancelling ? (
+                        'Stopping…'
+                      ) : (
+                        <span className="agent-panel__working-label">Working…</span>
+                      )}
+                    </p>
                   )}
-                  {run?.status === 'cancelled' && <p className="agent-panel__hint">Cancelled</p>}
                   {(run?.error || run?.statusError) && (
                     <p className="agent-panel__error">{run.error || run.statusError}</p>
                   )}

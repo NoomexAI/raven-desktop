@@ -10,6 +10,8 @@ export type TimelineLayout = {
 }
 
 export type TimelineSnapshot = { conversationId: string; layout: TimelineLayout | null }
+export type TimelineRecency = Record<string, number>
+export type TimelineRecencyUpdate = { profileId: string; conversationId: string; editedAt: number }
 
 export function defaultTimelineLayout(): TimelineLayout {
   return {

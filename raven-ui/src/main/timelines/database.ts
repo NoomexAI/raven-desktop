@@ -5,10 +5,11 @@ import {
   validTimelineLayout,
   type TimelineGap,
   type TimelineLayout,
+  type TimelineRecency,
   type TimelineSnapshot
 } from '../../shared/timeline'
 
-const schemaVersion = 1
+const schemaVersion = 2
 const lockTimeoutMs = 5000
 
 function anchor(gap: TimelineGap): [string, string] {
@@ -27,7 +28,7 @@ export class TimelineDatabase {
     try {
       this.db.exec(`PRAGMA busy_timeout = ${lockTimeoutMs}`)
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version
-      if (version !== 0 && version !== schemaVersion)
+      if (version !== 0 && version !== 1 && version !== schemaVersion)
         throw new Error(`Unsupported timeline database schema version: ${version}.`)
       const mode = this.db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode
       if (mode !== 'wal') throw new Error('Could not enable timeline write-ahead logging.')
@@ -52,6 +53,11 @@ export class TimelineDatabase {
           PRIMARY KEY (conversation_id, anchor_kind, anchor_id)
         ) STRICT;
         CREATE INDEX IF NOT EXISTS timeline_gap_order ON timeline_gaps(conversation_id, position);
+        CREATE TABLE IF NOT EXISTS conversation_recency (
+          conversation_id TEXT PRIMARY KEY,
+          last_edited_at INTEGER NOT NULL
+        ) STRICT;
+        CREATE INDEX IF NOT EXISTS conversation_recency_time ON conversation_recency(last_edited_at);
         PRAGMA user_version = ${schemaVersion};
         COMMIT;
       `)
@@ -107,9 +113,37 @@ export class TimelineDatabase {
     return saved ?? null
   }
 
-  save(conversationId: string, layout: TimelineLayout): void {
+  save(conversationId: string, layout: TimelineLayout): number | undefined {
     if (!validTimelineLayout(layout)) throw new Error('Invalid timeline editor layout.')
-    this.transaction(() => this.write(conversationId, layout))
+    return this.transaction(() => {
+      if (this.write(conversationId, layout)) return this.touch(conversationId)
+      return undefined
+    })
+  }
+
+  listRecency(): TimelineRecency {
+    return Object.fromEntries(
+      this.db
+        .prepare('SELECT conversation_id, last_edited_at FROM conversation_recency')
+        .all()
+        .map((row) => [String(row.conversation_id), Number(row.last_edited_at)])
+    )
+  }
+
+  touch(conversationId: string): number {
+    // A profile's edit order stays strict even when two saves share a clock tick.
+    const row = this.db
+      .prepare(
+        `
+      INSERT INTO conversation_recency VALUES (
+        ?, MAX(?, COALESCE((SELECT MAX(last_edited_at) + 1 FROM conversation_recency), 0))
+      )
+      ON CONFLICT(conversation_id) DO UPDATE SET last_edited_at = excluded.last_edited_at
+      RETURNING last_edited_at
+    `
+      )
+      .get(conversationId, Date.now())
+    return Number(row!.last_edited_at)
   }
 
   replace(snapshots: TimelineSnapshot[]): void {
@@ -122,19 +156,21 @@ export class TimelineDatabase {
     })
   }
 
-  private transaction(action: () => void): void {
+  private transaction<T>(action: () => T): T {
     this.db.exec('BEGIN IMMEDIATE')
     try {
-      action()
+      const result = action()
       this.db.exec('COMMIT')
+      return result
     } catch (error) {
       this.db.exec('ROLLBACK')
       throw error
     }
   }
 
-  private write(conversationId: string, layout: TimelineLayout): void {
+  private write(conversationId: string, layout: TimelineLayout): boolean {
     const previous = this.read(conversationId)
+    let changed = (previous?.trailingText ?? '') !== layout.trailingText
     this.db
       .prepare(
         `
@@ -168,8 +204,10 @@ export class TimelineDatabase {
       const [kind, id] = anchor(gap),
         key = `${kind}:${id}`,
         existing = old.get(key)
-      if (!existing || existing.position !== position || existing.text !== gap.text)
+      if (!existing || existing.position !== position || existing.text !== gap.text) {
         upsert.run(conversationId, kind, id, position, gap.text)
+        changed = true
+      }
       old.delete(key)
     })
     const remove = this.db.prepare(
@@ -179,6 +217,7 @@ export class TimelineDatabase {
       const separator = key.indexOf(':')
       remove.run(conversationId, key.slice(0, separator), key.slice(separator + 1))
     }
+    return changed || old.size > 0
   }
 
   close(): void {

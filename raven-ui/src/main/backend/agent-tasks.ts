@@ -89,7 +89,7 @@ export function createAgentTasks(deps: Dependencies): {
         update(id, { statusError: `Reconnecting… ${String(error)}` })
       }
       if (deps.lifetime().aborted) break
-      let completed = false
+      let checkingSavedTurn = false
       try {
         const status = await deps.request<{
           status: string
@@ -97,30 +97,44 @@ export function createAgentTasks(deps: Dependencies): {
           error?: { message?: string }
         }>(`/operations/${run.operationId}`)
         if (status.is_finished) {
-          if (status.status !== 'completed') {
-            update(id, {
-              status: status.status === 'cancelled' ? 'cancelled' : 'failed',
-              cancelling: false,
-              error: status.error?.message,
-              statusError: undefined
-            })
-            return
+          const cancelled = status.status === 'cancelled'
+          if (status.status === 'completed' || cancelled) {
+            checkingSavedTurn = true
+            const turn = await deps
+              .request<AgentTurn>(`${path(run.conversationId)}/turns/${run.turnId}`)
+              .catch((error: unknown) => {
+                // Cancellation can arrive after Raven has committed the turn.
+                if (
+                  cancelled &&
+                  error instanceof Error &&
+                  'status' in error &&
+                  error.status === 404
+                )
+                  return undefined
+                throw error
+              })
+            if (turn) {
+              if (!turn.result) throw new Error('The saved turn has no response.')
+              const conversation = await deps
+                .request<Conversation>(path(run.conversationId))
+                .catch(() => undefined)
+              update(id, {
+                status: 'completed',
+                response: turn.result.response,
+                thinking: turn.result.thinking,
+                tools: turn.result.tool_calls,
+                conversation,
+                cancelling: false,
+                error: undefined,
+                statusError: undefined
+              })
+              return
+            }
           }
-          completed = true
-          const turn = await deps.request<AgentTurn>(
-            `${path(run.conversationId)}/turns/${run.turnId}`
-          )
-          const conversation = await deps
-            .request<Conversation>(path(run.conversationId))
-            .catch(() => undefined)
-          if (!turn.result) throw new Error('The completed turn has no saved response.')
           update(id, {
-            status: 'completed',
-            response: turn.result.response,
-            thinking: turn.result.thinking,
-            tools: turn.result.tool_calls,
-            conversation,
+            status: cancelled ? 'cancelled' : 'failed',
             cancelling: false,
+            error: status.error?.message,
             statusError: undefined
           })
           return
@@ -128,7 +142,7 @@ export function createAgentTasks(deps: Dependencies): {
         update(id, { statusError: undefined })
       } catch (error) {
         update(id, { statusError: `Status check failed. Retrying… ${String(error)}` })
-        if (completed && ++finishedRetries >= 8) {
+        if (checkingSavedTurn && ++finishedRetries >= 8) {
           update(id, {
             status: 'failed',
             cancelling: false,

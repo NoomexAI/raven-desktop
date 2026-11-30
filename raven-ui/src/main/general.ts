@@ -51,7 +51,10 @@ export function createGeneralStore(
     return join(directory, 'workspaces', `${profile}.json`)
   }
   return {
-    timelines: createTimelineStore(timelineDirectory),
+    timelines: createTimelineStore(timelineDirectory, (update) => {
+      for (const window of BrowserWindow.getAllWindows())
+        window.webContents.send(generalChannels.timelineRecencyChanged, update)
+    }),
     get: () => ({ ...preferences }),
     update(value: unknown): GeneralPreferences {
       if (!validGeneral(value)) throw new Error('Invalid general preferences.')
@@ -95,6 +98,7 @@ export function registerGeneralIpc(
     generalChannels.saveWorkspace,
     generalChannels.getTimeline,
     generalChannels.saveTimeline,
+    generalChannels.getTimelineRecency,
     generalChannels.openFolder
   ]) {
     ipcMain.handle(channel, async (event, context, value: unknown, layout: unknown) => {
@@ -115,6 +119,8 @@ export function registerGeneralIpc(
       }
       if (channel === generalChannels.saveWorkspace)
         return store.saveWorkspace(activeProfile(), value)
+      if (channel === generalChannels.getTimelineRecency)
+        return store.timelines.listRecency(activeProfile())
       if (channel === generalChannels.getTimeline || channel === generalChannels.saveTimeline) {
         if (typeof value !== 'string') throw new Error('Choose a conversation.')
         return channel === generalChannels.getTimeline

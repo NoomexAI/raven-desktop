@@ -19,14 +19,20 @@ function database(profile: string): TimelineDatabase {
 port.on('message', (request: TimelineRequest) => {
   const reply: TimelineReply = { id: request.id }
   try {
-    if (request.kind === 'get' || request.kind === 'save') {
-      if (![request.profile, request.conversationId].every((id) => /^[\w-]{1,100}$/.test(id)))
-        throw new Error('Invalid profile or conversation.')
+    if (
+      ('profile' in request && !/^[\w-]{1,100}$/.test(request.profile)) ||
+      ('conversationId' in request && !/^[\w-]{1,100}$/.test(request.conversationId))
+    )
+      throw new Error('Invalid profile or conversation.')
+    if (request.kind === 'get' || request.kind === 'save' || request.kind === 'touch') {
       const db = database(request.profile)
       if (request.kind === 'get') reply.layout = db.get(request.conversationId)
-      else db.save(request.conversationId, request.layout)
+      else if (request.kind === 'save')
+        reply.editedAt = db.save(request.conversationId, request.layout)
+      else reply.editedAt = db.touch(request.conversationId)
+    } else if (request.kind === 'recency') {
+      reply.recency = database(request.profile).listRecency()
     } else if (request.kind === 'replace') {
-      if (!/^[\w-]{1,100}$/.test(request.profile)) throw new Error('Invalid profile.')
       database(request.profile).replace(request.snapshots)
     } else if (request.kind === 'close') {
       const failures: unknown[] = []

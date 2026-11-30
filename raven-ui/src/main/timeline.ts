@@ -4,21 +4,28 @@ import {
   defaultTimelineLayout,
   validTimelineLayout,
   type TimelineLayout,
+  type TimelineRecency,
+  type TimelineRecencyUpdate,
   type TimelineSnapshot
 } from '../shared/timeline'
 import type { TimelineOperation, TimelineReply } from './timelines/protocol'
 
 type Waiting = {
-  resolve: (layout?: TimelineLayout | null) => void
+  resolve: (reply: TimelineReply) => void
   reject: (error: Error) => void
 }
 type Job = { operation: TimelineOperation; waiting: Waiting[] }
 
-export function createTimelineStore(directory: string): {
+export function createTimelineStore(
+  directory: string,
+  onRecencyChanged?: (update: TimelineRecencyUpdate) => void
+): {
   get: (profile: string, conversationId: string) => Promise<TimelineLayout>
   readSaved: (profile: string, conversationId: string) => Promise<TimelineLayout | null>
   replace: (profile: string, snapshots: TimelineSnapshot[]) => Promise<void>
   save: (profile: string, conversationId: string, value: unknown) => Promise<void>
+  listRecency: (profile: string) => Promise<TimelineRecency>
+  touchRecency: (profile: string, conversationId: string) => Promise<void>
   flush: () => Promise<void>
   close: (discardFailures?: boolean) => Promise<void>
   discardFailures: () => void
@@ -38,14 +45,30 @@ export function createTimelineStore(directory: string): {
     const job = current
     current = undefined
     const error = reply.error ? new Error(reply.error) : undefined
-    if (job.operation.kind === 'close') worker = undefined
-    if (job.operation.kind === 'save') {
-      if (error) failedSaves.set(key(job.operation), error)
-      else failedSaves.delete(key(job.operation))
+    const operation = job.operation
+    if (operation.kind === 'close') worker = undefined
+    if (operation.kind === 'save') {
+      if (error) failedSaves.set(key(operation), error)
+      else failedSaves.delete(key(operation))
+    }
+    if (
+      !error &&
+      reply.editedAt !== undefined &&
+      (operation.kind === 'save' || operation.kind === 'touch')
+    ) {
+      try {
+        onRecencyChanged?.({
+          profileId: operation.profile,
+          conversationId: operation.conversationId,
+          editedAt: reply.editedAt
+        })
+      } catch (error) {
+        console.error('Could not notify the workspace of a timeline edit:', error)
+      }
     }
     for (const waiting of job.waiting) {
       if (error) waiting.reject(error)
-      else waiting.resolve(reply.layout)
+      else waiting.resolve(reply)
     }
     pump()
   }
@@ -82,13 +105,13 @@ export function createTimelineStore(directory: string): {
       const error = failedSaves.values().next().value
       for (const waiting of job.waiting) {
         if (error) waiting.reject(error)
-        else waiting.resolve()
+        else waiting.resolve({ id: 0 })
       }
       pump()
       return
     }
     if (job.operation.kind === 'close' && !worker) {
-      for (const waiting of job.waiting) waiting.resolve()
+      for (const waiting of job.waiting) waiting.resolve({ id: 0 })
       pump()
       return
     }
@@ -101,7 +124,7 @@ export function createTimelineStore(directory: string): {
     }
   }
 
-  function enqueue(operation: TimelineOperation): Promise<TimelineLayout | null | undefined> {
+  function enqueue(operation: TimelineOperation): Promise<TimelineReply> {
     return new Promise((resolve, reject) => {
       const waiting = { resolve, reject }
       const last = queue.at(-1)
@@ -117,9 +140,12 @@ export function createTimelineStore(directory: string): {
     })
   }
 
-  function validate(profile: string, conversationId: string): void {
+  function validate(profile: string, conversationId?: string): void {
     if (closing || closed) throw new Error('Timeline storage is closing.')
-    if (![profile, conversationId].every((id) => /^[\w-]{1,100}$/.test(id)))
+    if (
+      !/^[\w-]{1,100}$/.test(profile) ||
+      (conversationId !== undefined && !/^[\w-]{1,100}$/.test(conversationId))
+    )
       throw new Error('Invalid profile or conversation.')
   }
 
@@ -128,7 +154,7 @@ export function createTimelineStore(directory: string): {
     conversationId: string
   ): Promise<TimelineLayout | null> {
     validate(profile, conversationId)
-    return (await enqueue({ kind: 'get', profile, conversationId })) ?? null
+    return (await enqueue({ kind: 'get', profile, conversationId })).layout ?? null
   }
 
   return {
@@ -139,6 +165,14 @@ export function createTimelineStore(directory: string): {
       return (await readSaved(profile, conversationId)) ?? defaultTimelineLayout()
     },
     readSaved,
+    async listRecency(profile) {
+      validate(profile)
+      return (await enqueue({ kind: 'recency', profile })).recency!
+    },
+    async touchRecency(profile, conversationId) {
+      validate(profile, conversationId)
+      await enqueue({ kind: 'touch', profile, conversationId })
+    },
     async replace(profile, snapshots) {
       for (const { conversationId, layout } of snapshots) {
         validate(profile, conversationId)

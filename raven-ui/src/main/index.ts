@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, dialog, Menu, MenuItem, nativeTheme } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain, Menu, MenuItem, nativeTheme } from 'electron'
 import { dirname, join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -62,6 +62,7 @@ const quickAccessWidth = Math.round((quickAccessHeight * windowInitialWidth) / w
 const titleBarHeight = 36
 const rendererFile = join(__dirname, '../renderer/index.html')
 const developmentUrl = is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
+const rendererUrl = developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href
 const statusHistory = createStatusHistory((entry) => {
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(backendChannels.statusHistoryChanged, entry)
@@ -270,12 +271,23 @@ app.whenReady().then(() => {
     join(storageRoot, '.raven', 'timelines')
   )
   timelineWindows = createTimelineWindowFlusher()
-  registerGeneralIpc(
-    generalStore,
-    developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href,
-    profiles.activeId,
-    { home: ravenHome, appearance: appearanceDirectory, logs: join(storageRoot, '.raven', 'logs') }
-  )
+  ipcMain.handle(backendChannels.closeWindow, (event) => {
+    const window = getMainWindow()
+    if (
+      !window ||
+      event.sender !== window.webContents ||
+      event.senderFrame !== event.sender.mainFrame ||
+      event.senderFrame.url !== rendererUrl
+    ) {
+      throw new Error('This page cannot close the RAVEN window.')
+    }
+    window.close()
+  })
+  registerGeneralIpc(generalStore, rendererUrl, profiles.activeId, {
+    home: ravenHome,
+    appearance: appearanceDirectory,
+    logs: join(storageRoot, '.raven', 'logs')
+  })
   const menu = Menu.getApplicationMenu() ?? new Menu()
   const viewMenu = menu.items.find(
     (item) => item.role === 'viewMenu' || item.label === 'View'
@@ -304,7 +316,7 @@ app.whenReady().then(() => {
 
   registerBackendIpc(
     backend,
-    developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href,
+    rendererUrl,
     {
       open: openQuickAccess,
       close: closeQuickAccess,

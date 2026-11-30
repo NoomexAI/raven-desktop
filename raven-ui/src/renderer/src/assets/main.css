@@ -129,7 +129,7 @@
   app-region: no-drag;
 }
 
-.title-bar__menu button {
+.title-bar__menu > button {
   padding: 0.5px 8px;
   border: 0;
   border-radius: 4px;
@@ -140,9 +140,28 @@
   font-weight: 500;
 }
 
-.title-bar__menu button:hover {
-  color: color-mix(in srgb, var(--color-text) 100%, transparent);
-  font-weight: 500;
+.title-bar__menu > button:is(:hover, [aria-expanded='true']) {
+  color: var(--color-text);
+}
+
+.title-bar__menu > button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.title-bar__file-menu {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.title-bar__file-menu button:disabled {
+  opacity: 0.45;
+  background: transparent;
+  cursor: default;
+}
+
+.title-bar__menu-divider {
+  border-top: 1px solid var(--color-border);
+  margin: 4px 6px;
 }
 
 .title-bar__panels {

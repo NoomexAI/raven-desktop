@@ -21,5 +21,5 @@ export function useAgentRuns(): AgentRun[] {
       unsubscribe()
     }
   }, [])
-  return [...runs.values()]
+  return [...runs.values()].filter((run) => run.status !== 'cancelled')
 }

@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../backend/errorMessage'
 import { SearchFieldFilter, type SearchFieldFilterValue } from './SearchFieldFilter'
-import { ResourceCreationDialog } from './ResourceCreationDialog'
+import type { InvestigationCreation } from './InvestigationCreationDialog'
 import { useConversationAccess } from '../backend/useConversationAccess'
 
 type SearchField = Exclude<SearchFieldFilterValue, 'all' | 'readOnly'>
@@ -15,7 +15,8 @@ type ResourcePanelProps<T> = {
   scrollContent?: boolean
   onScrollBackToTop?: () => void
   list: () => Promise<T[]>
-  create: (form: FormData) => Promise<{ item: T; notice?: string }>
+  creation?: InvestigationCreation
+  onCreate: () => void
   identify: (item: T) => string
   searchFields: (item: T) => Partial<Record<SearchField, string>>
   renderOverview?: (items: T[]) => ReactNode
@@ -28,8 +29,6 @@ type ResourcePanelProps<T> = {
     removeItem: (id: string) => void
     revision: number
   }) => ReactNode
-  fields: ReactNode
-  createInDialog?: boolean
 }
 
 export function ResourcePanel<T>({
@@ -40,23 +39,19 @@ export function ResourcePanel<T>({
   scrollContent = false,
   onScrollBackToTop,
   list,
-  create,
+  creation,
+  onCreate,
   identify,
   searchFields,
   renderOverview,
-  renderList,
-  fields,
-  createInDialog = false
+  renderList
 }: ResourcePanelProps<T>): React.JSX.Element {
   const [items, setItems] = useState<T[]>([])
-  const [selection, setSelection] = useState<string>()
+  const [selection, setSelection] = useState(creation?.id)
+  const [previousCreation, setPreviousCreation] = useState(creation)
   const [revision, setRevision] = useState(0)
   const [loadedRevision, setLoadedRevision] = useState(-1)
   const [listError, setListError] = useState('')
-  const [createError, setCreateError] = useState('')
-  const [createNotice, setCreateNotice] = useState('')
-  const [formOpen, setFormOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [searchField, setSearchField] = useState<SearchFieldFilterValue>('all')
@@ -64,8 +59,15 @@ export function ResourcePanel<T>({
   const searchButtonRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const formRef = useRef<HTMLFormElement>(null)
-  const createButtonRef = useRef<HTMLButtonElement>(null)
+  if (creation !== previousCreation) {
+    setPreviousCreation(creation)
+    if (creation) {
+      setSelection(creation.id)
+      setQuery('')
+      setSearchField('all')
+      setSearchOpen(false)
+    }
+  }
   const loading = connected && revision !== loadedRevision
   const readOnlyFilter = resource === 'conversation' && searchField === 'readOnly'
   const accessStates = useConversationAccess(
@@ -98,10 +100,6 @@ export function ResourcePanel<T>({
   }
 
   useEffect(() => {
-    if (formOpen) formRef.current?.querySelector<HTMLElement>('input, select')?.focus()
-  }, [formOpen])
-
-  useEffect(() => {
     if (!searchOpen) return
 
     function dismissSearch(event: Event): void {
@@ -125,28 +123,6 @@ export function ResourcePanel<T>({
   }, [searchOpen])
 
   useEffect(() => {
-    if (!formOpen || creating || createInDialog) return
-
-    function dismissOutside(event: Event): void {
-      const target = event.target
-      if (
-        target instanceof Node &&
-        !formRef.current?.contains(target) &&
-        !createButtonRef.current?.contains(target)
-      ) {
-        setFormOpen(false)
-      }
-    }
-
-    document.addEventListener('pointerdown', dismissOutside, true)
-    document.addEventListener('focusin', dismissOutside)
-    return () => {
-      document.removeEventListener('pointerdown', dismissOutside, true)
-      document.removeEventListener('focusin', dismissOutside)
-    }
-  }, [formOpen, creating, createInDialog])
-
-  useEffect(() => {
     if (!connected) return
     let cancelled = false
     void list().then(
@@ -165,33 +141,11 @@ export function ResourcePanel<T>({
     return () => {
       cancelled = true
     }
-  }, [connected, list, revision, refreshKey])
+  }, [connected, list, revision, refreshKey, creation])
 
   function refresh(): void {
     setListError('')
     setRevision((current) => current + 1)
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault()
-    if (!connected || creating) return
-    const formData = new FormData(event.currentTarget)
-    setCreating(true)
-    setCreateError('')
-    setCreateNotice('')
-    try {
-      const { item, notice } = await create(formData)
-      const id = identify(item)
-      setItems((current) => [item, ...current.filter((entry) => identify(entry) !== id)])
-      setSelection(id)
-      setFormOpen(false)
-      setCreateNotice(notice ?? '')
-      refresh()
-    } catch (error) {
-      setCreateError(errorMessage(error))
-    } finally {
-      setCreating(false)
-    }
   }
 
   return (
@@ -199,17 +153,13 @@ export function ResourcePanel<T>({
       <div className="resource-panel__header">
         <h2>{title}</h2>
         <button
-          ref={createButtonRef}
           className="icon-button"
           type="button"
           aria-label={`New ${resource}`}
-          aria-expanded={formOpen}
+          aria-haspopup="dialog"
           data-tooltip={`New ${resource}`}
-          disabled={!connected || creating}
-          onClick={() => {
-            setCreateError('')
-            setFormOpen((open) => !open)
-          }}
+          disabled={!connected}
+          onClick={onCreate}
         >
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
             <path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -243,7 +193,7 @@ export function ResourcePanel<T>({
           type="button"
           aria-label={`Refresh ${title.toLowerCase()}`}
           data-tooltip={`Refresh ${title.toLowerCase()}`}
-          disabled={!connected || loading || creating}
+          disabled={!connected || loading}
           onClick={refresh}
         >
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
@@ -311,62 +261,9 @@ export function ResourcePanel<T>({
           })
         }
       >
-        {formOpen &&
-          (createInDialog ? (
-            <ResourceCreationDialog
-              title={`Create ${resource}`}
-              creating={creating}
-              onClose={() => {
-                setFormOpen(false)
-                createButtonRef.current?.focus()
-              }}
-            >
-              <form className="resource-panel__form" onSubmit={(event) => void submit(event)}>
-                <fieldset disabled={creating || !connected}>
-                  {fields}
-                  <div className="resource-panel__form-actions">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormOpen(false)
-                        createButtonRef.current?.focus()
-                      }}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit">{creating ? 'Creating…' : `Create ${resource}`}</button>
-                  </div>
-                </fieldset>
-                {createError && <p role="alert">{createError}</p>}
-              </form>
-            </ResourceCreationDialog>
-          ) : (
-            <form
-              ref={formRef}
-              className="resource-panel__form"
-              onSubmit={(event) => void submit(event)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || creating) return
-                event.preventDefault()
-                setFormOpen(false)
-                createButtonRef.current?.focus()
-              }}
-            >
-              <fieldset disabled={creating || !connected}>
-                {fields}
-                <div className="resource-panel__form-actions">
-                  <button type="button" onClick={() => setFormOpen(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit">{creating ? 'Creating…' : 'Create'}</button>
-                </div>
-              </fieldset>
-              {createError && <p role="alert">{createError}</p>}
-            </form>
-          ))}
-        {createNotice && (
+        {creation?.notice && (
           <p className="resource-panel__message" role="status">
-            {createNotice}
+            {creation.notice}
           </p>
         )}
         {listError && (

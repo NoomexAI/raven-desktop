@@ -23,13 +23,17 @@ export function QuickAccess(): React.JSX.Element {
   const configuration = useModels(connected)
   const [section, setSection] = useState<QuickAccessSection>(defaultQuickAccessSection)
   const [ingestion, setIngestion] = useState<QuickAccessRoute>()
+  const [closeHovered, setCloseHovered] = useState(false)
 
   useEffect(() => {
     let useSnapshot = true
+    const clearCloseHover = (): void => setCloseHovered(false)
     function navigate(route: QuickAccessRoute): void {
+      clearCloseHover()
       setSection(route.section)
       if (route.section === 'ingestion') setIngestion(route)
     }
+    window.addEventListener('blur', clearCloseHover)
     const unsubscribe = window.api.onQuickAccessRoute((route) => {
       useSnapshot = false
       navigate(route)
@@ -42,6 +46,7 @@ export function QuickAccess(): React.JSX.Element {
     )
     return () => {
       useSnapshot = false
+      window.removeEventListener('blur', clearCloseHover)
       unsubscribe()
     }
   }, [])
@@ -53,7 +58,18 @@ export function QuickAccess(): React.JSX.Element {
         <button
           type="button"
           aria-label="Close Quick Access"
-          onClick={() => void window.api.closeQuickAccess()}
+          data-pointer-hover={closeHovered ? '' : undefined}
+          onPointerMove={(event) => {
+            // Showing the window can put the button under a stationary pointer.
+            if (event.pointerType !== 'touch' && (event.movementX || event.movementY)) {
+              setCloseHovered(true)
+            }
+          }}
+          onPointerLeave={() => setCloseHovered(false)}
+          onClick={() => {
+            setCloseHovered(false)
+            void window.api.closeQuickAccess()
+          }}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" strokeWidth="1.4" />

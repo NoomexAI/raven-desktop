@@ -34,6 +34,7 @@ export const backendChannels = {
   liteLLMCatalog: 'backend:litellm-catalog',
   configureModels: 'backend:configure-models',
   openQuickAccess: 'desktop:open-quick-access',
+  closeWindow: 'desktop:close-window',
   closeQuickAccess: 'desktop:close-quick-access',
   quickAccessRoute: 'desktop:quick-access-route',
   quickAccessRouteChanged: 'desktop:quick-access-route-changed',
@@ -218,6 +219,7 @@ export interface BackendApi
   getLiteLLMCatalog(): Promise<LiteLLMCatalog>
   configureModels(pair: ModelPair): Promise<void>
   openQuickAccess(section?: QuickAccessSection, knowledge?: string): Promise<void>
+  closeWindow(): Promise<void>
   closeQuickAccess(): Promise<void>
   getQuickAccessRoute(): Promise<QuickAccessRoute>
   onQuickAccessRoute(listener: (route: QuickAccessRoute) => void): () => void

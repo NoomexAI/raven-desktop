@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import type { Conversation, RetrievalSelection } from '../../../shared/backend'
+import type { Conversation } from '../../../shared/backend'
 import { useIngestionQueue } from '../backend/useIngestionQueue'
 import { ResourcePanel } from './ResourcePanel'
-import { ConversationScope } from './ConversationScope'
+import type { InvestigationCreation } from './InvestigationCreationDialog'
 import { ConversationCard, KnowledgeCard } from './InvestigationCards'
 import { formatResourceDate } from './resourceDate'
 import { ConversationDetails } from './ConversationDetails'
+import { useTimelineRecency } from '../workspace/useTimelineRecency'
 import './resource-panel.css'
 
 const recentPageSize = 20
@@ -13,6 +14,8 @@ const recentPageSize = 20
 export function ConversationsPanel({
   refreshKey,
   connected,
+  creation,
+  onCreate,
   activeConversationId,
   lastConversationId,
   onOpen,
@@ -21,6 +24,8 @@ export function ConversationsPanel({
 }: {
   refreshKey?: string
   connected: boolean
+  creation?: InvestigationCreation
+  onCreate: () => void
   activeConversationId?: string
   lastConversationId?: string
   onOpen: (conversation: Conversation) => void
@@ -28,37 +33,21 @@ export function ConversationsPanel({
   onDelete: (id: string) => void
 }): React.JSX.Element {
   const [recentLimit, setRecentLimit] = useState(recentPageSize)
+  const editTimes = useTimelineRecency()
+  const recency = (item: Conversation): number =>
+    Math.max(Date.parse(item.created_at) || 0, editTimes.get(item.conversation_id) ?? 0)
 
   return (
     <ResourcePanel
       refreshKey={refreshKey}
       title="Conversations"
       resource="conversation"
-      createInDialog
       connected={connected}
       scrollContent
       onScrollBackToTop={() => setRecentLimit(recentPageSize)}
       list={window.api.listConversations}
-      create={async (form) => {
-        const name = String(form.get('name') ?? '').trim()
-        const selections = JSON.parse(
-          String(form.get('scope-selections') ?? '[]')
-        ) as RetrievalSelection[]
-        if (form.get('scope-mode') === 'selected' && !selections.length) {
-          throw new Error('Choose at least one knowledge or file.')
-        }
-        const item = await window.api.createConversation(selections)
-        if (!name) return { item }
-        try {
-          return { item: await window.api.renameConversation(item.conversation_id, name) }
-        } catch {
-          return {
-            item,
-            notice:
-              'Conversation created. Could not save the name. Use Rename on the card to try again.'
-          }
-        }
-      }}
+      creation={creation}
+      onCreate={onCreate}
       identify={(item) => item.conversation_id}
       searchFields={(item) => ({
         title: item.title || 'Untitled conversation',
@@ -78,6 +67,7 @@ export function ConversationsPanel({
           {[true, false].map((pinned) => {
             const group = items.filter((item) => item.pinned === pinned)
             if (group.length === 0) return null
+            if (!pinned) group.sort((left, right) => recency(right) - recency(left))
             const visible = pinned ? group : group.slice(0, recentLimit)
             return (
               <section
@@ -120,20 +110,19 @@ export function ConversationsPanel({
           })}
         </>
       )}
-      fields={
-        <>
-          <label>
-            Name (optional)
-            <input name="name" maxLength={500} />
-          </label>
-          <ConversationScope connected={connected} />
-        </>
-      }
     />
   )
 }
 
-export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.Element {
+export function LibraryPanel({
+  connected,
+  creation,
+  onCreate
+}: {
+  connected: boolean
+  creation?: InvestigationCreation
+  onCreate: () => void
+}): React.JSX.Element {
   const { completedByKnowledge } = useIngestionQueue()
   return (
     <ResourcePanel
@@ -142,12 +131,8 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
       connected={connected}
       scrollContent
       list={window.api.listKnowledges}
-      create={async (form) => ({
-        item: await window.api.createKnowledge(
-          String(form.get('name')),
-          String(form.get('summary'))
-        )
-      })}
+      creation={creation}
+      onCreate={onCreate}
       identify={(item) => item.name}
       searchFields={(item) => ({
         title: item.name,
@@ -182,18 +167,6 @@ export function LibraryPanel({ connected }: { connected: boolean }): React.JSX.E
           ))}
         </ul>
       )}
-      fields={
-        <>
-          <label>
-            Name
-            <input name="name" required maxLength={255} />
-          </label>
-          <label>
-            Description
-            <textarea name="summary" rows={3} maxLength={32768} />
-          </label>
-        </>
-      }
     />
   )
 }

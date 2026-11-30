@@ -814,6 +814,11 @@
   font-size: 11px;
   color: color-mix(in srgb, var(--color-text) 60%, transparent);
 }
+.timeline-command-tooltip {
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+}
 .activity-comment-menu button[data-danger] {
   color: light-dark(#b33232, #ff9999);
 }

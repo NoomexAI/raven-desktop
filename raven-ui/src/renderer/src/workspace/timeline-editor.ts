@@ -79,6 +79,14 @@ export function timelineCommandAt(text: string, caret: number): TimelineCommand 
   return /^[a-z]+(?: [a-z]+)*$/.test(query) ? { query, start, end } : undefined
 }
 
+export function timelineCommandMatch(label: string, query: string): number {
+  const words = label.toLowerCase().split(' ')
+  const prefixes = query.split(' ')
+  return words.findIndex((_, start) =>
+    prefixes.every((prefix, index) => words[start + index]?.startsWith(prefix))
+  )
+}
+
 export function insertTimelineTool(
   blocks: TimelineEditorBlock[],
   textId: string,

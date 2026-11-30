@@ -222,11 +222,12 @@ export function registerBackendIpc(
     })
     if (!response.ok) {
       const payload = await response.json().catch(() => null)
-      throw new Error(
+      const error = new Error(
         payload?.error?.message ??
           (typeof payload?.detail === 'string' ? payload.detail : undefined) ??
           `RAVEN returned HTTP ${response.status}.`
       )
+      throw Object.assign(error, { status: response.status })
     }
     return response.json() as Promise<T>
   }
@@ -254,6 +255,11 @@ export function registerBackendIpc(
     for (const window of BrowserWindow.getAllWindows())
       window.webContents.send(conversationAccessChannels.changed)
   }
+  function recordTimelineWork(conversationId: string): void {
+    void timelines.touchRecency(userId, conversationId).catch((error) => {
+      console.error('Could not record conversation recency:', error)
+    })
+  }
   const activityTasks = createActivityTasks({
     remove: (conversationId, id) =>
       request(
@@ -271,6 +277,7 @@ export function registerBackendIpc(
     },
     publish: (run) => {
       if (retired) return
+      if (run.status === 'completed' && !run.removed) recordTimelineWork(run.conversationId)
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(activityChannels.changed, run)
       if (run.id && run.startedAt)
@@ -303,6 +310,7 @@ export function registerBackendIpc(
     },
     publish: (run) => {
       if (retired) return
+      if (run.status === 'completed') recordTimelineWork(run.conversationId)
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(agentChannels.changed, run)
       history.record({

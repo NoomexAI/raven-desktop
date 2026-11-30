@@ -44,15 +44,7 @@ export function AgentTurnCard({
             <ActivityStatusDetails
               timestamp={timestamp}
               status={committed ? 'completed' : run?.status}
-              label={
-                committed
-                  ? 'Committed'
-                  : taskIsActive(run)
-                    ? 'Running'
-                    : run?.status === 'cancelled'
-                      ? 'Cancelled'
-                      : 'Failed'
-              }
+              label={committed ? 'Committed' : taskIsActive(run) ? 'Running' : 'Failed'}
             />
           }
         >
