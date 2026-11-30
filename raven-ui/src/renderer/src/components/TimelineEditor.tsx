@@ -1,4 +1,12 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent
+} from 'react'
 import type { Conversation } from '../../../shared/backend'
 import { taskIsActive } from '../../../shared/backend'
 import type {
@@ -26,7 +34,13 @@ import {
   TimelineSpacer
 } from './TimelineAnnotations'
 import { TimelineCommentActions, type TimelineCommentTarget } from './TimelineCommentActions'
-import { changeTimelineComment, type TimelineCommentLocation } from '../workspace/timeline-comments'
+import {
+  addTimelineBlockComment,
+  changeTimelineComment,
+  timelineBlockHeading,
+  timelineBlockStart,
+  type TimelineCommentLocation
+} from '../workspace/timeline-comments'
 import { ActivityDraftCard, ActivityHistoryCard } from './ActivityCard'
 import { TimelineHeader } from './TimelineHeader'
 import { TimelineViewToolbar } from './TimelineViewToolbar'
@@ -36,7 +50,12 @@ import {
   TimelineHeaderExpansionContext
 } from '../workspace/timeline-view'
 import { useTimelineState } from '../workspace/useTimelineState'
-import { timelineRows, timelineRowHidden, timelineConnections } from '../workspace/timeline-rows'
+import {
+  timelineRows,
+  timelineRowHidden,
+  timelineConnections,
+  type TimelineCardRow
+} from '../workspace/timeline-rows'
 import { useTimelineCommentGroups } from '../workspace/useTimelineCommentGroups'
 import './timeline.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
@@ -56,8 +75,30 @@ import {
   type TimelineSearch
 } from '../workspace/timeline-search'
 
-function TimelineMarker({ timestamp }: { timestamp?: string }): React.JSX.Element {
+type CommentEdit =
+  { location: TimelineCommentLocation; text: string } | { beforeRowId: string; agentRunId?: string }
+
+function TimelineMarker({
+  timestamp,
+  onEdit
+}: {
+  timestamp?: string
+  onEdit?: () => void
+}): React.JSX.Element {
   const label = timestamp ? formatResourceDate(timestamp) : 'Not run yet'
+  if (onEdit)
+    return (
+      <button
+        type="button"
+        className="timeline-editor__timeline-marker"
+        aria-label={`Edit timeline block comment · ${label}`}
+        data-tooltip={label}
+        onDoubleClick={onEdit}
+        onClick={(event) => {
+          if (event.detail === 0) onEdit()
+        }}
+      />
+    )
   return (
     <span
       className="timeline-editor__timeline-marker"
@@ -102,10 +143,7 @@ export function TimelineEditor({
   const [lockedId, setLockedId] = useState<string>()
   const [editorCursor, setEditorCursor] = useState<TimelineEditorCursor>()
   const [commentTarget, setCommentTarget] = useState<TimelineCommentTarget>()
-  const [editingComment, setEditingComment] = useState<{
-    location: TimelineCommentLocation
-    text: string
-  }>()
+  const [editingComment, setEditingComment] = useState<CommentEdit>()
   const allRuns = latestActivityRuns(
     runs.filter((run) => run.conversationId === conversation.conversation_id)
   )
@@ -218,6 +256,7 @@ export function TimelineEditor({
     editorCursor
   )
   const connectedRows = timelineConnections(rows, commentGroups.isExpanded)
+  const newComment = editingComment && 'beforeRowId' in editingComment ? editingComment : undefined
   const nextActivityId = firstPendingActivity(rows)
   async function runCard(id: string, input: ActivityInput): Promise<void> {
     if (id !== nextActivityId) throw new Error('Run or remove the earlier activity first.')
@@ -255,9 +294,26 @@ export function TimelineEditor({
     setEditorCursor(undefined)
     setBlocks((previous) => changeTimelineComment(previous, commentTarget.location, content))
   }
+  function editBlockComment(row: TimelineCardRow): void {
+    if (scopeBlocked) return
+    setLockedId(undefined)
+    setCommentTarget(undefined)
+    const heading = timelineBlockHeading(rows, row)
+    if (heading) {
+      setEditingComment({ location: heading.location, text: heading.text })
+      return
+    }
+    const first = timelineBlockStart(rows, row)
+    setEditingComment({
+      beforeRowId: first.id,
+      agentRunId:
+        first.kind === 'activity' && first.entry.kind === 'agent' ? first.entry.run?.id : undefined
+    })
+  }
   function renderCommentEditor(location: TimelineCommentLocation): React.JSX.Element | null {
     if (
       !editingComment ||
+      !('location' in editingComment) ||
       editingComment.location.blockId !== location.blockId ||
       editingComment.location.offset !== location.offset
     )
@@ -496,65 +552,94 @@ export function TimelineEditor({
                   )
                 const entry = row.kind === 'activity' ? row.entry : undefined
                 const activity = entry?.kind === 'activity' ? entry : undefined
+                const addingComment =
+                  newComment &&
+                  (newComment.beforeRowId === row.id ||
+                    (newComment.agentRunId &&
+                      entry?.kind === 'agent' &&
+                      newComment.agentRunId === entry.run?.id))
                 return (
-                  <div
-                    className="timeline-editor__tool"
-                    key={row.id}
-                    id={
-                      row.kind === 'draft' ? `activity-draft-${row.id}` : `activity-row-${row.id}`
+                  <Fragment
+                    key={
+                      entry?.kind === 'agent' && entry.run ? `agent-run-${entry.run.id}` : row.id
                     }
-                    data-activity-tool={row.id}
-                    data-timeline-connect={connectedRows.has(row.id)}
-                    data-locked={lockedId === row.id}
-                    hidden={hidden}
                   >
-                    <TimelineMarker
-                      timestamp={
-                        entry?.kind === 'agent'
-                          ? (entry.turn?.committed_at ?? entry.run?.startedAt)
-                          : (entry?.activity?.recorded_at ?? entry?.run?.startedAt)
+                    {addingComment && !scopeBlocked && (
+                      <TimelineCommentEditor
+                        text=""
+                        onSave={(text) => {
+                          const heading = timelineBlockHeading(rows, row)
+                          setBlocks((previous) =>
+                            heading
+                              ? changeTimelineComment(previous, heading.location, text)
+                              : addTimelineBlockComment(previous, rows, row, text)
+                          )
+                          setEditingComment(undefined)
+                        }}
+                        onCancel={() => setEditingComment(undefined)}
+                      />
+                    )}
+                    <div
+                      className="timeline-editor__tool"
+                      id={
+                        row.kind === 'draft' ? `activity-draft-${row.id}` : `activity-row-${row.id}`
                       }
-                    />
-                    <TimelineExpansionContext.Provider value={!row.hidden ? expansion : undefined}>
-                      {row.kind === 'draft' ? (
-                        <ActivityDraftCard
-                          hideRemove={deletionLocked}
-                          id={row.id}
-                          initial={row.block.input}
-                          connected={connected}
-                          busy={busy}
-                          runBlocked={row.id !== nextActivityId}
-                          onRun={runCard}
-                          onRemove={() =>
-                            setBlocks((previous) => removeTimelineTool(previous, row.id))
-                          }
-                          locked={lockedId === row.id}
-                          onToggleLock={() => toggleLock(row.id)}
-                        />
-                      ) : row.entry.kind === 'agent' ? (
-                        <AgentTurnCard
-                          conversationId={conversation.conversation_id}
-                          turn={row.entry.turn}
-                          run={row.entry.run}
-                          connected={connected}
-                        />
-                      ) : (
-                        <ActivityHistoryCard
-                          readOnly={scopeBlocked || deletionLocked}
-                          activity={row.entry.activity}
-                          run={row.entry.run}
-                          connected={connected}
-                          busy={busy}
-                          retryBlocked={row.id !== nextActivityId}
-                          onRetry={(input) => runCard(row.id, input)}
-                          onInsert={insert}
-                          onRemove={() => remove(activity?.activity, activity?.run)}
-                          locked={lockedId === row.id}
-                          onToggleLock={() => toggleLock(row.id)}
-                        />
-                      )}
-                    </TimelineExpansionContext.Provider>
-                  </div>
+                      data-activity-tool={row.id}
+                      data-timeline-connect={connectedRows.has(row.id)}
+                      data-locked={lockedId === row.id}
+                      hidden={hidden}
+                    >
+                      <TimelineMarker
+                        onEdit={scopeBlocked ? undefined : () => editBlockComment(row)}
+                        timestamp={
+                          entry?.kind === 'agent'
+                            ? (entry.turn?.committed_at ?? entry.run?.startedAt)
+                            : (entry?.activity?.recorded_at ?? entry?.run?.startedAt)
+                        }
+                      />
+                      <TimelineExpansionContext.Provider
+                        value={!row.hidden ? expansion : undefined}
+                      >
+                        {row.kind === 'draft' ? (
+                          <ActivityDraftCard
+                            hideRemove={deletionLocked}
+                            id={row.id}
+                            initial={row.block.input}
+                            connected={connected}
+                            busy={busy}
+                            runBlocked={row.id !== nextActivityId}
+                            onRun={runCard}
+                            onRemove={() =>
+                              setBlocks((previous) => removeTimelineTool(previous, row.id))
+                            }
+                            locked={lockedId === row.id}
+                            onToggleLock={() => toggleLock(row.id)}
+                          />
+                        ) : row.entry.kind === 'agent' ? (
+                          <AgentTurnCard
+                            conversationId={conversation.conversation_id}
+                            turn={row.entry.turn}
+                            run={row.entry.run}
+                            connected={connected}
+                          />
+                        ) : (
+                          <ActivityHistoryCard
+                            readOnly={scopeBlocked || deletionLocked}
+                            activity={row.entry.activity}
+                            run={row.entry.run}
+                            connected={connected}
+                            busy={busy}
+                            retryBlocked={row.id !== nextActivityId}
+                            onRetry={(input) => runCard(row.id, input)}
+                            onInsert={insert}
+                            onRemove={() => remove(activity?.activity, activity?.run)}
+                            locked={lockedId === row.id}
+                            onToggleLock={() => toggleLock(row.id)}
+                          />
+                        )}
+                      </TimelineExpansionContext.Provider>
+                    </div>
+                  </Fragment>
                 )
               })}
             </div>

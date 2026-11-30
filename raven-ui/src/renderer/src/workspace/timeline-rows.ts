@@ -10,8 +10,14 @@ import type { TimelineEntry } from './timeline-entries'
 import type { TimelineCommentLocation } from './timeline-comments'
 
 type RowBase = { id: string; hidden: boolean; groupId?: string }
+export type TimelineCardRow = RowBase & { noteBlockId?: string } & (
+    | { kind: 'activity'; entry: TimelineEntry }
+    | { kind: 'draft'; block: Extract<TimelineEditorBlock, { type: 'tool' }> }
+  )
+
 export type TimelineRow = RowBase &
   (
+    | TimelineCardRow
     | {
         kind: 'comment'
         text: string
@@ -26,8 +32,6 @@ export type TimelineRow = RowBase &
         inputGuide?: boolean
         text?: string
       }
-    | { kind: 'activity'; entry: TimelineEntry }
-    | { kind: 'draft'; block: Extract<TimelineEditorBlock, { type: 'tool' }> }
     | {
         kind: 'editor'
         block: Extract<TimelineEditorBlock, { type: 'text' }>
@@ -57,8 +61,8 @@ export function timelineRows(
     new Set(
       cards.flatMap((entry) =>
         entry.kind === 'activity'
-          ? [entry.run?.cardId, entry.activity?.activity_id].filter((id): id is string =>
-              Boolean(id)
+          ? [entry.run?.cardId, entry.activity?.activity_id ?? entry.run?.activityId].filter(
+              (id): id is string => Boolean(id)
             )
           : [entry.id, ...(entry.run ? [`agent-${entry.run.id}`] : [])]
       )
@@ -106,13 +110,21 @@ export function timelineRows(
   for (const entry of cards) {
     const before =
       entry.kind === 'activity'
-        ? (anchors.get(entry.run?.cardId ?? '') ?? anchors.get(entry.activity?.activity_id ?? ''))
+        ? (anchors.get(entry.run?.cardId ?? '') ??
+          anchors.get(entry.activity?.activity_id ?? entry.run?.activityId ?? ''))
         : (anchors.get(entry.id) ?? anchors.get(`agent-${entry.run?.id}`))
     if (before) {
       anchored.add(before.id)
       annotations(before, !visibleIds.has(entry.id))
     }
-    rows.push({ id: entry.id, kind: 'activity', entry, hidden: !visibleIds.has(entry.id), groupId })
+    rows.push({
+      id: entry.id,
+      kind: 'activity',
+      entry,
+      hidden: !visibleIds.has(entry.id),
+      groupId,
+      noteBlockId: before?.id
+    })
     afterBlock = true
   }
   blocks.forEach((block, index) => {
@@ -175,12 +187,14 @@ export function timelineRows(
         })
       } else annotations(block, false)
     } else if (block.type === 'tool' && !byCard.has(block.id)) {
+      const before = blocks[index - 1]
       rows.push({
         id: block.id,
         kind: 'draft',
         block,
         hidden: !visibleDraftIds.has(block.id),
-        groupId
+        groupId,
+        noteBlockId: before?.type === 'text' ? before.id : undefined
       })
       afterBlock = true
     }
@@ -194,6 +208,10 @@ export function timelineRows(
     for (const row of rows) if (row.kind === 'comment') row.hidden = !matchingGroups.has(row.id)
   }
   return rows
+}
+
+export function isTimelineCardRow(row: TimelineRow | undefined): row is TimelineCardRow {
+  return row?.kind === 'activity' || row?.kind === 'draft'
 }
 
 export function timelineRowHidden(row: TimelineRow, isExpanded: (id: string) => boolean): boolean {
@@ -214,11 +232,7 @@ export function timelineConnections(
   for (let index = 0; index < visible.length - 1; index++) {
     const current = visible[index]
     const next = visible[index + 1]
-    if (
-      (current.kind === 'activity' || current.kind === 'draft') &&
-      (next.kind === 'activity' || next.kind === 'draft')
-    )
-      connected.add(current.id)
+    if (isTimelineCardRow(current) && isTimelineCardRow(next)) connected.add(current.id)
   }
   return connected
 }

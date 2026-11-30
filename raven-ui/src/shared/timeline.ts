@@ -56,19 +56,16 @@ export function validTimelineLayout(value: unknown): value is TimelineLayout {
   )
 }
 
-/** Only comment lines may contain spaces; commands and empty lines cannot be indented. */
+/** Keep spaces inside each line and strip indentation and tabs. */
 export function sanitizeTimelineText(text: string): string {
   return text
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((line) => {
-      const content = line.replace(/^\s+/u, '')
-      return content.startsWith('#') ? content.replace(/[^\S ]/gu, '') : line.replace(/\s/gu, '')
-    })
+    .map((line) => line.trimStart().replace(/[^\S ]/gu, ''))
     .join('\n')
 }
 
-/** Keep comments and line breaks, without saving unfinished slash commands. */
+/** Keep comments and line breaks, without saving unfinished commands. */
 export function timelineAnnotations(text: string): string {
   return sanitizeTimelineText(text)
     .split('\n')

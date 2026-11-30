@@ -10,8 +10,8 @@ export function CommandPalette({
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
-  const search = query.trim().toLowerCase().replace(/^\//, '')
-  const matches = [...commands.keys()].filter((name) => name.slice(1).includes(search))
+  const search = query.trim().toLowerCase().replace(/ +/g, ' ')
+  const matches = [...commands.keys()].filter((name) => name.toLowerCase().includes(search))
   const expanded = focused && matches.length > 0
   const activeCommand = matches[activeIndex]
 
@@ -54,7 +54,7 @@ export function CommandPalette({
           aria-expanded={expanded}
           aria-controls={expanded ? listId : undefined}
           aria-activedescendant={expanded && activeCommand ? `${listId}-${activeIndex}` : undefined}
-          placeholder="Type a command, e.g. /models"
+          placeholder="Type a command, e.g. models"
           autoComplete="off"
           spellCheck={false}
           value={query}

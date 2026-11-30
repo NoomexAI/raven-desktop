@@ -292,11 +292,11 @@ function App(): React.JSX.Element {
           <CommandPalette
             commands={
               new Map([
-                ['/qaccess', () => void window.api.openQuickAccess()],
-                ['/general', () => void window.api.openQuickAccess('general')],
-                ['/models', () => void window.api.openQuickAccess('models')],
-                ['/ingest', () => void window.api.openQuickAccess('ingestion')],
-                ['/themes', () => void window.api.openQuickAccess('themes')]
+                ['Quick access', () => void window.api.openQuickAccess()],
+                ['General', () => void window.api.openQuickAccess('general')],
+                ['Models', () => void window.api.openQuickAccess('models')],
+                ['Ingest', () => void window.api.openQuickAccess('ingestion')],
+                ['Themes', () => void window.api.openQuickAccess('themes')]
               ])
             }
           />

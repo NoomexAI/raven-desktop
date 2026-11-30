@@ -59,6 +59,7 @@ export function TimelineCommentEditor({
     if (!field) return
     field.focus({ preventScroll: true })
     field.setSelectionRange(field.value.length, field.value.length)
+    field.scrollIntoView({ block: 'nearest' })
   }, [])
   useLayoutEffect(() => {
     const field = input.current

@@ -62,9 +62,7 @@ export function TimelineCommandMenu({
   ).filter(
     ([kind, tool]) =>
       (kind !== 'comment' || (commentAllowed && !commentScoped && Boolean(onComment))) &&
-      `${kind} ${tool.command} ${tool.label} ${tool.description}`
-        .toLocaleLowerCase()
-        .includes(command?.query.toLocaleLowerCase() ?? '')
+      tool.label.toLowerCase().includes(command?.query ?? '')
   )
   const index = Math.min(active, Math.max(0, tools.length - 1))
   const requestedCaret = caretRequest
@@ -208,6 +206,12 @@ export function TimelineCommandMenu({
         onBlur={() => setCommand(undefined)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
+          if (isComment && event.key === 'Enter') {
+            event.preventDefault()
+            const text = value + '\n'
+            onChange?.(text, text.length)
+            return
+          }
           if (event.key === '#' && !isComment && event.currentTarget.selectionStart === 0) {
             event.preventDefault()
             return
@@ -220,11 +224,6 @@ export function TimelineCommandMenu({
           ) {
             event.preventDefault()
             onChange?.('', 0)
-            return
-          }
-          if (event.key === ' ' || event.key === 'Tab') {
-            // Tab retains its normal focus-navigation behavior without inserting indentation.
-            if (event.key === ' ' && !isComment) event.preventDefault()
             return
           }
           const field = event.currentTarget
@@ -289,7 +288,7 @@ export function TimelineCommandMenu({
               onClick={() => insert(kind)}
               onMouseEnter={() => setActive(position)}
             >
-              <span>/{tool.command}</span>
+              <span>{tool.label}</span>
               <small>{tool.description}</small>
             </button>
           ))}

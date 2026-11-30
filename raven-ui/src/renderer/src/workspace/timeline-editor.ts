@@ -4,7 +4,6 @@ export type TimelineEditorCommandKind = ActivityKind | 'comment'
 export const timelineEditorCommands = {
   ...activityTools,
   comment: {
-    command: 'comment',
     label: 'Comment',
     description: 'Add a comment to group the following activities.'
   }
@@ -75,11 +74,9 @@ export function timelineTextAnchors(
 }
 
 export function timelineCommandAt(text: string, caret: number): TimelineCommand | undefined {
-  const start = caret > 0 ? text.lastIndexOf('\n', caret - 1) + 1 : 0
-  const next = text.indexOf('\n', caret)
-  const end = next < 0 ? text.length : next
-  const match = /^\s*\/([a-z_]*)\s*$/i.exec(text.slice(start, end))
-  return match ? { query: match[1], start, end } : undefined
+  const { start, end } = timelineEditorLine(text, caret)
+  const query = text.slice(start, end).trim().toLowerCase().replace(/ +/g, ' ')
+  return /^[a-z]+(?: [a-z]+)*$/.test(query) ? { query, start, end } : undefined
 }
 
 export function insertTimelineTool(
