@@ -3,6 +3,7 @@ import type { Conversation } from '../../../shared/backend'
 import type { TimelineSearch } from '../workspace/timeline-search'
 import { TimelineScopeView } from './TimelineScopeView'
 import { FieldFilterMenu } from './SearchFieldFilter'
+import { isEditMenuTarget } from './edit-menu-target'
 
 const options = [
   { value: 'all', label: 'All' },
@@ -71,6 +72,7 @@ export function TimelineHeader({
       const target = event.target
       if (
         target instanceof Node &&
+        !isEditMenuTarget(target) &&
         !searchField.current?.contains(target) &&
         !trigger.current?.contains(target)
       ) {

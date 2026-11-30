@@ -42,7 +42,7 @@ export function FileSections({
             )}
           </header>
           {view === 'content' ? (
-            <div className="file-sections__text">
+            <div className="file-sections__text" data-select-all-scope>
               <NavigationMatch
                 text={section.raw_content || 'This section has no stored text.'}
                 field="content"
@@ -50,7 +50,7 @@ export function FileSections({
               />
             </div>
           ) : (
-            <dl>
+            <dl data-select-all-scope>
               <dt>Summary</dt>
               <dd>
                 <NavigationMatch

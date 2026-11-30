@@ -5,7 +5,9 @@ import { useBackendStatus } from './backend/useBackendStatus'
 import { useIngestionQueue } from './backend/useIngestionQueue'
 import { useModels } from './backend/useModels'
 import { CommandPalette } from './components/CommandPalette'
-import { FileMenu } from './components/FileMenu'
+import { TitleBarMenu } from './components/TitleBarMenu'
+import { EditMenu } from './components/EditMenu'
+import { ViewMenu } from './components/ViewMenu'
 import { ThemeToggleButton } from './components/ThemeToggleButton'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
@@ -42,7 +44,6 @@ import { usePack } from './pack/usePack'
 import { PackPage } from './pack/PackPage'
 import { PackImportDialog } from './pack/PackImportDialog'
 
-const menuLabels = ['Edit', 'View', 'Help']
 const navigationItems = [
   'Conversations',
   'Tools',
@@ -193,6 +194,7 @@ function App(): React.JSX.Element {
   const usesTrafficLights = navigator.platform.startsWith('Mac')
   const [leftPanelOpen, setLeftPanelOpen] = useState(true)
   const [rightPanelOpen, setRightPanelOpen] = useState(true)
+  const [statusHistoryOpen, setStatusHistoryOpen] = useState(false)
   const [windowWidth, setWindowWidth] = useState(() => window.innerWidth)
   const [leftPanelOverride, setLeftPanelWidth] = useState<number>()
   const [rightPanelOverride, setRightPanelWidth] = useState<number>()
@@ -204,6 +206,7 @@ function App(): React.JSX.Element {
   const [creation, setCreation] = useState<InvestigationCreation>()
   const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
   useEffect(() => window.api.onPackChanged(() => dispatchWorkspace({ type: 'clear' })), [])
+  useEffect(() => window.api.onToggleStatusHistory(() => setStatusHistoryOpen((open) => !open)), [])
   const workspaceError = useWorkspacePreferences(
     workspace,
     dispatchWorkspace,
@@ -295,6 +298,18 @@ function App(): React.JSX.Element {
     void window.api.openQuickAccess('ingestion')
   }
 
+  function openQuickAccess(): void {
+    void window.api.openQuickAccess()
+  }
+
+  function toggleLeftPanel(): void {
+    setLeftPanelOpen((open) => !open)
+  }
+
+  function toggleRightPanel(): void {
+    setRightPanelOpen((open) => !open)
+  }
+
   function closeTab(id = workspace.activeId): void {
     if (id) dispatchWorkspace({ type: 'close', id })
   }
@@ -313,7 +328,8 @@ function App(): React.JSX.Element {
           <div className="title-bar__start">
             <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
             <div className="title-bar__menu" role="group" aria-label="Application menu">
-              <FileMenu
+              <TitleBarMenu
+                label="File"
                 groups={[
                   [
                     {
@@ -337,17 +353,41 @@ function App(): React.JSX.Element {
                   ]
                 ]}
               />
-              {menuLabels.map((label) => (
-                <button key={label} type="button">
-                  {label}
-                </button>
-              ))}
+              <EditMenu
+                openSettings={() => {
+                  setSettingsSection('General')
+                  setActiveView('Settings')
+                }}
+              />
+              <ViewMenu
+                openQuickAccess={openQuickAccess}
+                panels={[
+                  {
+                    label: 'Left Panel',
+                    checked: !isFullPage && leftPanelOpen,
+                    disabled: isFullPage,
+                    run: toggleLeftPanel
+                  },
+                  {
+                    label: 'Agent Panel',
+                    checked: !isFullPage && rightPanelOpen,
+                    disabled: isFullPage,
+                    run: toggleRightPanel
+                  },
+                  {
+                    label: 'Status History',
+                    checked: statusHistoryOpen,
+                    run: () => setStatusHistoryOpen((open) => !open)
+                  }
+                ]}
+              />
+              <button type="button">Help</button>
             </div>
           </div>
           <CommandPalette
             commands={
               new Map([
-                ['Quick access', () => void window.api.openQuickAccess()],
+                ['Quick access', openQuickAccess],
                 ['General', () => void window.api.openQuickAccess('general')],
                 ['Models', () => void window.api.openQuickAccess('models')],
                 ['Ingest', openIngestion],
@@ -366,7 +406,7 @@ function App(): React.JSX.Element {
                   aria-controls="left-panel"
                   aria-expanded={leftPanelOpen}
                   data-tooltip={leftPanelOpen ? 'Hide left panel' : 'Show left panel'}
-                  onClick={() => setLeftPanelOpen((open) => !open)}
+                  onClick={toggleLeftPanel}
                 >
                   <PanelIcon side="left" />
                 </button>
@@ -377,7 +417,7 @@ function App(): React.JSX.Element {
                   aria-controls="right-panel"
                   aria-expanded={rightPanelOpen}
                   data-tooltip={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
-                  onClick={() => setRightPanelOpen((open) => !open)}
+                  onClick={toggleRightPanel}
                 >
                   <PanelIcon side="right" />
                 </button>
@@ -757,6 +797,8 @@ function App(): React.JSX.Element {
         <ActiveProfile onClick={() => setActiveView('Profiles')} />
         <StatusHistory
           sidebarWidth={navigationRailWidth + leftPanelInitialWidth + panelDividerWidth}
+          open={statusHistoryOpen}
+          onOpenChange={setStatusHistoryOpen}
         />
       </footer>
       {creatingResource && (

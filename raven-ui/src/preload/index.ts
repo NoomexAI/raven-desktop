@@ -11,6 +11,7 @@ import { profileChannels, type ProfileSnapshot } from '../shared/profiles'
 import { generalChannels } from '../shared/general'
 import type { TimelineRecencyUpdate } from '../shared/timeline'
 import { packChannels } from '../shared/pack'
+import { windowViewChannels } from '../shared/window-view'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -128,6 +129,12 @@ const api: BackendApi = {
   openQuickAccess: (section, knowledge) =>
     invoke(backendChannels.openQuickAccess, section, knowledge),
   closeWindow: () => ipcRenderer.invoke(backendChannels.closeWindow),
+  changeWindowView: (action) => ipcRenderer.invoke(windowViewChannels.change, action),
+  getWindowFullScreen: () => ipcRenderer.invoke(windowViewChannels.fullScreen),
+  onWindowFullScreenChanged: (listener) =>
+    subscribe(windowViewChannels.fullScreenChanged, listener),
+  readClipboardText: () => ipcRenderer.invoke(backendChannels.clipboardText),
+  writeClipboardText: (text) => ipcRenderer.invoke(backendChannels.clipboardText, text),
   closeQuickAccess: () => invoke(backendChannels.closeQuickAccess),
   getQuickAccessRoute: () => invoke(backendChannels.quickAccessRoute),
   onQuickAccessRoute: (listener) => subscribe(backendChannels.quickAccessRouteChanged, listener),

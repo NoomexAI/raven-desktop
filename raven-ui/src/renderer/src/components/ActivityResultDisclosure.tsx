@@ -84,7 +84,9 @@ export function ActivityResultDisclosure({
               actions={detailActions}
               subtitle={detailSubtitle}
             />
-            <div className="activity-result-tree__box">{children}</div>
+            <div className="activity-result-tree__box" data-select-all-scope>
+              {children}
+            </div>
           </div>
         )}
       </details>

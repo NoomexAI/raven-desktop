@@ -3,6 +3,7 @@ import { errorMessage } from '../backend/errorMessage'
 import { SearchFieldFilter, type SearchFieldFilterValue } from './SearchFieldFilter'
 import type { InvestigationCreation } from './InvestigationCreationDialog'
 import { useConversationAccess } from '../backend/useConversationAccess'
+import { isEditMenuTarget } from './edit-menu-target'
 
 type SearchField = Exclude<SearchFieldFilterValue, 'all' | 'readOnly'>
 export type ResourceSearchTerms = Record<SearchField, readonly string[]>
@@ -106,6 +107,7 @@ export function ResourcePanel<T>({
       const target = event.target
       if (
         target instanceof Node &&
+        !isEditMenuTarget(target) &&
         !searchRef.current?.contains(target) &&
         !searchButtonRef.current?.contains(target)
       ) {

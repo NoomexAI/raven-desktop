@@ -1,16 +1,28 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 
-type FileCommand = {
+export type MenuCommand = {
   label: string
   run: () => void
   disabled?: boolean
+  checked?: boolean
 }
 
-export function FileMenu({ groups }: { groups: FileCommand[][] }): React.JSX.Element {
+export function TitleBarMenu({
+  label,
+  groups,
+  prepare
+}: {
+  label: string
+  groups: MenuCommand[][]
+  prepare?: (focused: EventTarget | null) => void
+}): React.JSX.Element {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
+  const previousFocus = useRef<EventTarget | null>(null)
+  const focusItems = useRef(true)
   const [open, setOpen] = useState(false)
+  const hasChecks = groups.some((group) => group.some((item) => item.checked !== undefined))
 
   function navigate(event: KeyboardEvent<HTMLDivElement>): void {
     const menu = event.currentTarget
@@ -36,27 +48,45 @@ export function FileMenu({ groups }: { groups: FileCommand[][] }): React.JSX.Ele
       <button
         ref={trigger}
         type="button"
+        data-title-menu={label}
         popoverTarget={id}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={id}
+        onFocus={(event) => {
+          previousFocus.current = event.relatedTarget
+        }}
+        onPointerDown={(event) => {
+          if (prepare && event.button === 0) event.preventDefault()
+        }}
+        onClick={(event) => {
+          focusItems.current = !prepare || event.detail === 0
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown') return
           event.preventDefault()
+          focusItems.current = true
+          if (popup.current?.matches(':popover-open')) {
+            popup.current.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+            return
+          }
           popup.current?.showPopover()
         }}
       >
-        File
+        {label}
       </button>
       <div
         ref={popup}
         id={id}
         popover="auto"
-        className="resource-popup title-bar__file-menu"
+        className="resource-popup title-bar__menu-popup"
+        data-title-menu={label}
         role="menu"
-        aria-label="File"
+        aria-label={label}
         onBeforeToggle={(event) => {
           if (event.newState !== 'open' || !trigger.current) return
+          const focused = document.activeElement
+          prepare?.(focused === trigger.current ? previousFocus.current : focused)
           const { left, bottom } = trigger.current.getBoundingClientRect()
           event.currentTarget.style.left = `${left}px`
           event.currentTarget.style.top = `${bottom + 4}px`
@@ -64,7 +94,7 @@ export function FileMenu({ groups }: { groups: FileCommand[][] }): React.JSX.Ele
         onToggle={(event) => {
           const shown = event.newState === 'open'
           setOpen(shown)
-          if (shown)
+          if (shown && focusItems.current)
             event.currentTarget.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
         }}
         onKeyDown={navigate}
@@ -72,19 +102,38 @@ export function FileMenu({ groups }: { groups: FileCommand[][] }): React.JSX.Ele
         {groups.map((group, index) => (
           <div key={group[0].label} role="group">
             {index > 0 && <div className="title-bar__menu-divider" role="separator" />}
-            {group.map(({ label, run, disabled }) => (
+            {group.map(({ label, run, disabled, checked }) => (
               <button
                 type="button"
                 key={label}
-                role="menuitem"
+                role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={checked}
                 tabIndex={-1}
                 disabled={disabled}
+                onPointerDown={(event) => {
+                  if (prepare && event.button === 0) event.preventDefault()
+                }}
                 onClick={() => {
                   popup.current?.hidePopover()
-                  trigger.current?.focus()
+                  if (!prepare) trigger.current?.focus()
                   run()
                 }}
               >
+                {hasChecks && (
+                  <span className="title-bar__menu-check" aria-hidden="true">
+                    {checked && (
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                        <path
+                          d="m2.5 6 2.2 2.2 4.8-4.8"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </span>
+                )}
                 {label}
               </button>
             ))}

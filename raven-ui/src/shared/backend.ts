@@ -6,6 +6,7 @@ import type { ActivitiesApi } from './activities'
 import type { AgentApi } from './agent'
 import type { ConversationAccessApi } from './conversation-access'
 import type { ProfilesApi } from './profiles'
+import type { WindowViewApi } from './window-view'
 
 export const backendChannels = {
   runtimeSettings: 'backend:runtime-settings',
@@ -35,6 +36,7 @@ export const backendChannels = {
   configureModels: 'backend:configure-models',
   openQuickAccess: 'desktop:open-quick-access',
   closeWindow: 'desktop:close-window',
+  clipboardText: 'desktop:clipboard-text',
   closeQuickAccess: 'desktop:close-quick-access',
   quickAccessRoute: 'desktop:quick-access-route',
   quickAccessRouteChanged: 'desktop:quick-access-route-changed',
@@ -189,7 +191,8 @@ export interface BackendApi
     ConversationAccessApi,
     ProfilesApi,
     GeneralApi,
-    PackApi {
+    PackApi,
+    WindowViewApi {
   getRuntimeSettings(): Promise<RuntimeSettings>
   updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
   resetRuntimeSettings(revision: number): Promise<RuntimeSettings>
@@ -220,6 +223,8 @@ export interface BackendApi
   configureModels(pair: ModelPair): Promise<void>
   openQuickAccess(section?: QuickAccessSection, knowledge?: string): Promise<void>
   closeWindow(): Promise<void>
+  readClipboardText(): Promise<string>
+  writeClipboardText(text: string): Promise<void>
   closeQuickAccess(): Promise<void>
   getQuickAccessRoute(): Promise<QuickAccessRoute>
   onQuickAccessRoute(listener: (route: QuickAccessRoute) => void): () => void

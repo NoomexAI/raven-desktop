@@ -81,7 +81,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const contentField = useContext(SearchHighlightContentContext)
   const terms = field === 'all' || field === contentField ? inheritedTerms : []
   return (
-    <div className="chat-markdown">
+    <div className="chat-markdown" data-select-all-scope>
       <Markdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[highlightMarkdown, { terms }]]}

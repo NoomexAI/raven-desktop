@@ -37,7 +37,7 @@ export function ResultPanel({
     </>
   )
   const content = (
-    <div className="result-panel__body">
+    <div className="result-panel__body" data-select-all-scope>
       {viewer && (
         <div className="activity-result-tree__box-actions">
           <OpenInViewerButton document={viewer} />

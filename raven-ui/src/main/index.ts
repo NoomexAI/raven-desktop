@@ -1,4 +1,15 @@
-import { app, shell, BrowserWindow, dialog, ipcMain, Menu, MenuItem, nativeTheme } from 'electron'
+import {
+  app,
+  clipboard,
+  shell,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  MenuItem,
+  nativeTheme,
+  type IpcMainInvokeEvent
+} from 'electron'
 import { dirname, join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -18,6 +29,7 @@ import { createAppearancePreferences } from './appearance'
 import { createProfiles } from './profiles'
 import { createGeneralStore, registerGeneralIpc } from './general'
 import { createTimelineWindowFlusher } from './timelines/window-flush'
+import { configureWindowView, registerWindowView } from './window-view'
 
 let generalStore: ReturnType<typeof createGeneralStore> | undefined
 let timelineWindows: ReturnType<typeof createTimelineWindowFlusher> | undefined
@@ -86,6 +98,19 @@ let quickAccessRoute: QuickAccessRoute = { section: defaultQuickAccessSection, r
 
 function getMainWindow(): BrowserWindow | undefined {
   return BrowserWindow.getAllWindows().find((window) => window !== quickAccessWindow)
+}
+
+function requireMainWindow(event: IpcMainInvokeEvent): BrowserWindow {
+  const window = getMainWindow()
+  if (
+    !window ||
+    event.sender !== window.webContents ||
+    event.senderFrame !== event.sender.mainFrame ||
+    event.senderFrame.url !== rendererUrl
+  ) {
+    throw new Error('This page cannot control the RAVEN window.')
+  }
+  return window
 }
 
 function closeQuickAccess(): void {
@@ -202,6 +227,7 @@ function createWindow(): void {
     }
   })
 
+  configureWindowView(mainWindow)
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
@@ -271,17 +297,15 @@ app.whenReady().then(() => {
     join(storageRoot, '.raven', 'timelines')
   )
   timelineWindows = createTimelineWindowFlusher()
+  registerWindowView(requireMainWindow)
   ipcMain.handle(backendChannels.closeWindow, (event) => {
-    const window = getMainWindow()
-    if (
-      !window ||
-      event.sender !== window.webContents ||
-      event.senderFrame !== event.sender.mainFrame ||
-      event.senderFrame.url !== rendererUrl
-    ) {
-      throw new Error('This page cannot close the RAVEN window.')
-    }
-    window.close()
+    requireMainWindow(event).close()
+  })
+  ipcMain.handle(backendChannels.clipboardText, (event, text?: unknown) => {
+    requireMainWindow(event)
+    if (text === undefined) return clipboard.readText()
+    if (typeof text !== 'string') throw new Error('Expected clipboard text.')
+    return clipboard.writeText(text)
   })
   registerGeneralIpc(generalStore, rendererUrl, profiles.activeId, {
     home: ravenHome,

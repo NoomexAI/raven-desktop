@@ -148,15 +148,23 @@
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
-.title-bar__file-menu {
+.title-bar__menu-popup {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
 
-.title-bar__file-menu button:disabled {
+.title-bar__menu-popup button:disabled {
   opacity: 0.45;
   background: transparent;
   cursor: default;
+}
+
+.title-bar__menu-popup .title-bar__menu-check {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 8px;
+  vertical-align: -1px;
 }
 
 .title-bar__menu-divider {

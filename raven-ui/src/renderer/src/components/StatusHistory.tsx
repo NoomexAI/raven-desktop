@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { StatusHistoryEntry } from '../../../shared/backend'
 import { errorMessage } from '../backend/errorMessage'
 import { OperationEventList } from './OperationEventList'
@@ -30,8 +30,16 @@ const minimumHistoryHeight = 140
 const sectionResizeStep = 16
 const maximumHeight = (): number => Math.floor(window.innerHeight * 0.7)
 
-export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+export function StatusHistory({
+  sidebarWidth,
+  open,
+  onOpenChange
+}: {
+  sidebarWidth: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}): React.JSX.Element {
+  const [previousOpen, setPreviousOpen] = useState(open)
   const [entries, setEntries] = useState(() => new Map<string, StatusHistoryEntry>())
   const [selectedId, setSelectedId] = useState<string>()
   const [loadError, setLoadError] = useState('')
@@ -80,11 +88,10 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt))
   const selected = entries.get(selectedId ?? '') ?? newestFirst[0]
   const selectedEntryId = selected ? String(selected.id) : undefined
-  const toggle = useCallback(() => {
-    if (!open && selectedEntryId) setSelectedId(selectedEntryId)
-    setOpen((isOpen) => !isOpen)
-  }, [open, selectedEntryId])
-  useEffect(() => window.api.onToggleStatusHistory(toggle), [toggle])
+  if (open !== previousOpen) {
+    setPreviousOpen(open)
+    if (open && selectedEntryId) setSelectedId(selectedEntryId)
+  }
   const describe =
     selected?.kind === 'models'
       ? describeModelEvent
@@ -103,7 +110,7 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation()
-          setOpen(false)
+          onOpenChange(false)
           trigger.current?.focus()
         }
       }}
@@ -114,7 +121,7 @@ export function StatusHistory({ sidebarWidth }: { sidebarWidth: number }): React
         type="button"
         aria-expanded={open}
         aria-controls="status-history-panel"
-        onClick={toggle}
+        onClick={() => onOpenChange(!open)}
       >
         Status history
       </button>

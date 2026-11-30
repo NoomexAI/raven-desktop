@@ -26,7 +26,7 @@ export function ViewerPage({
           {document.title}
         </h2>
       </header>
-      <div className="viewer-page__content">
+      <div className="viewer-page__content" data-select-all-scope>
         {document.kind === 'agent-chain' ? (
           <AgentTurnChain
             conversationId={document.conversationId}
