@@ -1,0 +1,1 @@
+These notices include the `noomexai-raven` backend’s MIT license, its upstream dependency notices, and the licenses for Electron and Raven’s desktop dependencies. The Electron distribution also provides its Chromium notices in `LICENSES.chromium.html`. See [License](./license.md) for Raven Desktop’s license.

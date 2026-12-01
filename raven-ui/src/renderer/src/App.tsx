@@ -8,6 +8,7 @@ import { CommandPalette } from './components/CommandPalette'
 import { TitleBarMenu } from './components/TitleBarMenu'
 import { EditMenu } from './components/EditMenu'
 import { ViewMenu } from './components/ViewMenu'
+import { HelpPage } from './help/HelpPage'
 import { ThemeToggleButton } from './components/ThemeToggleButton'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
@@ -496,9 +497,7 @@ function App(): React.JSX.Element {
             configuration={models}
           />
         ) : activeView === 'Help' ? (
-          <main className="workspace full-page" aria-labelledby="full-page-title">
-            <h1 id="full-page-title">{activeView}</h1>
-          </main>
+          <HelpPage sidebarWidth={leftPanelInitialWidth} />
         ) : null}
         <>
           <aside

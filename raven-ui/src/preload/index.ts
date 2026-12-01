@@ -129,6 +129,7 @@ const api: BackendApi = {
   openQuickAccess: (section, knowledge) =>
     invoke(backendChannels.openQuickAccess, section, knowledge),
   closeWindow: () => ipcRenderer.invoke(backendChannels.closeWindow),
+  getLegalText: (document) => ipcRenderer.invoke(backendChannels.legalText, document),
   changeWindowView: (action) => ipcRenderer.invoke(windowViewChannels.change, action),
   getWindowFullScreen: () => ipcRenderer.invoke(windowViewChannels.fullScreen),
   onWindowFullScreenChanged: (listener) =>

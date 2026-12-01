@@ -1,0 +1,121 @@
+.workspace.help-page {
+  display: grid;
+  overflow: hidden;
+}
+
+.help-page__nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.help-page__nav button {
+  flex: none;
+}
+
+.help-page__legal-topics {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.help-page__content {
+  min-width: 0;
+  overflow: auto;
+  padding: 28px clamp(20px, 4vw, 52px) 48px;
+}
+
+:is(.help-page__nav, .help-page__content)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:is(.help-page__nav, .help-page__content)::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+
+:is(.help-page__nav, .help-page__content)::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+
+.help-page__guide {
+  max-width: 900px;
+  margin-inline: auto;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.help-page__guide > * + * {
+  margin-block-start: 14px;
+}
+
+.help-page__guide h2 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.help-page__guide h3 {
+  margin-block-start: 26px;
+  scroll-margin-top: 20px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.help-page__guide :is(h2, h3):focus {
+  outline: none;
+}
+
+.help-page__guide strong {
+  font-weight: 600;
+}
+
+.help-page__guide :is(ol, ul) {
+  padding-inline-start: 24px;
+}
+
+.help-page__guide ul {
+  list-style: disc;
+}
+
+.help-page__guide li + li {
+  margin-top: 6px;
+}
+
+.help-page__guide a {
+  color: var(--color-resize-highlight);
+  text-underline-offset: 2px;
+}
+
+.help-page__guide img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.help-page__guide table {
+  border-collapse: collapse;
+}
+
+.help-page__guide :is(th, td) {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.help-page__guide th {
+  background: var(--color-panel);
+  font-weight: 600;
+}
+
+.help-page__guide pre {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-background-soft);
+  white-space: pre-wrap;
+  font-size: 12px;
+}

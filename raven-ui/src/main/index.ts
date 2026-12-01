@@ -30,6 +30,7 @@ import { createProfiles } from './profiles'
 import { createGeneralStore, registerGeneralIpc } from './general'
 import { createTimelineWindowFlusher } from './timelines/window-flush'
 import { configureWindowView, registerWindowView } from './window-view'
+import { legalTexts } from './legal-texts'
 
 let generalStore: ReturnType<typeof createGeneralStore> | undefined
 let timelineWindows: ReturnType<typeof createTimelineWindowFlusher> | undefined
@@ -300,6 +301,12 @@ app.whenReady().then(() => {
   registerWindowView(requireMainWindow)
   ipcMain.handle(backendChannels.closeWindow, (event) => {
     requireMainWindow(event).close()
+  })
+  ipcMain.handle(backendChannels.legalText, (event, document: unknown) => {
+    requireMainWindow(event)
+    if (document !== 'license' && document !== 'third-party-notices')
+      throw new Error('Unknown legal document.')
+    return legalTexts[document]
   })
   ipcMain.handle(backendChannels.clipboardText, (event, text?: unknown) => {
     requireMainWindow(event)

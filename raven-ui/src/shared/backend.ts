@@ -36,6 +36,7 @@ export const backendChannels = {
   configureModels: 'backend:configure-models',
   openQuickAccess: 'desktop:open-quick-access',
   closeWindow: 'desktop:close-window',
+  legalText: 'desktop:legal-text',
   clipboardText: 'desktop:clipboard-text',
   closeQuickAccess: 'desktop:close-quick-access',
   quickAccessRoute: 'desktop:quick-access-route',
@@ -63,6 +64,8 @@ export const backendChannels = {
   updateKnowledgeSummary: 'backend:update-knowledge-summary',
   deleteKnowledge: 'backend:delete-knowledge'
 } as const
+
+export type LegalDocument = 'license' | 'third-party-notices'
 
 export type BackendStatus =
   { state: 'starting' | 'connected' } | { state: 'unavailable'; message: string }
@@ -223,6 +226,7 @@ export interface BackendApi
   configureModels(pair: ModelPair): Promise<void>
   openQuickAccess(section?: QuickAccessSection, knowledge?: string): Promise<void>
   closeWindow(): Promise<void>
+  getLegalText(document: LegalDocument): Promise<string>
   readClipboardText(): Promise<string>
   writeClipboardText(text: string): Promise<void>
   closeQuickAccess(): Promise<void>

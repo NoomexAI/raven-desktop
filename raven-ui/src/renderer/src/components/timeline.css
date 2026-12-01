@@ -75,7 +75,8 @@
   line-height: 1.5;
 }
 .timeline-view-toolbar > button:is(:hover, [aria-pressed='true']) {
-  background: var(--color-hover);
+  color: var(--color-resize-highlight);
+  background: color-mix(in srgb, var(--color-resize-highlight) 12%, transparent);
 }
 .timeline-view-toolbar > button > svg {
   flex: none;

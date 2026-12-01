@@ -13,7 +13,6 @@
   --color-text-muted: color-mix(in srgb, var(--color-text) 50%, var(--color-background));
   --color-border-subtle: color-mix(in srgb, var(--color-border) 60%, transparent);
   --color-hover: color-mix(in srgb, var(--color-text) 5%, transparent);
-  --color-workspace-background: light-dark(#ffffff, var(--color-background));
   color-scheme: light;
   --color-background: #ffffff;
   --color-background-soft: #f7f7f7;

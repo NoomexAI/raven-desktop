@@ -1,5 +1,4 @@
 .workspace-tabs {
-  --color-background: var(--color-workspace-background);
   background: var(--color-background);
 }
 .workspace-tabs:not([hidden]) {
