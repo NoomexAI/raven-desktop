@@ -7,6 +7,7 @@ import type { AgentApi } from './agent'
 import type { ConversationAccessApi } from './conversation-access'
 import type { ProfilesApi } from './profiles'
 import type { WindowViewApi } from './window-view'
+import type { KeyboardShortcut } from './keyboard-shortcuts'
 
 export const backendChannels = {
   runtimeSettings: 'backend:runtime-settings',
@@ -214,6 +215,7 @@ export interface BackendApi
   onAppearanceChanged(listener: (value: Appearance) => void): () => void
   onFocusCommandPalette(listener: () => void): () => void
   onToggleStatusHistory(listener: () => void): () => void
+  onKeyboardShortcut(listener: (shortcut: KeyboardShortcut) => void): () => void
   getStatus(): Promise<BackendStatus>
   onStatusChange(listener: (status: BackendStatus) => void): () => void
   getStatusHistory(): Promise<StatusHistoryEntry[]>

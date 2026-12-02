@@ -1,10 +1,14 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { keyboardShortcutLabel, type KeyboardShortcut } from '../../../shared/keyboard-shortcuts'
+import { useKeyboardShortcuts } from '../workspace/useKeyboardShortcuts'
 
 export type MenuCommand = {
   label: string
   run: () => void
   disabled?: boolean
   checked?: boolean
+  shortcut?: KeyboardShortcut
+  runShortcut?: () => void
 }
 
 export function TitleBarMenu({
@@ -23,6 +27,21 @@ export function TitleBarMenu({
   const focusItems = useRef(true)
   const [open, setOpen] = useState(false)
   const hasChecks = groups.some((group) => group.some((item) => item.checked !== undefined))
+  const mac = navigator.platform.startsWith('Mac')
+
+  useKeyboardShortcuts((shortcut) => {
+    const command = groups.flat().find((item) => item.shortcut === shortcut)
+    if (!command) return
+    if (command.runShortcut) {
+      command.runShortcut()
+      popup.current?.hidePopover()
+      return
+    }
+    if (command.disabled || (shortcut !== 'closeWindow' && document.querySelector('dialog:modal')))
+      return
+    popup.current?.hidePopover()
+    command.run()
+  })
 
   function navigate(event: KeyboardEvent<HTMLDivElement>): void {
     const menu = event.currentTarget
@@ -102,12 +121,13 @@ export function TitleBarMenu({
         {groups.map((group, index) => (
           <div key={group[0].label} role="group">
             {index > 0 && <div className="title-bar__menu-divider" role="separator" />}
-            {group.map(({ label, run, disabled, checked }) => (
+            {group.map(({ label, run, disabled, checked, shortcut }) => (
               <button
                 type="button"
                 key={label}
                 role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
                 aria-checked={checked}
+                aria-keyshortcuts={shortcut && keyboardShortcutLabel(shortcut, mac, true)}
                 tabIndex={-1}
                 disabled={disabled}
                 onPointerDown={(event) => {
@@ -134,7 +154,12 @@ export function TitleBarMenu({
                     )}
                   </span>
                 )}
-                {label}
+                <span>{label}</span>
+                {shortcut && (
+                  <kbd className="title-bar__menu-shortcut" aria-hidden="true">
+                    {keyboardShortcutLabel(shortcut, mac)}
+                  </kbd>
+                )}
               </button>
             ))}
           </div>

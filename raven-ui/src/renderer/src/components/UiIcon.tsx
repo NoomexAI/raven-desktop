@@ -34,12 +34,14 @@ import { TextAlignLeft } from '@icon-monks/react/icons/TextAlignLeft'
 import { Trash } from '@icon-monks/react/icons/Trash'
 import { UserCircle } from '@icon-monks/react/icons/UserCircle'
 import { Wrench } from '@icon-monks/react/icons/Wrench'
+import { X } from '@icon-monks/react/icons/X'
 
 const icons = {
   archive: Archive,
   expand: ArrowsOutSimple,
   collapse: ArrowsInSimple,
   compact: RowsThree,
+  close: X,
   open: ArrowSquareOut,
   bookmark: Bookmark,
   thinking: Brain,

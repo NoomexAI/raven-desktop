@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { taskIsActive, type OperationEvent, type QuickAccessTask } from '../../../shared/backend'
 import { OperationEventList } from './OperationEventList'
 import './task-progress.css'
@@ -12,13 +12,15 @@ function AnimatedProgress({
   next,
   status,
   label,
-  completed
+  completed,
+  action
 }: {
   confirmed: number
   next: number
   status: string
   label: string
   completed: boolean
+  action?: ReactNode
 }): React.JSX.Element | null {
   const [displayed, setDisplayed] = useState(confirmed)
   const [hidden, setHidden] = useState(completed)
@@ -84,7 +86,7 @@ function AnimatedProgress({
 
   const percentage = Math.floor(displayed * 10) / 10
   return (
-    <>
+    <div className="task-progress__indicator">
       <div className="task-progress__label">
         <span role="status">{completed ? '' : status}</span>
         <span>{percentage}%</span>
@@ -103,7 +105,8 @@ function AnimatedProgress({
           aria-hidden="true"
         />
       </div>
-    </>
+      {action && <div className="task-progress__action">{action}</div>}
+    </div>
   )
 }
 
@@ -114,7 +117,8 @@ export function TaskProgress({
   percentage,
   nextPercentage,
   describe,
-  detail
+  detail,
+  action
 }: {
   task: QuickAccessTask
   label: string
@@ -123,6 +127,7 @@ export function TaskProgress({
   nextPercentage: number
   describe: (event: OperationEvent) => string
   detail?: (event: OperationEvent) => string
+  action?: ReactNode
 }): React.JSX.Element {
   const latest = task.events?.findLast(({ type }) => !type.startsWith('operation.task.'))
   const outcome = /^operation\.(completed|failed|cancelled)$/.exec(latest?.type ?? '')?.[1]
@@ -155,6 +160,7 @@ export function TaskProgress({
           status={status}
           label={label}
           completed={completed}
+          action={showProgress ? action : undefined}
         />
       )}
       {task.eventsUnavailable && <p role="status">RAVEN’s event stream is unavailable.</p>}

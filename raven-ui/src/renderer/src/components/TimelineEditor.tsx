@@ -54,9 +54,11 @@ import {
   timelineRows,
   timelineRowHidden,
   timelineConnections,
+  timelineWindow,
   type TimelineCardRow
 } from '../workspace/timeline-rows'
 import { useTimelineCommentGroups } from '../workspace/useTimelineCommentGroups'
+import { useHistoryWindow } from '../workspace/useHistoryWindow'
 import './timeline.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
@@ -255,7 +257,16 @@ export function TimelineEditor({
     searching,
     editorCursor
   )
-  const connectedRows = timelineConnections(rows, commentGroups.isExpanded)
+  const cardIds = cards.map((card) => card.id)
+  const { first, revealFrom } = useHistoryWindow(
+    conversation.conversation_id,
+    cardIds,
+    timeline,
+    ready && connected && !history.loading && !agentHistory.loading && !searching && !activeLock,
+    true
+  )
+  const renderedRows = first > 0 && !searching ? timelineWindow(rows, cardIds[first]) : rows
+  const connectedRows = timelineConnections(renderedRows, commentGroups.isExpanded)
   const newComment = editingComment && 'beforeRowId' in editingComment ? editingComment : undefined
   const nextActivityId = firstPendingActivity(rows)
   async function runCard(id: string, input: ActivityInput): Promise<void> {
@@ -304,6 +315,7 @@ export function TimelineEditor({
       return
     }
     const first = timelineBlockStart(rows, row)
+    revealFrom(first.id)
     setEditingComment({
       beforeRowId: first.id,
       agentRunId:
@@ -503,7 +515,7 @@ export function TimelineEditor({
                   No matching activities or agent messages.
                 </p>
               )}
-              {rows.map((row) => {
+              {renderedRows.map((row) => {
                 if (row.kind === 'comment') {
                   const commentEditor = renderCommentEditor(row.location)
                   if (commentEditor) return commentEditor
@@ -585,6 +597,7 @@ export function TimelineEditor({
                         row.kind === 'draft' ? `activity-draft-${row.id}` : `activity-row-${row.id}`
                       }
                       data-activity-tool={row.id}
+                      data-history-entry
                       data-timeline-connect={connectedRows.has(row.id)}
                       data-locked={lockedId === row.id}
                       hidden={hidden}

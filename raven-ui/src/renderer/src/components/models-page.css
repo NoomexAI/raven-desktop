@@ -160,7 +160,7 @@
   background: currentColor;
 }
 
-.models-page :is(button:not(.model-select__option), input, textarea) {
+.models-page :is(button:not(.model-select__option, .model-progress__cancel), input, textarea) {
   min-width: 0;
   min-height: var(--control-height);
   padding: 6px 8px;
@@ -175,12 +175,21 @@
   cursor: pointer;
 }
 
+.model-progress__cancel {
+  width: 24px;
+  height: 24px;
+}
+
+.model-progress__cancel:disabled {
+  background: transparent;
+}
+
 .models-page [role='alert'] {
   margin-top: 8px;
   overflow-wrap: anywhere;
 }
 
-.models-page button:not(.model-select__option):hover:enabled {
+.models-page button:not(.model-select__option, .model-progress__cancel):hover:enabled {
   background: var(--color-background-soft);
 }
 

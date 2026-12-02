@@ -46,6 +46,7 @@ export function NavigationSearchBar({
       </svg>
       <input
         type="search"
+        data-find-field
         aria-label={`Search ${label}`}
         placeholder={
           search.field === 'all'

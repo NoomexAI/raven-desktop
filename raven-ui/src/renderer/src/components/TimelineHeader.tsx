@@ -102,6 +102,7 @@ export function TimelineHeader({
             type="button"
             className="timeline__search-toggle"
             aria-label="Search activities"
+            data-find-toggle
             data-tooltip="Search activities"
             aria-expanded={open}
             aria-controls={searchId}
@@ -132,6 +133,7 @@ export function TimelineHeader({
           <input
             ref={focusSearch}
             type="search"
+            data-find-field
             aria-label="Search activities by name, result, date, or activity number"
             placeholder={
               selectedField === 'all'

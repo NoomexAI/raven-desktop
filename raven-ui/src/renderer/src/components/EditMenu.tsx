@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import { captureEditTarget, restoreEditTarget, type EditTarget } from './edit-menu-target'
+import {
+  captureEditTarget,
+  isEditMenuTarget,
+  restoreEditTarget,
+  type EditTarget
+} from './edit-menu-target'
 import { TitleBarMenu } from './TitleBarMenu'
 
 export function EditMenu({ openSettings }: { openSettings: () => void }): React.JSX.Element {
@@ -12,8 +17,22 @@ export function EditMenu({ openSettings }: { openSettings: () => void }): React.
     ('range' in target || (target.start !== target.end && target.field.type !== 'password'))
   )
 
-  async function edit(command: 'cut' | 'copy' | 'paste'): Promise<void> {
-    if (!target || (command !== 'copy' && !writable) || !restoreEditTarget(target)) return
+  function shortcutTarget(): EditTarget | undefined {
+    const focused = document.activeElement
+    return isEditMenuTarget(focused) && focused?.closest(':popover-open')
+      ? target
+      : captureEditTarget(focused)
+  }
+
+  async function edit(
+    command: 'cut' | 'copy' | 'paste',
+    target: EditTarget | undefined
+  ): Promise<void> {
+    if (!target) return
+    const field = 'field' in target ? target.field : undefined
+    if (command !== 'copy' && (!field || field.readOnly || field.matches(':disabled'))) return
+    if (field?.type === 'password' && command !== 'paste') return
+    if (!restoreEditTarget(target)) return
     const draft = field?.value
     const selectionUnchanged = (): boolean =>
       'field' in target &&
@@ -41,7 +60,7 @@ export function EditMenu({ openSettings }: { openSettings: () => void }): React.
     }
   }
 
-  function selectAll(): void {
+  function selectAll(target: EditTarget | undefined): void {
     if (!target || !restoreEditTarget(target)) return
     if ('field' in target) target.field.select()
     else if (target.scope?.isConnected) window.getSelection()?.selectAllChildren(target.scope)
@@ -53,14 +72,41 @@ export function EditMenu({ openSettings }: { openSettings: () => void }): React.
       prepare={(focused) => setTarget(captureEditTarget(focused))}
       groups={[
         [
-          { label: 'Cut', disabled: !writable || !canCopy, run: () => void edit('cut') },
-          { label: 'Copy', disabled: !canCopy, run: () => void edit('copy') },
-          { label: 'Paste', disabled: !writable, run: () => void edit('paste') }
+          {
+            label: 'Cut',
+            shortcut: 'cut',
+            disabled: !writable || !canCopy,
+            run: () => void edit('cut', target),
+            runShortcut: () => void edit('cut', shortcutTarget())
+          },
+          {
+            label: 'Copy',
+            shortcut: 'copy',
+            disabled: !canCopy,
+            run: () => void edit('copy', target),
+            runShortcut: () => void edit('copy', shortcutTarget())
+          },
+          {
+            label: 'Paste',
+            shortcut: 'paste',
+            disabled: !writable,
+            run: () => void edit('paste', target),
+            runShortcut: () => void edit('paste', shortcutTarget())
+          }
         ],
-        [{ label: 'Select All', disabled: !field && !range?.scope, run: selectAll }],
+        [
+          {
+            label: 'Select All',
+            shortcut: 'selectAll',
+            disabled: !field && !range?.scope,
+            run: () => selectAll(target),
+            runShortcut: () => selectAll(shortcutTarget())
+          }
+        ],
         [
           {
             label: 'Settings…',
+            shortcut: 'settings',
             run: () => {
               if (field === document.activeElement) field?.blur()
               openSettings()

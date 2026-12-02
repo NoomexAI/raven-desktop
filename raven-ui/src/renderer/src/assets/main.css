@@ -148,9 +148,24 @@
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
-.title-bar__menu-popup {
+.resource-popup.title-bar__menu-popup {
   -webkit-app-region: no-drag;
   app-region: no-drag;
+  width: max-content;
+  min-width: 180px;
+}
+
+.resource-popup.title-bar__menu-popup button {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.title-bar__menu-shortcut {
+  margin-inline-start: auto;
+  padding-inline-start: 24px;
+  font: inherit;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
 .title-bar__menu-popup button:disabled {

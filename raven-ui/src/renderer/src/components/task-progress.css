@@ -2,6 +2,22 @@
   margin-top: 18px;
 }
 
+.task-progress__indicator {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.task-progress__indicator > :is(.task-progress__label, .task-progress__bar) {
+  grid-column: 1;
+}
+
+.task-progress__action {
+  grid-column: 2;
+  grid-row: 2;
+  margin-inline-start: 8px;
+}
+
 .task-progress__label {
   display: flex;
   justify-content: space-between;

@@ -1,5 +1,6 @@
 import type { QuickAccessTask } from '../../../shared/backend'
 import { TaskProgress } from './TaskProgress'
+import { UiIcon } from './UiIcon'
 import { describeModelEvent, modelEventDetail } from './operationEventLabels'
 
 function estimatedProgress(task: QuickAccessTask): number {
@@ -27,6 +28,18 @@ export function ModelConfigurationEvents({ task }: { task: QuickAccessTask }): R
       nextPercentage={nextPercentage}
       describe={describeModelEvent}
       detail={modelEventDetail}
+      action={
+        <button
+          className="icon-button model-progress__cancel"
+          type="button"
+          aria-label="Cancel model configuration"
+          data-tooltip="Cancel model configuration"
+          disabled={task.cancelling}
+          onClick={() => void window.api.cancelQuickAccessTask('models')}
+        >
+          <UiIcon name="close" size={16} weight="regular" />
+        </button>
+      }
     />
   )
 }

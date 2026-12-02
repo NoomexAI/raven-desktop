@@ -22,6 +22,8 @@ import { ToolsPanel } from './components/ToolsPanel'
 import { WorkspaceTabs } from './components/WorkspaceTabs'
 import { NavigationBrowser } from './components/NavigationBrowser'
 import { workspaceTabsReducer } from './workspace/tabs'
+import { focusFind } from './workspace/focus-find'
+import { useKeyboardShortcuts } from './workspace/useKeyboardShortcuts'
 import { RetrievalPage } from './components/RetrievalPage'
 import { ReconstructionPage } from './components/ReconstructionPage'
 import { FindPage } from './components/FindPage'
@@ -315,6 +317,21 @@ function App(): React.JSX.Element {
     if (id) dispatchWorkspace({ type: 'close', id })
   }
 
+  useKeyboardShortcuts((shortcut) => {
+    if (isFullPage || document.querySelector('dialog:modal')) return
+    if (shortcut === 'find') {
+      focusFind(workspace.activeId)
+      return
+    }
+    if ((shortcut !== 'nextTab' && shortcut !== 'previousTab') || workspace.tabs.length < 2) return
+    const current = workspace.tabs.findIndex((tab) => tab.id === workspace.activeId)
+    const step = shortcut === 'nextTab' ? 1 : -1
+    const index = (current + step + workspace.tabs.length) % workspace.tabs.length
+    const { id } = workspace.tabs[index]
+    dispatchWorkspace({ type: 'select', id })
+    requestAnimationFrame(() => document.getElementById('tab-' + id)?.focus())
+  })
+
   function revealCreation(result: InvestigationCreation): void {
     setCreation(result)
     setCreatingResource(undefined)
@@ -335,11 +352,13 @@ function App(): React.JSX.Element {
                   [
                     {
                       label: 'New Conversation',
+                      shortcut: 'newConversation',
                       disabled: !connected,
                       run: () => setCreatingResource('conversation')
                     },
                     {
                       label: 'New Knowledge',
+                      shortcut: 'newKnowledge',
                       disabled: !connected,
                       run: () => setCreatingResource('knowledge')
                     }
@@ -349,8 +368,17 @@ function App(): React.JSX.Element {
                     { label: 'Pack', run: openPack }
                   ],
                   [
-                    { label: 'Close Tab', disabled: !workspace.activeId, run: () => closeTab() },
-                    { label: 'Close Window', run: () => void window.api.closeWindow() }
+                    {
+                      label: 'Close Tab',
+                      shortcut: 'closeTab',
+                      disabled: !workspace.activeId,
+                      run: () => closeTab()
+                    },
+                    {
+                      label: 'Close Window',
+                      shortcut: 'closeWindow',
+                      run: () => void window.api.closeWindow()
+                    }
                   ]
                 ]}
               />
@@ -365,18 +393,21 @@ function App(): React.JSX.Element {
                 panels={[
                   {
                     label: 'Left Panel',
+                    shortcut: 'leftPanel',
                     checked: !isFullPage && leftPanelOpen,
                     disabled: isFullPage,
                     run: toggleLeftPanel
                   },
                   {
                     label: 'Agent Panel',
+                    shortcut: 'agentPanel',
                     checked: !isFullPage && rightPanelOpen,
                     disabled: isFullPage,
                     run: toggleRightPanel
                   },
                   {
                     label: 'Status History',
+                    shortcut: 'statusHistory',
                     checked: statusHistoryOpen,
                     run: () => setStatusHistoryOpen((open) => !open)
                   }
@@ -502,6 +533,7 @@ function App(): React.JSX.Element {
         <>
           <aside
             id="left-panel"
+            tabIndex={-1}
             className="side-panel side-panel--left"
             style={{ '--panel-width': `${leftPanelWidth}px` } as React.CSSProperties}
             aria-label={activeView}

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react
 import { Chevron } from './Chevron'
 import { UiIcon } from './UiIcon'
 import { timelineCommentText } from '../../../shared/timeline'
+import { toolScrollBoundary } from '../workspace/timeline-scroll-lock'
 
 export function TimelineCommentHeading({
   text,
@@ -23,6 +24,7 @@ export function TimelineCommentHeading({
     <button
       type="button"
       className="timeline-editor__comment-heading"
+      data-history-entry
       hidden={hidden}
       aria-expanded={expanded}
       aria-label={content || 'Comment'}
@@ -59,7 +61,22 @@ export function TimelineCommentEditor({
     if (!field) return
     field.focus({ preventScroll: true })
     field.setSelectionRange(field.value.length, field.value.length)
-    field.scrollIntoView({ block: 'nearest' })
+    // Wait for the textarea to resize and any timeline scroll lock to clear.
+    const frame = requestAnimationFrame(() => {
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth'
+      const panel = field.closest<HTMLElement>('.workspace-tabs__panel')
+      if (!panel) {
+        field.scrollIntoView({ block: 'center', behavior })
+        return
+      }
+      const headerHeight = panel.querySelector<HTMLElement>('.timeline__header')?.offsetHeight ?? 0
+      const availableHeight = panel.clientHeight - headerHeight
+      const inset = headerHeight + Math.max(0, (availableHeight - field.offsetHeight) / 2)
+      panel.scrollTo({ top: toolScrollBoundary(panel, field, inset), behavior })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
   useLayoutEffect(() => {
     const field = input.current

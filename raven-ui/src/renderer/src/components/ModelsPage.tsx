@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ModelConfigurationEvents } from './ModelConfigurationEvents'
 import type { LiteLLMCatalog, ModelPair, ModelSpecInput } from '../../../shared/backend'
 import { liteLLMOptions, ollamaOptions } from '../../../shared/modelOptions'
@@ -56,6 +56,22 @@ export function ModelsPage({
   const [liteLLMCatalog, setLiteLLMCatalog] = useState<LiteLLMCatalog>()
   const [selectionError, setSelectionError] = useState('')
   const { status, checking, applying, error, task, refresh, apply } = configuration
+  const page = useRef<HTMLElement>(null)
+  const revealProgress = useRef(false)
+
+  useLayoutEffect(() => {
+    if (!revealProgress.current || (!applying && !error)) return
+    revealProgress.current = false
+    if (applying) {
+      const progress = page.current?.querySelector('[role="progressbar"]')
+      progress?.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth'
+      })
+    }
+  }, [applying, error])
 
   useEffect(() => {
     if (!connected) return
@@ -105,6 +121,7 @@ export function ModelsPage({
     <section
       className={layout === 'rows' ? 'models-page models-page--rows' : 'models-page'}
       aria-label="Model configuration"
+      ref={page}
     >
       <div className="models-page__header">
         <p role="status">{catalogLabel}</p>
@@ -156,6 +173,7 @@ export function ModelsPage({
             return
           }
           setSelectionError('')
+          revealProgress.current = true
           void apply(pair)
           for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
             input.value = ''
@@ -196,15 +214,7 @@ export function ModelsPage({
               'No active model pair'
             )}
           </p>
-          {applying ? (
-            <button
-              type="button"
-              disabled={task?.cancelling}
-              onClick={() => void window.api.cancelQuickAccessTask('models')}
-            >
-              Cancel
-            </button>
-          ) : (
+          {!applying && (
             <button type="submit" disabled={!connected || checking}>
               Apply model pair
             </button>

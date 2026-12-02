@@ -39,9 +39,9 @@ export function ViewMenu({
       label="View"
       groups={[
         [
-          { label: 'Zoom In', run: () => change('zoom-in') },
-          { label: 'Original Size', run: () => change('zoom-reset') },
-          { label: 'Zoom Out', run: () => change('zoom-out') }
+          { label: 'Zoom In', shortcut: 'zoomIn', run: () => change('zoom-in') },
+          { label: 'Original Size', shortcut: 'zoomReset', run: () => change('zoom-reset') },
+          { label: 'Zoom Out', shortcut: 'zoomOut', run: () => change('zoom-out') }
         ],
         [...panels, { label: 'Quick Access', run: openQuickAccess }],
         [

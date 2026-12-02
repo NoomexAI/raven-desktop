@@ -15,11 +15,24 @@
 
 ## Keyboard shortcuts
 
-| Action                                 | Windows and Linux | macOS           |
-| -------------------------------------- | ----------------- | --------------- |
-| Focus the command palette              | Ctrl+P            | Command+P       |
-| Toggle Status History                  | Ctrl+Shift+H      | Command+Shift+H |
-| Send an agent message                  | Enter             | Enter           |
-| Insert a new line in the agent message | Shift+Enter       | Shift+Enter     |
+| Action                                 | Windows and Linux         | macOS                             |
+| -------------------------------------- | ------------------------- | --------------------------------- |
+| Focus the command palette              | Ctrl+P                    | Command+P                         |
+| Toggle the left panel                  | Ctrl+B                    | Command+B                         |
+| Toggle the Agent panel                 | Ctrl+Alt+B                | Command+Option+B                  |
+| Toggle Status History                  | Ctrl+J                    | Command+J                         |
+| New conversation                       | Ctrl+N                    | Command+N                         |
+| New knowledge                          | Ctrl+Shift+N              | Command+Shift+N                   |
+| Find in the current view               | Ctrl+F                    | Command+F                         |
+| Next / previous workspace tab          | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab         |
+| Close active tab                       | Ctrl+W                    | Command+W                         |
+| Close window                           | Ctrl+Shift+W              | Command+Shift+W                   |
+| Open Settings                          | Ctrl+/                    | Command+/                         |
+| Zoom in / out / reset                  | Ctrl+= / Ctrl+- / Ctrl+0  | Command+= / Command+- / Command+0 |
+| Cut / copy / paste / select all        | Ctrl+X / C / V / A        | Command+X / C / V / A             |
+| Send an agent message                  | Enter                     | Enter                             |
+| Insert a new line in the agent message | Shift+Enter               | Shift+Enter                       |
 
-Use the **View** menu to change UI zoom, toggle panels, or enter full screen.
+**Find** opens the search in the Timeline or Navigate tab. When focus is in the Conversations or Library panel, Find opens that panel's search.
+
+Use the **View** menu to toggle panels or enter full screen.

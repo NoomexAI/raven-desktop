@@ -173,6 +173,7 @@ export function ResourcePanel<T>({
           type="button"
           aria-label={`Search ${title === 'Library' ? 'knowledges' : 'conversations'}`}
           aria-expanded={searchOpen}
+          data-find-toggle
           aria-controls={searchOpen ? searchId : undefined}
           data-tooltip={`Search ${title === 'Library' ? 'knowledges' : 'conversations'}`}
           onClick={() => {
@@ -228,6 +229,7 @@ export function ResourcePanel<T>({
             </svg>
             <input
               type="search"
+              data-find-field
               aria-label={`Filter ${title === 'Library' ? 'knowledges' : 'conversations'}`}
               placeholder={title === 'Library' ? 'Name, summary, or date' : 'Title or date'}
               autoFocus

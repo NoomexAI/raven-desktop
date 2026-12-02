@@ -12,6 +12,7 @@ import { generalChannels } from '../shared/general'
 import type { TimelineRecencyUpdate } from '../shared/timeline'
 import { packChannels } from '../shared/pack'
 import { windowViewChannels } from '../shared/window-view'
+import { keyboardShortcutChannel } from '../shared/keyboard-shortcuts'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -116,6 +117,7 @@ const api: BackendApi = {
   onAppearanceChanged: (listener) => subscribe(backendChannels.appearanceChanged, listener),
   onFocusCommandPalette: (listener) => subscribe(backendChannels.focusCommandPalette, listener),
   onToggleStatusHistory: (listener) => subscribe(backendChannels.toggleStatusHistory, listener),
+  onKeyboardShortcut: (listener) => subscribe(keyboardShortcutChannel, listener),
   getStatus: () => invoke(backendChannels.status),
   getStatusHistory: () => invoke(backendChannels.statusHistory),
   onStatusHistory: (listener) => subscribe(backendChannels.statusHistoryChanged, listener),

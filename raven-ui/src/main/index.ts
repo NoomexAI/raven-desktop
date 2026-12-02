@@ -31,6 +31,7 @@ import { createGeneralStore, registerGeneralIpc } from './general'
 import { createTimelineWindowFlusher } from './timelines/window-flush'
 import { configureWindowView, registerWindowView } from './window-view'
 import { legalTexts } from './legal-texts'
+import { registerWindowShortcuts } from './window-shortcuts'
 
 let generalStore: ReturnType<typeof createGeneralStore> | undefined
 let timelineWindows: ReturnType<typeof createTimelineWindowFlusher> | undefined
@@ -229,6 +230,7 @@ function createWindow(): void {
   })
 
   configureWindowView(mainWindow)
+  registerWindowShortcuts(mainWindow)
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
@@ -326,7 +328,7 @@ app.whenReady().then(() => {
   const commandMenu = viewMenu ?? new Menu()
   for (const [label, accelerator, channel] of [
     ['Focus Command Palette', 'CommandOrControl+P', backendChannels.focusCommandPalette],
-    ['Toggle Status History', 'CommandOrControl+Shift+H', backendChannels.toggleStatusHistory]
+    ['Toggle Status History', 'CommandOrControl+J', backendChannels.toggleStatusHistory]
   ]) {
     commandMenu.append(
       new MenuItem({

@@ -34,6 +34,10 @@ Removing a file from a whole-knowledge selection leaves the remaining files in s
 
 **Recorded** means Raven has saved the activity for the conversation. The next successful agent turn can incorporate recent activities and link the ones it uses to that turn. Linked activities show **Committed**.
 
+## Add a timeline comment
+
+Double-click any timeline circle in a block to edit its comment inline. If the block has no comment, Raven opens the editor above its first entry. The timeline scrolls to the editor. Press **Enter** to save or **Escape** to cancel.
+
 ## Read-only conversations
 
 A conversation with missing sources stays available for reviewing its history. The read-only notice in the workspace identifies what’s missing. To continue investigating with the remaining files, create a conversation scoped to the sources still in the Library.

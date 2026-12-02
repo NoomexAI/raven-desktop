@@ -210,6 +210,19 @@ export function timelineRows(
   return rows
 }
 
+export function timelineWindow(rows: TimelineRow[], firstId: string): TimelineRow[] {
+  const index = rows.findIndex((row) => row.kind === 'activity' && row.id === firstId)
+  if (index <= 0) return rows
+  let start = index
+  while (start > 0 && !isTimelineCardRow(rows[start - 1])) start--
+  const groupId = rows[index].groupId
+  const heading = groupId
+    ? rows.slice(0, start).find((row) => row.kind === 'comment' && row.id === groupId)
+    : undefined
+  const visible = rows.slice(start)
+  return heading ? [heading, ...visible] : visible
+}
+
 export function isTimelineCardRow(row: TimelineRow | undefined): row is TimelineCardRow {
   return row?.kind === 'activity' || row?.kind === 'draft'
 }

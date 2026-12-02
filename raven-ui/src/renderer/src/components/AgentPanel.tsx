@@ -8,6 +8,7 @@ import './agent-panel.css'
 import type { ConversationAccessState } from '../../../shared/conversation-access'
 import { ConversationAccessNotice } from './ConversationAccessNotice'
 import { useAgentScroll } from '../backend/useAgentScroll'
+import { useHistoryWindow } from '../workspace/useHistoryWindow'
 import { useStreamedText } from '../backend/useStreamedText'
 
 function Reply({
@@ -107,11 +108,6 @@ export function AgentPanel({
   const turns = history && history.id === id ? history.turns : []
   const saved = new Set(turns.map((turn) => turn.turn_id))
   const pending = ownRuns.filter((run) => !run.turnId || !saved.has(run.turnId))
-  // One keyed list keeps the live reply mounted when its committed turn enters history.
-  const messages: { key: string; turn?: AgentTurn; run?: AgentRun }[] = [
-    ...turns.map((turn) => ({ key: turn.turn_id, turn })),
-    ...pending.map((run) => ({ key: run.turnId ?? run.id, run }))
-  ]
   const loadKey = `${id}:${revision}:${refresh}`
   const loading = connected && !!id && loadedKey !== loadKey
   const error = failure?.id === id ? failure?.message : ''
@@ -121,6 +117,17 @@ export function AgentPanel({
     id,
     history?.id === id || loadedKey === loadKey || (!connected && pending.length > 0)
   )
+  const { first } = useHistoryWindow(
+    id,
+    turns.map((turn) => turn.turn_id),
+    content,
+    !loading && history?.id === id
+  )
+  // One keyed list keeps the live reply mounted when its committed turn enters history.
+  const messages: { key: string; turn?: AgentTurn; run?: AgentRun }[] = [
+    ...turns.slice(first).map((turn) => ({ key: turn.turn_id, turn })),
+    ...pending.map((run) => ({ key: run.turnId ?? run.id, run }))
+  ]
   useEffect(() => {
     if (!id || !connected) return
     let current = true
@@ -215,7 +222,7 @@ export function AgentPanel({
                 </p>
               )}
               {messages.map(({ key, turn, run }) => (
-                <article className="agent-turn" key={key}>
+                <article className="agent-turn" key={key} data-history-entry>
                   <div className="agent-query">
                     <ChatMarkdown>{turn?.user_query ?? run!.query}</ChatMarkdown>
                   </div>
