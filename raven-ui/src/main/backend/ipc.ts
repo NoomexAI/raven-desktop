@@ -64,7 +64,6 @@ export function registerBackendIpc(
   rendererUrl: string,
   quickAccess: {
     open: (section?: QuickAccessSection, knowledge?: string) => void
-    close: () => void
     reset?: () => void
     route: () => QuickAccessRoute
   },
@@ -194,7 +193,6 @@ export function registerBackendIpc(
     quickAccess.open(section, typeof knowledge === 'string' ? knowledge : undefined)
   })
   handle(backendChannels.quickAccessRoute, quickAccess.route)
-  handle(backendChannels.closeQuickAccess, quickAccess.close)
   handle(backendChannels.quickAccessTasks, tasks.snapshot)
   handle(backendChannels.cancelQuickAccessTask, (section) => {
     if (section !== 'models') throw new Error('Unknown task.')
@@ -515,7 +513,7 @@ export function registerBackendIpc(
       window.webContents.send(profileChannels.changed, snapshot)
     return snapshot
   }
-  async function refreshProfileWorkspace(): Promise<void> {
+  function refreshProfileWorkspace(): void {
     retired = true
     for (const channel of registeredChannels) ipcMain.removeHandler(channel)
     history.selectProfile(profiles.activeId())
@@ -531,9 +529,9 @@ export function registerBackendIpc(
       timelines,
       storageRoot
     )
-    await Promise.allSettled(
-      BrowserWindow.getAllWindows().map((window) => window.loadURL(window.webContents.getURL()))
-    )
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.webContents.getURL() === rendererUrl) window.webContents.reload()
+    }
   }
   handle(profileChannels.create, (name, copyRuntime) => {
     profiles.create(name, copyRuntime)
@@ -543,12 +541,12 @@ export function registerBackendIpc(
     profiles.rename(id, name)
     return publishProfiles()
   })
-  handle(profileChannels.switch, async (id) => {
+  handle(profileChannels.switch, (id) => {
     if (id === userId) return
     const blocked = profileSwitchBlockedReason()
     if (blocked) throw new Error(blocked)
     profiles.select(id)
-    await refreshProfileWorkspace()
+    refreshProfileWorkspace()
   })
   handle(profileChannels.delete, async (id) => {
     if (id === defaultProfileId)
@@ -578,7 +576,7 @@ export function registerBackendIpc(
       throw error
     } finally {
       maintenance = undefined
-      if (switched) await refreshProfileWorkspace()
+      if (switched) refreshProfileWorkspace()
     }
   })
   registerNavigationIpc(handle, request)

@@ -10,7 +10,7 @@
 ## Open Quick Access
 
 1. Choose **View → Quick Access** or type `Quick access` in the title-bar command palette.
-2. Select **General**, **Configuration**, **Models**, **Themes**, or **Ingestion**. Type a section name such as `Models` into the palette to open it directly. For Ingestion, type `Ingest`.
+2. Select **General**, **Configuration**, **Models**, **Ingestion**, or **Themes**. Type a section name such as `Models` into the palette to open it directly. For Ingestion, type `Ingest`.
 3. Close the Quick Access window when you’re done. Running configuration or ingestion tasks continue in the background. Use the task’s cancel control to stop it.
 
 ## Keyboard shortcuts

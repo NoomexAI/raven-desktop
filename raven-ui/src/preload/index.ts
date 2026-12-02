@@ -141,7 +141,7 @@ const api: BackendApi = {
     subscribe(windowViewChannels.fullScreenChanged, listener),
   readClipboardText: () => ipcRenderer.invoke(backendChannels.clipboardText),
   writeClipboardText: (text) => ipcRenderer.invoke(backendChannels.clipboardText, text),
-  closeQuickAccess: () => invoke(backendChannels.closeQuickAccess),
+  closeQuickAccess: () => ipcRenderer.invoke(backendChannels.closeQuickAccess),
   getQuickAccessRoute: () => invoke(backendChannels.quickAccessRoute),
   onQuickAccessRoute: (listener) => subscribe(backendChannels.quickAccessRouteChanged, listener),
   getQuickAccessTasks: () => invoke(backendChannels.quickAccessTasks),

@@ -132,8 +132,8 @@ export const quickAccessSections = [
   'general',
   'configuration',
   'models',
-  'themes',
-  'ingestion'
+  'ingestion',
+  'themes'
 ] as const
 export type QuickAccessSection = (typeof quickAccessSections)[number]
 export const defaultQuickAccessSection = quickAccessSections[0]

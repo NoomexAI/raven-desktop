@@ -77,6 +77,7 @@ const titleBarHeight = 36
 const rendererFile = join(__dirname, '../renderer/index.html')
 const developmentUrl = is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
 const rendererUrl = developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href
+const quickAccessUrl = new URL('#quick-access', rendererUrl).href
 const statusHistory = createStatusHistory((entry) => {
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(backendChannels.statusHistoryChanged, entry)
@@ -169,13 +170,7 @@ function openQuickAccess(
   window.on('closed', () => {
     quickAccessWindow = undefined
   })
-  if (developmentUrl) {
-    const url = new URL(developmentUrl)
-    url.hash = 'quick-access'
-    void window.loadURL(url.href)
-  } else {
-    void window.loadFile(rendererFile, { hash: 'quick-access' })
-  }
+  void window.loadURL(quickAccessUrl)
 }
 
 function getWindowTheme(): {
@@ -304,6 +299,17 @@ app.whenReady().then(() => {
   ipcMain.handle(backendChannels.closeWindow, (event) => {
     requireMainWindow(event).close()
   })
+  ipcMain.handle(backendChannels.closeQuickAccess, (event) => {
+    if (
+      !quickAccessWindow ||
+      event.sender !== quickAccessWindow.webContents ||
+      event.senderFrame !== event.sender.mainFrame ||
+      event.senderFrame.url !== quickAccessUrl
+    ) {
+      throw new Error('This page cannot control the RAVEN Quick Access window.')
+    }
+    closeQuickAccess()
+  })
   ipcMain.handle(backendChannels.legalText, (event, document: unknown) => {
     requireMainWindow(event)
     if (document !== 'license' && document !== 'third-party-notices')
@@ -352,9 +358,9 @@ app.whenReady().then(() => {
     rendererUrl,
     {
       open: openQuickAccess,
-      close: closeQuickAccess,
       reset: () => {
-        closeQuickAccess()
+        // Quick Access pins its profile at preload, so reopen it with a fresh renderer.
+        quickAccessWindow?.destroy()
         quickAccessRoute = {
           section: defaultQuickAccessSection,
           revision: quickAccessRoute.revision + 1

@@ -14,8 +14,8 @@ const sections = {
   general: 'General',
   configuration: 'Configuration',
   models: 'Models',
-  themes: 'Themes',
-  ingestion: 'Ingestion'
+  ingestion: 'Ingestion',
+  themes: 'Themes'
 } as const
 
 export function QuickAccess(): React.JSX.Element {
