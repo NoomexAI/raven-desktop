@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useMemo, type Dispatch } from 'react'
 import { useGeneralPreferences } from '../preferences/general-context'
 import type { WorkspaceTab, WorkspaceTabsAction, WorkspaceTabsState } from './tabs'
 import type { SavedWorkspace } from '../../../shared/general'
+import type { Conversation } from '../../../shared/backend'
 import { errorMessage } from '../backend/errorMessage'
 
 const titles = {
@@ -28,14 +29,25 @@ export function useWorkspacePreferences(
     let current = true
     async function restore(): Promise<void> {
       const saved = initial!.workspace
-      const conversations = saved.tabs.some((tab) => tab.kind === 'timeline')
-        ? await window.api.listConversations()
-        : []
+      const ids = [
+        ...new Set(
+          saved.tabs.flatMap((tab) =>
+            tab.kind === 'timeline' && tab.conversationId ? [tab.conversationId] : []
+          )
+        )
+      ]
+      const conversations: (Conversation | null)[] = []
+      for (let index = 0; current && index < ids.length; index += 4)
+        conversations.push(
+          ...(await Promise.all(
+            ids.slice(index, index + 4).map((id) => window.api.getConversation(id))
+          ))
+        )
       const tabs: WorkspaceTab[] = saved.tabs.flatMap((tab): WorkspaceTab[] => {
         if (tab.kind !== 'timeline')
           return [{ id: tab.id, kind: tab.kind, title: titles[tab.kind], toolState: tab.state }]
         const conversation = conversations.find(
-          (item) => item.conversation_id === tab.conversationId
+          (item) => item?.conversation_id === tab.conversationId
         )
         return conversation
           ? [

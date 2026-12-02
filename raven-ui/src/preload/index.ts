@@ -62,6 +62,7 @@ const api: BackendApi = {
     ipcRenderer.send(generalChannels.timelinesFlushed, token, error),
   openStorageFolder: (location) => invoke(generalChannels.openFolder, location),
   getProfiles: () => invoke(profileChannels.list),
+  getProfileResourceCounts: () => invoke(profileChannels.resourceCounts),
   createProfile: (name, copyRuntime) => invoke(profileChannels.create, name, copyRuntime),
   switchProfile: (id) => invoke(profileChannels.switch, id),
   renameProfile: (id, name) => invoke(profileChannels.rename, id, name),
@@ -74,11 +75,13 @@ const api: BackendApi = {
   cancelAgentRun: (id) => invoke(agentChannels.cancel, id),
   getAgentRuns: () => invoke(agentChannels.snapshot),
   onAgentRun: (listener) => subscribe(agentChannels.changed, listener),
-  getAgentHistory: (id) => invoke(agentChannels.history, id),
+  getAgentHistory: (id, after) => invoke(agentChannels.history, id, after),
+  countAgentTurns: (id) => invoke(agentChannels.countTurns, id),
   getAgentChain: (id, turn) => invoke(agentChannels.chain, id, turn),
   reconstructAgentSource: (tab, id, turn, key) =>
     invoke(agentChannels.reconstructSource, tab, id, turn, key),
-  listActivities: (id, after) => invoke(activityChannels.list, id, after),
+  listActivities: (id, after, order, limit) =>
+    invoke(activityChannels.list, id, after, order, limit),
   runActivity: (id, card, input) => invoke(activityChannels.run, id, card, input),
   cancelActivity: (id) => invoke(activityChannels.cancel, id),
   removeActivity: (conversationId, activityId, runId) =>
@@ -145,6 +148,9 @@ const api: BackendApi = {
   onQuickAccessTasks: (listener) => subscribe(backendChannels.quickAccessTasksChanged, listener),
   cancelQuickAccessTask: (section) => invoke(backendChannels.cancelQuickAccessTask, section),
   listConversations: () => invoke(backendChannels.conversations),
+  getConversation: (id) => invoke(backendChannels.conversation, id),
+  listSidebarConversations: (after) => invoke(backendChannels.sidebarConversations, after),
+  onConversationEdited: (listener) => subscribe(backendChannels.conversationEdited, listener),
   createConversation: (selections) => invoke(backendChannels.createConversation, selections),
   setConversationPinned: (id, pinned) => invoke(backendChannels.setConversationPinned, id, pinned),
   renameConversation: (id, title) => invoke(backendChannels.renameConversation, id, title),

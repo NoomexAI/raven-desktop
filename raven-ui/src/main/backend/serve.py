@@ -3,6 +3,7 @@
 from dataclasses import replace
 from functools import lru_cache
 from importlib.util import find_spec
+from itertools import islice
 from pathlib import Path
 import json
 import logging
@@ -12,13 +13,16 @@ import re
 import socket
 import sys
 from threading import Thread
+from typing import Annotated
 
 import uvicorn
 import runpy
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException, Query
 from llama_index.core.node_parser.text.utils import split_by_sentence_tokenizer
+from nraven import Raven
 from nraven.core.config import load_system_config
 from nraven.server.app import create_app
+from nraven.server.dependencies import lease_raven
 from nraven.server.ownership import ServerOwnershipLock
 
 
@@ -56,6 +60,40 @@ def litellm_catalog() -> dict:
     return result
 
 
+async def sidebar_conversations(
+    raven: Annotated[Raven, Depends(lease_raven)],
+    after_conversation_id: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> dict:
+    # The installed package orders its catalog by last_edited and conversation_id.
+    records = raven.list_conversations()
+    start = 0
+    pinned = []
+    if after_conversation_id is None:
+        pinned = sorted(
+            (record for record in records if record["pinned"]),
+            key=lambda record: (record["created_at"], record["conversation_id"]),
+            reverse=True,
+        )
+    else:
+        start = next(
+            (index + 1 for index, record in enumerate(records)
+             if record["conversation_id"] == after_conversation_id),
+            -1,
+        )
+        if start < 0:
+            raise HTTPException(404, "The conversation page changed. Refresh to continue.")
+    recent = list(islice(
+        (record for record in islice(records, start, None) if not record["pinned"]),
+        limit + 1,
+    ))
+    return {
+        "pinned": pinned,
+        "items": recent[:limit],
+        "next_cursor": recent[limit - 1]["conversation_id"] if len(recent) > limit else None,
+    }
+
+
 def main() -> None:
     home = Path(sys.argv[1]).resolve()
     logging_path = home / "system_settings" / "desktop_logging.json"
@@ -90,6 +128,9 @@ def main() -> None:
         configuration["install_configuration_routes"](app, home, settings, logging_disabled)
         app.add_api_route(
             "/api/v1/desktop/litellm-catalog", litellm_catalog, methods=["GET"]
+        )
+        app.add_api_route(
+            "/api/v1/desktop/conversations", sidebar_conversations, methods=["GET"]
         )
         server = uvicorn.Server(uvicorn.Config(
             app, access_log=False, log_config=None, log_level=settings.log_level,

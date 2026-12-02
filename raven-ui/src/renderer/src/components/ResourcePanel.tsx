@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../backend/errorMessage'
 import { SearchFieldFilter, type SearchFieldFilterValue } from './SearchFieldFilter'
 import type { InvestigationCreation } from './InvestigationCreationDialog'
@@ -8,14 +8,17 @@ import { isEditMenuTarget } from './edit-menu-target'
 type SearchField = Exclude<SearchFieldFilterValue, 'all' | 'readOnly'>
 export type ResourceSearchTerms = Record<SearchField, readonly string[]>
 
+export type ResourcePage<T> = { items: T[]; more?: () => Promise<ResourcePage<T>> }
+
 type ResourcePanelProps<T> = {
   refreshKey?: string
   title: string
   resource: string
   connected: boolean
   scrollContent?: boolean
+  searchAll?: boolean
   onScrollBackToTop?: () => void
-  list: () => Promise<T[]>
+  list: (searching: boolean) => Promise<T[] | ResourcePage<T>>
   creation?: InvestigationCreation
   onCreate: () => void
   identify: (item: T) => string
@@ -29,6 +32,8 @@ type ResourcePanelProps<T> = {
     replaceItem: (item: T) => void
     removeItem: (id: string) => void
     revision: number
+    loadMore?: (onLoaded: () => void) => void
+    loadingMore: boolean
   }) => ReactNode
 }
 
@@ -38,6 +43,7 @@ export function ResourcePanel<T>({
   resource,
   connected,
   scrollContent = false,
+  searchAll = false,
   onScrollBackToTop,
   list,
   creation,
@@ -51,7 +57,9 @@ export function ResourcePanel<T>({
   const [selection, setSelection] = useState(creation?.id)
   const [previousCreation, setPreviousCreation] = useState(creation)
   const [revision, setRevision] = useState(0)
-  const [loadedRevision, setLoadedRevision] = useState(-1)
+  const [loadedKey, setLoadedKey] = useState('')
+  const [more, setMore] = useState<ResourcePage<T>['more']>()
+  const [pageRequest, setPageRequest] = useState<{ key: string; onLoaded: () => void }>()
   const [listError, setListError] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -69,7 +77,6 @@ export function ResourcePanel<T>({
       setSearchOpen(false)
     }
   }
-  const loading = connected && revision !== loadedRevision
   const readOnlyFilter = resource === 'conversation' && searchField === 'readOnly'
   const accessStates = useConversationAccess(
     readOnlyFilter ? items.map(identify) : [],
@@ -81,6 +88,10 @@ export function ResourcePanel<T>({
   const accessError =
     readOnlyFilter && items.some((item) => accessStates.get(identify(item))?.error)
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  const searchCatalog = searchAll && (terms.length > 0 || readOnlyFilter)
+  const listKey = JSON.stringify([revision, refreshKey, creation?.id, searchCatalog])
+  const loading = connected && loadedKey !== listKey
+  const loadingMore = connected && !loading && pageRequest?.key === listKey
   const visibleItems = items.filter((item) => {
     if (readOnlyFilter && (!connected || !accessStates.get(identify(item))?.access?.readOnly))
       return false
@@ -127,23 +138,61 @@ export function ResourcePanel<T>({
   useEffect(() => {
     if (!connected) return
     let cancelled = false
-    void list().then(
+    void list(searchCatalog).then(
       (result) => {
         if (cancelled) return
-        setItems(result)
+        const page: ResourcePage<T> = Array.isArray(result) ? { items: result } : result
+        setItems(page.items)
+        setMore(() => page.more)
+        setPageRequest(undefined)
         setListError('')
-        setLoadedRevision(revision)
+        setLoadedKey(listKey)
       },
       (error) => {
         if (cancelled) return
+        setMore(undefined)
+        setPageRequest(undefined)
         setListError(errorMessage(error))
-        setLoadedRevision(revision)
+        setLoadedKey(listKey)
       }
     )
     return () => {
       cancelled = true
     }
-  }, [connected, list, revision, refreshKey, creation])
+  }, [connected, list, listKey, searchCatalog])
+
+  const appendPage = useEffectEvent((items: T[]) => {
+    setItems((previous) => {
+      const known = new Set(previous.map(identify))
+      return [...previous, ...items.filter((item) => !known.has(identify(item)))]
+    })
+  })
+  useEffect(() => {
+    if (!loadingMore || !more || !pageRequest) return
+    let cancelled = false
+    void more().then(
+      (page) => {
+        if (cancelled) return
+        appendPage(page.items)
+        setMore(() => page.more)
+        setPageRequest(undefined)
+        setListError('')
+        pageRequest.onLoaded()
+      },
+      (error) => {
+        if (cancelled) return
+        setPageRequest(undefined)
+        setListError(errorMessage(error))
+      }
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [loadingMore, more, pageRequest])
+
+  function loadMore(onLoaded: () => void): void {
+    setPageRequest((current) => (current?.key === listKey ? current : { key: listKey, onLoaded }))
+  }
 
   function refresh(): void {
     setListError('')
@@ -330,7 +379,9 @@ export function ResourcePanel<T>({
               setSelection((current) => (current === id ? undefined : current))
               refresh()
             },
-            revision
+            revision,
+            loadMore: connected && !loading && more ? loadMore : undefined,
+            loadingMore
           })}
         </div>
       </div>

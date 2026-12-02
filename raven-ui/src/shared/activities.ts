@@ -1,6 +1,7 @@
 import type { QuickAccessTask } from './backend'
 import type { ReconstructedFile } from './retrieval'
 import { validateEvidence } from './retrieval-input'
+import type { PageOrder } from './pagination'
 
 export const activityTools = {
   list_knowledges: {
@@ -64,7 +65,12 @@ export const activityChannels = {
   changed: 'activities:changed'
 } as const
 export interface ActivitiesApi {
-  listActivities(conversationId: string, after?: number): Promise<ActivityPage>
+  listActivities(
+    conversationId: string,
+    after?: number,
+    order?: PageOrder,
+    limit?: number
+  ): Promise<ActivityPage>
   runActivity(conversationId: string, cardId: string, input: ActivityInput): Promise<void>
   cancelActivity(runId: string): Promise<void>
   removeActivity(conversationId: string, activityId?: string, runId?: string): Promise<void>
@@ -148,7 +154,7 @@ export function activityRequest(
   if (kind === 'list_files') return { path: `${base}/knowledges/${knowledge}/files` }
   if (kind === 'list_sections')
     return {
-      path: `${base}/knowledges/${knowledge}/files/${file}/sections?${new URLSearchParams({ limit: String(fields.limit), after_section_index: String(fields.after_section_index), get_content: String(fields.get_content) })}`
+      path: `${base}/knowledges/${knowledge}/files/${file}/sections?${new URLSearchParams({ limit: String(fields.limit), after_section_index: String(fields.after_section_index), order: 'asc', get_content: String(fields.get_content) })}`
     }
   return { path: `${base}/${kind}`, body: fields }
 }

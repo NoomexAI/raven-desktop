@@ -1,5 +1,9 @@
 export const defaultProfileId = '00000000-0000-0000-0000-000000000001'
 export type Profile = { id: string; name: string; createdAt: string }
+export type ProfileResourceCounts = {
+  knowledges: number | null
+  conversations: number | null
+}
 export type ProfileSnapshot = {
   activeId: string
   profiles: Profile[]
@@ -7,6 +11,7 @@ export type ProfileSnapshot = {
 }
 export const profileChannels = {
   list: 'profiles:list',
+  resourceCounts: 'profiles:resource-counts',
   create: 'profiles:create',
   switch: 'profiles:switch',
   rename: 'profiles:rename',
@@ -15,6 +20,7 @@ export const profileChannels = {
 } as const
 export interface ProfilesApi {
   getProfiles(): Promise<ProfileSnapshot>
+  getProfileResourceCounts(): Promise<Record<string, ProfileResourceCounts>>
   createProfile(name: string, copyRuntimeSettings: boolean): Promise<ProfileSnapshot>
   switchProfile(id: string): Promise<void>
   renameProfile(id: string, name: string): Promise<ProfileSnapshot>

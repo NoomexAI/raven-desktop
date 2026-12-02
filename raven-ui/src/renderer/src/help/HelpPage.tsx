@@ -11,26 +11,9 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { LegalDocument } from '../../../shared/backend'
 import { errorMessage } from '../backend/errorMessage'
+import { guides, legalTopics, topics, type Guide, type HelpLocation } from './topics'
 import './help-page.css'
 
-const guides = {
-  'get-started': 'Get Started',
-  library: 'Manage Your Library',
-  ingestion: 'Ingest Documents',
-  investigate: 'Investigate Documents',
-  conversations: 'Work in a Conversation',
-  agent: 'Inspect Agent Responses',
-  packs: 'Move Your Work',
-  customize: 'Customize Raven',
-  license: 'License',
-  'third-party-notices': 'Third-Party Notices'
-} as const
-
-type Guide = keyof typeof guides
-type HelpLocation = { guide: Guide; anchor?: string }
-
-const topics = Object.keys(guides) as Guide[]
-const legalTopics: Guide[] = ['license', 'third-party-notices']
 const guideText = import.meta.glob<string>('./guides/*.md', {
   eager: true,
   import: 'default',
@@ -97,8 +80,15 @@ function HelpLegalText({ document }: { document: LegalDocument }): React.JSX.Ele
   )
 }
 
-export function HelpPage({ sidebarWidth }: { sidebarWidth: number }): React.JSX.Element {
-  const [location, navigate] = useState<HelpLocation>({ guide: 'get-started' })
+export function HelpPage({
+  sidebarWidth,
+  location,
+  onNavigate
+}: {
+  sidebarWidth: number
+  location: HelpLocation
+  onNavigate: (location: HelpLocation) => void
+}): React.JSX.Element {
   const reader = useRef<HTMLDivElement>(null)
   const { guide } = location
 
@@ -129,7 +119,7 @@ export function HelpPage({ sidebarWidth }: { sidebarWidth: number }): React.JSX.
           href={href}
           onClick={(event) => {
             event.preventDefault()
-            navigate(target)
+            onNavigate(target)
           }}
         >
           {children}
@@ -150,7 +140,7 @@ export function HelpPage({ sidebarWidth }: { sidebarWidth: number }): React.JSX.
         key={topic}
         type="button"
         aria-current={guide === topic ? 'page' : undefined}
-        onClick={() => navigate({ guide: topic })}
+        onClick={() => onNavigate({ guide: topic })}
       >
         {guides[topic]}
       </button>

@@ -26,6 +26,7 @@ export function createTimelineStore(
   save: (profile: string, conversationId: string, value: unknown) => Promise<void>
   listRecency: (profile: string) => Promise<TimelineRecency>
   touchRecency: (profile: string, conversationId: string) => Promise<void>
+  setRecencyListener: (listener: (update: TimelineRecencyUpdate) => Promise<void>) => void
   flush: () => Promise<void>
   close: (discardFailures?: boolean) => Promise<void>
   discardFailures: () => void
@@ -37,6 +38,8 @@ export function createTimelineStore(
   let closed = false
   const queue: Job[] = []
   const failedSaves = new Map<string, Error>()
+  let recencyListener: ((update: TimelineRecencyUpdate) => Promise<void>) | undefined
+  const recencyUpdates = new Set<Promise<void>>()
   const key = (operation: Extract<TimelineOperation, { kind: 'save' }>): string =>
     `${operation.profile}:${operation.conversationId}`
 
@@ -57,11 +60,19 @@ export function createTimelineStore(
       (operation.kind === 'save' || operation.kind === 'touch')
     ) {
       try {
-        onRecencyChanged?.({
+        const update = {
           profileId: operation.profile,
           conversationId: operation.conversationId,
           editedAt: reply.editedAt
-        })
+        }
+        onRecencyChanged?.(update)
+        if (recencyListener) {
+          const pending = recencyListener(update).catch((error) => {
+            console.error('Could not mark the conversation edited:', error)
+          })
+          recencyUpdates.add(pending)
+          void pending.then(() => recencyUpdates.delete(pending))
+        }
       } catch (error) {
         console.error('Could not notify the workspace of a timeline edit:', error)
       }
@@ -169,6 +180,9 @@ export function createTimelineStore(
       validate(profile)
       return (await enqueue({ kind: 'recency', profile })).recency!
     },
+    setRecencyListener(listener) {
+      recencyListener = listener
+    },
     async touchRecency(profile, conversationId) {
       validate(profile, conversationId)
       await enqueue({ kind: 'touch', profile, conversationId })
@@ -193,6 +207,7 @@ export function createTimelineStore(
     },
     async flush() {
       await enqueue({ kind: 'flush' })
+      await Promise.all(recencyUpdates)
     },
     async close(discardFailures = false) {
       if (closed) return

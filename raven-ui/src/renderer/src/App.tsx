@@ -9,6 +9,8 @@ import { TitleBarMenu } from './components/TitleBarMenu'
 import { EditMenu } from './components/EditMenu'
 import { ViewMenu } from './components/ViewMenu'
 import { HelpPage } from './help/HelpPage'
+import { KeyboardShortcutsDialog } from './help/KeyboardShortcutsDialog'
+import { guides, topics, type Guide, type HelpLocation } from './help/topics'
 import { ThemeToggleButton } from './components/ThemeToggleButton'
 import { SettingsPage, type SettingsSection } from './components/SettingsPage'
 import { ConversationsPanel, LibraryPanel } from './components/InvestigationPanels'
@@ -205,6 +207,8 @@ function App(): React.JSX.Element {
     preferences.startupPage
   )
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('General')
+  const [helpLocation, setHelpLocation] = useState<HelpLocation>({ guide: 'get-started' })
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [creatingResource, setCreatingResource] = useState<InvestigationResource>()
   const [creation, setCreation] = useState<InvestigationCreation>()
   const [workspace, dispatchWorkspace] = useReducer(workspaceTabsReducer, { tabs: [] })
@@ -267,6 +271,11 @@ function App(): React.JSX.Element {
     updateWidth()
     return () => window.removeEventListener('resize', updateWidth)
   }, [])
+
+  function openHelp(guide: Guide = 'get-started'): void {
+    setHelpLocation({ guide })
+    setActiveView('Help')
+  }
 
   function openModels(): void {
     setSettingsSection('Models')
@@ -413,7 +422,14 @@ function App(): React.JSX.Element {
                   }
                 ]}
               />
-              <button type="button">Help</button>
+              <TitleBarMenu
+                label="Help"
+                groups={[
+                  [{ label: 'Keyboard Shortcuts', run: () => setShortcutsOpen(true) }],
+                  topics.map((guide) => ({ label: guides[guide], run: () => openHelp(guide) })),
+                  [{ label: 'Full Guide', run: () => openHelp() }]
+                ]}
+              />
             </div>
           </div>
           <CommandPalette
@@ -479,6 +495,10 @@ function App(): React.JSX.Element {
               aria-pressed={activeView === item && (isFullPage || leftPanelOpen)}
               data-tooltip={item}
               onClick={() => {
+                if (item === 'Help') {
+                  if (activeView !== 'Help') openHelp()
+                  return
+                }
                 if (item === 'Settings') setSettingsSection('General')
                 setActiveView(item)
                 if (
@@ -528,7 +548,11 @@ function App(): React.JSX.Element {
             configuration={models}
           />
         ) : activeView === 'Help' ? (
-          <HelpPage sidebarWidth={leftPanelInitialWidth} />
+          <HelpPage
+            sidebarWidth={leftPanelInitialWidth}
+            location={helpLocation}
+            onNavigate={setHelpLocation}
+          />
         ) : null}
         <>
           <aside
@@ -549,9 +573,8 @@ function App(): React.JSX.Element {
                   connected={connected}
                   creation={creation?.resource === 'conversation' ? creation : undefined}
                   onCreate={() => setCreatingResource('conversation')}
-                  activeConversationId={
+                  activeConversation={
                     workspace.tabs.find((tab) => tab.id === workspace.activeId)?.conversation
-                      ?.conversation_id
                   }
                   onOpen={(conversation) =>
                     dispatchWorkspace({
@@ -841,6 +864,7 @@ function App(): React.JSX.Element {
           onCreated={revealCreation}
         />
       )}
+      {shortcutsOpen && <KeyboardShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {pack.preview && pack.catalog && (
         <PackImportDialog
           preview={pack.preview}

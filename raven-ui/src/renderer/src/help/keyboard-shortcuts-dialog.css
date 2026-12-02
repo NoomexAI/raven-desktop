@@ -1,0 +1,35 @@
+.shortcut-dialog {
+  display: grid;
+  gap: 12px;
+}
+
+.shortcut-dialog__results {
+  height: clamp(120px, 100vh - 236px, 340px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.shortcut-dialog__results::-webkit-scrollbar {
+  width: 4px;
+}
+
+.shortcut-dialog__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid transparent;
+}
+
+.shortcut-dialog__row:hover {
+  border-bottom-color: var(--color-border);
+}
+
+.shortcut-dialog__row kbd {
+  display: inline-block;
+  padding: 3px 7px;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}

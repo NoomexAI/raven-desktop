@@ -50,7 +50,8 @@ export function timelineRows(
   visibleIds: ReadonlySet<string>,
   visibleDraftIds: ReadonlySet<string>,
   searching: boolean,
-  cursor?: TimelineEditorCursor
+  cursor?: TimelineEditorCursor,
+  historyIncomplete = false
 ): TimelineRow[] {
   const rows: TimelineRow[] = []
   let groupId: string | undefined
@@ -69,6 +70,25 @@ export function timelineRows(
     )
   )
   const anchored = new Set<string>()
+  let leadingNote: Extract<TimelineEditorBlock, { type: 'text' }> | undefined
+  if (historyIncomplete) {
+    const loadedNotes = new Set([...anchors.values()].map((note) => note.id))
+    let foundLoadedNote = false
+    blocks.forEach((block, index) => {
+      if (block.type !== 'text') return
+      if (loadedNotes.has(block.id)) foundLoadedNote = true
+      const next = blocks[index + 1]
+      if (
+        !next ||
+        (next.type !== 'anchor' && next.type !== 'agent-anchor') ||
+        loadedNotes.has(block.id)
+      )
+        return
+      // Notes attached to an unloaded card belong to earlier history, outside the draft editor.
+      anchored.add(block.id)
+      if (!foundLoadedNote) leadingNote = block
+    })
+  }
   function annotations(
     block: Extract<TimelineEditorBlock, { type: 'text' }>,
     hidden: boolean
@@ -107,6 +127,7 @@ export function timelineRows(
     })
     flush(lines.length)
   }
+  if (leadingNote && cards.length) annotations(leadingNote, false)
   for (const entry of cards) {
     const before =
       entry.kind === 'activity'

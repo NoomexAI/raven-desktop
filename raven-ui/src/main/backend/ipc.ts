@@ -33,7 +33,10 @@ import type { createAppearancePreferences } from '../appearance'
 import type { createTimelineStore } from '../timeline'
 import { defaultProfileId, profileChannels, type ProfileSnapshot } from '../../shared/profiles'
 import type { createProfiles } from '../profiles'
+import { readProfileResourceCounts } from '../profile-resource-counts'
 import { registerNavigationIpc } from './navigation'
+import { createAgentHistory } from './agent-history'
+import type { PageOrder } from '../../shared/pagination'
 import { createRetrievalTasks } from './retrieval-tasks'
 import { retrievalChannels } from '../../shared/retrieval'
 import { validateEvidence, validateRetrievalInput } from '../../shared/retrieval-input'
@@ -110,6 +113,8 @@ export function registerBackendIpc(
         if (context?.profileId !== userId)
           throw new Error('The active profile changed. Wait for the workspace to refresh.')
       }
+      // These reads use only persisted resource metadata and can finish during a profile switch.
+      if (channel === profileChannels.resourceCounts) return handler(...args)
       runningIpc++
       try {
         return await handler(...args)
@@ -232,12 +237,17 @@ export function registerBackendIpc(
     return response.json() as Promise<T>
   }
 
-  async function list<T>(path: string, cursorParam: string): Promise<T[]> {
+  async function list<T>(
+    path: string,
+    cursorParam: string,
+    order: PageOrder = 'asc'
+  ): Promise<T[]> {
     const items: T[] = []
     let cursor: string | null = null
     do {
-      const query = cursor ? `?${new URLSearchParams({ [cursorParam]: cursor })}` : ''
-      const page: { items: T[]; next_cursor: string | null } = await request(`${path}${query}`)
+      const query = new URLSearchParams({ order })
+      if (cursor) query.set(cursorParam, cursor)
+      const page: { items: T[]; next_cursor: string | null } = await request(`${path}?${query}`)
       items.push(...page.items)
       cursor = page.next_cursor
     } while (cursor)
@@ -255,7 +265,40 @@ export function registerBackendIpc(
     for (const window of BrowserWindow.getAllWindows())
       window.webContents.send(conversationAccessChannels.changed)
   }
-  function recordTimelineWork(conversationId: string): void {
+  const pendingEdits = new Map<string, { again: boolean; promise: Promise<void> }>()
+  const completedTimelineWork = new Set<string>()
+  timelines.setRecencyListener(async ({ profileId, conversationId }) => {
+    if (retired || profileId !== userId) return
+    const previous = pendingEdits.get(conversationId)
+    if (previous) {
+      previous.again = true
+      return previous.promise
+    }
+    async function send(): Promise<void> {
+      do {
+        pending.again = false
+        await request<Conversation>(
+          `/conversations/${activityIdentifier(conversationId)}/mark-edited`,
+          { method: 'PATCH' },
+          5_000
+        )
+      } while (pending.again && !retired)
+      if (retired) return
+      for (const window of BrowserWindow.getAllWindows())
+        window.webContents.send(backendChannels.conversationEdited)
+    }
+    const pending = {
+      again: false,
+      promise: Promise.resolve()
+        .then(send)
+        .finally(() => pendingEdits.delete(conversationId))
+    }
+    pendingEdits.set(conversationId, pending)
+    return pending.promise
+  })
+  function recordTimelineWork(conversationId: string, runId: string): void {
+    if (completedTimelineWork.has(runId)) return
+    completedTimelineWork.add(runId)
     void timelines.touchRecency(userId, conversationId).catch((error) => {
       console.error('Could not record conversation recency:', error)
     })
@@ -277,7 +320,7 @@ export function registerBackendIpc(
     },
     publish: (run) => {
       if (retired) return
-      if (run.status === 'completed' && !run.removed) recordTimelineWork(run.conversationId)
+      if (run.status === 'completed' && !run.removed) recordTimelineWork(run.conversationId, run.id)
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(activityChannels.changed, run)
       if (run.id && run.startedAt)
@@ -293,11 +336,17 @@ export function registerBackendIpc(
         })
     }
   })
-  handle(activityChannels.list, (id, after) =>
-    request(
-      `/conversations/${activityIdentifier(id)}/activities?after_sequence=${activityCursor(after)}&limit=50`
-    )
-  )
+  handle(activityChannels.list, (id, after, order = 'asc', limit = 50) => {
+    if (order !== 'asc' && order !== 'desc') throw new Error('Invalid activity order.')
+    if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1 || limit > 199)
+      throw new Error('Invalid activity page size.')
+    const query = new URLSearchParams({
+      order,
+      after_sequence: String(activityCursor(after)),
+      limit: String(limit)
+    })
+    return request(`/conversations/${activityIdentifier(id)}/activities?${query}`)
+  })
   handle(activityChannels.snapshot, activityTasks.snapshot)
   const agentTasks = createAgentTasks({
     request: (path, mutation) => request(path, mutation, operationStatusTimeout),
@@ -310,7 +359,7 @@ export function registerBackendIpc(
     },
     publish: (run) => {
       if (retired) return
-      if (run.status === 'completed') recordTimelineWork(run.conversationId)
+      if (run.status === 'completed') recordTimelineWork(run.conversationId, run.id)
       for (const window of BrowserWindow.getAllWindows())
         window.webContents.send(agentChannels.changed, run)
       history.record({
@@ -330,7 +379,11 @@ export function registerBackendIpc(
     return agentTasks.send(activityIdentifier(id), query)
   })
   handle(agentChannels.cancel, (id) => agentTasks.cancel(activityIdentifier(id)))
-  handle(agentChannels.history, (id) => agentTasks.history(activityIdentifier(id)))
+  const agentHistory = createAgentHistory(request)
+  handle(agentChannels.history, (id, after) =>
+    agentHistory.page(activityIdentifier(id), activityCursor(after))
+  )
+  handle(agentChannels.countTurns, (id) => agentHistory.count(activityIdentifier(id)))
   const agentInspection = createAgentInspection(request)
   handle(agentChannels.chain, (id, turn) =>
     agentInspection.chain(activityIdentifier(id), activityIdentifier(turn))
@@ -453,6 +506,9 @@ export function registerBackendIpc(
     ...profiles.snapshot(),
     switchBlockedReason: profileSwitchBlockedReason()
   }))
+  handle(profileChannels.resourceCounts, () =>
+    readProfileResourceCounts(server.storage.home, profiles.snapshot().profiles)
+  )
   function publishProfiles(): ProfileSnapshot {
     const snapshot = profiles.snapshot()
     for (const window of BrowserWindow.getAllWindows())
@@ -706,8 +762,21 @@ export function registerBackendIpc(
     })
   )
   handle(backendChannels.conversations, () =>
-    list<Conversation>('/conversations', 'after_conversation_id')
+    list<Conversation>('/conversations', 'after_conversation_id', 'desc')
   )
+  handle(backendChannels.conversation, async (id) => {
+    try {
+      return await request<Conversation>(`/conversations/${activityIdentifier(id)}`)
+    } catch (error) {
+      if (error instanceof Error && 'status' in error && error.status === 404) return null
+      throw error
+    }
+  })
+  handle(backendChannels.sidebarConversations, (after) => {
+    const query = new URLSearchParams()
+    if (after !== undefined) query.set('after_conversation_id', activityIdentifier(after))
+    return request(`/desktop/conversations?${query}`)
+  })
   handle(backendChannels.knowledges, () => list<Knowledge>('/knowledges', 'after_name'))
   function knowledgeFilesPath(name: unknown): string {
     if (typeof name !== 'string' || !name.trim() || name === '.' || name === '..') {

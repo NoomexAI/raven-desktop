@@ -11,9 +11,12 @@ export function registerNavigationIpc(
     return encodeURIComponent(value)
   }
   function page(path: string, key: string, cursor: unknown): Promise<unknown> {
-    if (cursor === undefined) return request(path)
-    if (typeof cursor !== 'string' || !cursor) throw new Error('Invalid navigation cursor.')
-    return request(`${path}?${new URLSearchParams({ [key]: cursor })}`)
+    const query = new URLSearchParams({ order: 'asc' })
+    if (cursor !== undefined) {
+      if (typeof cursor !== 'string' || !cursor) throw new Error('Invalid navigation cursor.')
+      query.set(key, cursor)
+    }
+    return request(`${path}?${query}`)
   }
   handle(navigationChannels.knowledges, (after) => page('/knowledges', 'after_name', after))
   handle(navigationChannels.files, (name, after) =>
@@ -26,8 +29,9 @@ export function registerNavigationIpc(
     ) {
       throw new Error('The section cursor must be a nonnegative integer.')
     }
-    const query = after === undefined ? '' : `?after_section_index=${after}`
-    return request(`/knowledges/${segment(name)}/files/${segment(file)}/sections${query}`)
+    const query = new URLSearchParams({ order: 'asc' })
+    if (after !== undefined) query.set('after_section_index', String(after))
+    return request(`/knowledges/${segment(name)}/files/${segment(file)}/sections?${query}`)
   })
   handle(navigationChannels.section, (name, file, id) =>
     request(`/knowledges/${segment(name)}/files/${segment(file)}/sections/${segment(id)}`)

@@ -20,7 +20,6 @@ export function createAgentTasks(deps: Dependencies): {
   send: (conversationId: string, query: string) => Promise<void>
   cancel: (id: string) => Promise<void>
   busy: (conversationId: string) => boolean
-  history: (conversationId: string) => Promise<AgentTurn[]>
   snapshot: () => AgentRun[]
 } {
   const runs = new Map<string, AgentRun>()
@@ -200,24 +199,5 @@ export function createAgentTasks(deps: Dependencies): {
       throw error
     }
   }
-  async function history(conversationId: string): Promise<AgentTurn[]> {
-    const ids = new Set<string>()
-    let cursor = 0
-    for (;;) {
-      const page = await deps.request<{ items: { turn_id: string }[]; next_cursor: number | null }>(
-        `${path(conversationId)}/messages?after_message_id=${cursor}`
-      )
-      page.items.forEach((message) => ids.add(message.turn_id))
-      if (page.next_cursor === null) break
-      if (page.next_cursor <= cursor) throw new Error('Invalid conversation history cursor.')
-      cursor = page.next_cursor
-    }
-    const turns: AgentTurn[] = []
-    for (const turnId of ids)
-      turns.push(
-        await deps.request<AgentTurn>(`${path(conversationId)}/turns/${encodeURIComponent(turnId)}`)
-      )
-    return turns
-  }
-  return { send, cancel, busy, history, snapshot: () => [...runs.values()] }
+  return { send, cancel, busy, snapshot: () => [...runs.values()] }
 }

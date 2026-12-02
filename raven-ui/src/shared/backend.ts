@@ -46,6 +46,9 @@ export const backendChannels = {
   quickAccessTasksChanged: 'desktop:quick-access-tasks-changed',
   cancelQuickAccessTask: 'desktop:cancel-quick-access-task',
   conversations: 'backend:conversations',
+  conversation: 'backend:conversation',
+  sidebarConversations: 'backend:sidebar-conversations',
+  conversationEdited: 'backend:conversation-edited',
   createConversation: 'backend:create-conversation',
   setConversationPinned: 'backend:set-conversation-pinned',
   renameConversation: 'backend:rename-conversation',
@@ -94,11 +97,18 @@ export type RetrievalSelection = {
   file_name?: string | null
 }
 
+export type ConversationSidebarPage = {
+  pinned: Conversation[]
+  items: Conversation[]
+  next_cursor: string | null
+}
+
 export type Conversation = {
   conversation_id: string
   title: string
   pinned: boolean
   created_at: string
+  last_edited: string
   scope: {
     selections: RetrievalSelection[]
   }
@@ -238,6 +248,9 @@ export interface BackendApi
   onQuickAccessTasks(listener: (tasks: QuickAccessTasks) => void): () => void
   cancelQuickAccessTask(section: QuickAccessTaskSection): Promise<void>
   listConversations(): Promise<Conversation[]>
+  getConversation(id: string): Promise<Conversation | null>
+  listSidebarConversations(after?: string): Promise<ConversationSidebarPage>
+  onConversationEdited(listener: () => void): () => void
   createConversation(selections: RetrievalSelection[]): Promise<Conversation>
   setConversationPinned(id: string, pinned: boolean): Promise<Conversation>
   renameConversation(id: string, title: string): Promise<Conversation>

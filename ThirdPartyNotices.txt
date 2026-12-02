@@ -1,7 +1,7 @@
 THIRD-PARTY NOTICES FOR RAVEN DESKTOP
 ====================================
 
-noomexai-raven 0.2.2 (Python backend)
+noomexai-raven 0.2.4 (Python backend)
 ------------------------------------
 
 MIT License

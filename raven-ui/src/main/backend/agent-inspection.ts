@@ -21,7 +21,7 @@ export function createAgentInspection(request: Request): {
     let cursor = 0
     for (;;) {
       const page = await request<{ items: AgentTurnMessage[]; next_cursor: number | null }>(
-        `${path}/messages?after_message_id=${cursor}`
+        `${path}/messages?order=asc&after_message_id=${cursor}`
       )
       messages.push(...page.items)
       if (page.next_cursor === null) break
@@ -43,7 +43,7 @@ export function createAgentInspection(request: Request): {
       const seenCursors = new Set<string>()
       for (;;) {
         const page: NavigationPage<KnowledgeFile> = await request(
-          `${base}${after ? `?after_file_id=${encodeURIComponent(after)}` : ''}`
+          `${base}?order=asc${after ? `&after_file_id=${encodeURIComponent(after)}` : ''}`
         )
         file = page.items.find((file) => file.file_name === source.file_name)
         if (file || page.next_cursor === null) break
@@ -58,7 +58,7 @@ export function createAgentInspection(request: Request): {
       let cursor = 0
       for (;;) {
         const page = await request<NavigationPage<KnowledgeSection, number>>(
-          `${base}/${encodeURIComponent(file.file_id)}/sections?after_section_index=${cursor}`
+          `${base}/${encodeURIComponent(file.file_id)}/sections?order=asc&after_section_index=${cursor}`
         )
         sections.push(...page.items)
         if (page.next_cursor === null) break

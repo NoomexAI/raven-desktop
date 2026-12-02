@@ -6,25 +6,25 @@ import { errorMessage } from './errorMessage'
 type Counts = { committedActivities: number; turns: number }
 
 export async function loadConversationCounts(
-  api: Pick<ActivitiesApi, 'listActivities'> & Pick<AgentApi, 'getAgentHistory'>,
+  api: Pick<ActivitiesApi, 'listActivities'> & Pick<AgentApi, 'countAgentTurns'>,
   conversationId: string
 ): Promise<Counts> {
   async function countActivities(): Promise<number> {
     let count = 0
     let cursor = 0
     for (;;) {
-      const page = await api.listActivities(conversationId, cursor)
+      const page = await api.listActivities(conversationId, cursor, 'asc')
       count += page.items.filter((item) => item.turn_id !== null).length
       if (page.next_cursor === null) return count
       if (page.next_cursor <= cursor) throw new Error('RAVEN returned an invalid activity cursor.')
       cursor = page.next_cursor
     }
   }
-  const [committedActivities, history] = await Promise.all([
+  const [committedActivities, turns] = await Promise.all([
     countActivities(),
-    api.getAgentHistory(conversationId)
+    api.countAgentTurns(conversationId)
   ])
-  return { committedActivities, turns: new Set(history.map((turn) => turn.turn_id)).size }
+  return { committedActivities, turns }
 }
 
 export function useConversationCounts(

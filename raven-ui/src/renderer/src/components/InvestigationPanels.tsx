@@ -1,22 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Conversation } from '../../../shared/backend'
 import { useIngestionQueue } from '../backend/useIngestionQueue'
-import { ResourcePanel } from './ResourcePanel'
+import { ResourcePanel, type ResourcePage } from './ResourcePanel'
 import type { InvestigationCreation } from './InvestigationCreationDialog'
 import { ConversationCard, KnowledgeCard } from './InvestigationCards'
 import { formatResourceDate } from './resourceDate'
 import { ConversationDetails } from './ConversationDetails'
-import { useTimelineRecency } from '../workspace/useTimelineRecency'
 import './resource-panel.css'
 
 const recentPageSize = 20
+
+async function recentConversations(after?: string): Promise<ResourcePage<Conversation>> {
+  const page = await window.api.listSidebarConversations(after)
+  const cursor = page.next_cursor
+  if (cursor !== null && (!cursor || cursor === after))
+    throw new Error('RAVEN returned an invalid conversation cursor.')
+  return {
+    items: [...page.pinned, ...page.items],
+    more: cursor === null ? undefined : () => recentConversations(cursor)
+  }
+}
+
+function listConversationResources(
+  searching: boolean
+): Promise<ResourcePage<Conversation> | Conversation[]> {
+  return searching ? window.api.listConversations() : recentConversations()
+}
 
 export function ConversationsPanel({
   refreshKey,
   connected,
   creation,
   onCreate,
-  activeConversationId,
+  activeConversation,
   lastConversationId,
   onOpen,
   onUpdate,
@@ -26,26 +42,42 @@ export function ConversationsPanel({
   connected: boolean
   creation?: InvestigationCreation
   onCreate: () => void
-  activeConversationId?: string
+  activeConversation?: Conversation
   lastConversationId?: string
   onOpen: (conversation: Conversation) => void
   onUpdate: (conversation: Conversation) => void
   onDelete: (id: string) => void
 }): React.JSX.Element {
   const [recentLimit, setRecentLimit] = useState(recentPageSize)
-  const editTimes = useTimelineRecency()
-  const recency = (item: Conversation): number =>
-    Math.max(Date.parse(item.created_at) || 0, editTimes.get(item.conversation_id) ?? 0)
+  const [editRevision, setEditRevision] = useState(0)
+  const [last, setLast] = useState<Conversation | null>(null)
+  useEffect(() => window.api.onConversationEdited(() => setEditRevision((value) => value + 1)), [])
+  useEffect(() => {
+    if (!connected || activeConversation || !lastConversationId) return
+    let current = true
+    void window.api.getConversation(lastConversationId).then(
+      (item) => {
+        if (current) setLast(item)
+      },
+      () => {
+        if (current) setLast(null)
+      }
+    )
+    return () => {
+      current = false
+    }
+  }, [activeConversation, connected, lastConversationId])
 
   return (
     <ResourcePanel
-      refreshKey={refreshKey}
+      refreshKey={`${refreshKey ?? ''}:${editRevision}`}
       title="Conversations"
       resource="conversation"
       connected={connected}
       scrollContent
+      searchAll
       onScrollBackToTop={() => setRecentLimit(recentPageSize)}
-      list={window.api.listConversations}
+      list={listConversationResources}
       creation={creation}
       onCreate={onCreate}
       identify={(item) => item.conversation_id}
@@ -56,18 +88,33 @@ export function ConversationsPanel({
       renderOverview={(items) => (
         <ConversationDetails
           refreshKey={refreshKey}
-          conversation={items.find((item) => item.conversation_id === activeConversationId)}
-          recent={items.find((item) => item.conversation_id === lastConversationId) ?? items[0]}
+          conversation={
+            items.find((item) => item.conversation_id === activeConversation?.conversation_id) ??
+            activeConversation
+          }
+          recent={
+            items.find((item) => item.conversation_id === lastConversationId) ??
+            (last?.conversation_id === lastConversationId ? (last ?? undefined) : undefined) ??
+            items.reduce<Conversation | undefined>(
+              (newest, item) => (!newest || item.last_edited > newest.last_edited ? item : newest),
+              undefined
+            )
+          }
           connected={connected}
           onResume={onOpen}
         />
       )}
-      renderList={({ items, searchTerms, replaceItem, removeItem }) => (
+      renderList={({ items, searchTerms, replaceItem, removeItem, loadMore, loadingMore }) => (
         <>
           {[true, false].map((pinned) => {
             const group = items.filter((item) => item.pinned === pinned)
             if (group.length === 0) return null
-            if (!pinned) group.sort((left, right) => recency(right) - recency(left))
+            if (pinned)
+              group.sort(
+                (left, right) =>
+                  right.created_at.localeCompare(left.created_at) ||
+                  right.conversation_id.localeCompare(left.conversation_id)
+              )
             const visible = pinned ? group : group.slice(0, recentLimit)
             return (
               <section
@@ -82,7 +129,7 @@ export function ConversationsPanel({
                       key={item.conversation_id}
                       conversation={item}
                       searchTerms={searchTerms}
-                      selected={activeConversationId === item.conversation_id}
+                      selected={activeConversation?.conversation_id === item.conversation_id}
                       connected={connected}
                       onSelect={() => onOpen(item)}
                       onUpdate={(item) => {
@@ -96,13 +143,18 @@ export function ConversationsPanel({
                     />
                   ))}
                 </ul>
-                {!pinned && group.length > recentLimit && (
+                {!pinned && (group.length > recentLimit || loadMore) && (
                   <button
                     className="resource-panel__see-more"
                     type="button"
-                    onClick={() => setRecentLimit((limit) => limit + recentPageSize)}
+                    disabled={loadingMore}
+                    onClick={() => {
+                      const next = recentLimit + recentPageSize
+                      if (group.length >= next || !loadMore) setRecentLimit(next)
+                      else loadMore(() => setRecentLimit(next))
+                    }}
                   >
-                    See more
+                    {loadingMore ? 'Loading…' : 'See more'}
                   </button>
                 )}
               </section>

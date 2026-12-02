@@ -1,25 +1,34 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { innerCanScroll } from './scroll-boundary'
-
-const pageSize = 20
+import { historyPageSize } from '../../../shared/pagination'
 const loadThreshold = 120
 
 type Range = { firstId: string; count: number }
-type ScrollAnchor = { viewport: HTMLElement; item?: HTMLElement; top: number; atEnd: boolean }
+type ScrollAnchor = {
+  conversationId: string
+  viewport: HTMLElement
+  item?: HTMLElement
+  top: number
+  atEnd: boolean
+  waiting: boolean
+}
 
 export function useHistoryWindow(
   conversationId: string | undefined,
   ids: readonly string[],
   content: RefObject<HTMLElement | null>,
   ready: boolean,
-  scrollToLatest = false
+  scrollToLatest = false,
+  loadEarlier?: () => Promise<boolean>
 ): { first: number; revealFrom: (id: string) => void } {
   const [ranges, setRanges] = useState<Map<string, Range>>(() => new Map())
+  const [reveal, setReveal] = useState<{ conversationId: string; firstId?: string }>()
   const anchor = useRef<ScrollAnchor>(undefined)
   const opened = useRef(false)
   const range = conversationId ? ranges.get(conversationId) : undefined
   const retained = range ? ids.indexOf(range.firstId) : -1
-  const first = retained < 0 ? Math.max(0, ids.length - (range?.count ?? pageSize)) : retained
+  const first =
+    retained < 0 ? Math.max(0, ids.length - (range?.count ?? historyPageSize)) : retained
 
   function retain(index: number): void {
     if (!conversationId || !ids[index]) return
@@ -28,7 +37,12 @@ export function useHistoryWindow(
   }
 
   // Keep the oldest displayed card in place when a new activity or turn arrives.
-  if (ready && ids.length && retained < 0) retain(first)
+  if (reveal) {
+    setReveal(undefined)
+    const before = reveal.firstId ? ids.indexOf(reveal.firstId) : first
+    if (reveal.conversationId === conversationId && before >= 0)
+      retain(Math.max(0, before - historyPageSize))
+  } else if (ready && ids.length && retained < 0) retain(first)
 
   function revealFrom(id: string): void {
     const index = ids.indexOf(id)
@@ -37,7 +51,9 @@ export function useHistoryWindow(
 
   useLayoutEffect(() => {
     const previous = anchor.current
+    if (ready && previous?.conversationId === conversationId && previous?.waiting) return
     anchor.current = undefined
+    if (!ready || previous?.conversationId !== conversationId) return
     const viewport = content.current?.parentElement
     if (!viewport) return
     if (previous?.viewport !== viewport) return
@@ -47,24 +63,41 @@ export function useHistoryWindow(
     } else if (previous.atEnd) {
       viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'instant' })
     }
-  }, [content, conversationId, first])
+  })
 
   const prepend = useEffectEvent((viewport: HTMLElement, item?: HTMLElement) => {
-    if (first === 0 || anchor.current) return
-    anchor.current = {
+    if (!conversationId || (first === 0 && !loadEarlier) || anchor.current) return
+    const position: ScrollAnchor = {
+      conversationId,
       viewport,
       item,
       top: item?.getBoundingClientRect().top ?? 0,
-      atEnd: viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1
+      atEnd: viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1,
+      waiting: !!loadEarlier
     }
-    retain(Math.max(0, first - pageSize))
+    anchor.current = position
+    if (!loadEarlier) {
+      retain(Math.max(0, first - historyPageSize))
+      return
+    }
+    const firstId = ids[first]
+    void loadEarlier().then((loaded) => {
+      if (anchor.current !== position) return
+      if (!loaded) {
+        anchor.current = undefined
+        return
+      }
+      position.waiting = false
+      setReveal({ conversationId, firstId })
+    })
   })
 
   const size = ids.length
+  const hasRemotePage = !!loadEarlier
   useLayoutEffect(() => {
     const root = content.current
     const viewport = root?.parentElement
-    if (!ready || !first || !root || !viewport) return
+    if (!ready || (!first && !hasRemotePage) || !root || !viewport) return
 
     function entries(): HTMLElement[] {
       return [...root!.querySelectorAll<HTMLElement>('[data-history-entry]')].filter(
@@ -74,14 +107,16 @@ export function useHistoryWindow(
     function headerHeight(): number {
       return root!.querySelector<HTMLElement>('.timeline__header')?.offsetHeight ?? 0
     }
-    function loadOlder(): void {
+    function visibleEntry(): HTMLElement | undefined {
       const visible = viewport!.getBoundingClientRect()
       const top = visible.top + headerHeight()
-      const current = entries().find((entry) => {
+      return entries().find((entry) => {
         const rect = entry.getBoundingClientRect()
         return rect.bottom > top && rect.top < visible.bottom
       })
-      prepend(viewport!, current)
+    }
+    function loadOlder(): void {
+      prepend(viewport!, visibleEntry())
     }
 
     let previousTop = viewport.scrollTop
@@ -95,7 +130,13 @@ export function useHistoryWindow(
       const top = viewport!.scrollTop
       const approachingTop = top < previousTop && top <= loadThreshold
       previousTop = top
-      if (approachingTop) loadOlder()
+      const pending = anchor.current
+      if (pending?.waiting && pending.viewport === viewport) {
+        const item = visibleEntry()
+        pending.item = item
+        pending.top = item?.getBoundingClientRect().top ?? 0
+        pending.atEnd = viewport!.scrollHeight - top - viewport!.clientHeight <= 1
+      } else if (approachingTop) loadOlder()
     }
     function onWheel(event: WheelEvent): void {
       if (
@@ -154,7 +195,7 @@ export function useHistoryWindow(
       resize.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [content, conversationId, first, ready, scrollToLatest, size])
+  }, [content, conversationId, first, hasRemotePage, ready, scrollToLatest, size])
 
   return { first, revealFrom }
 }

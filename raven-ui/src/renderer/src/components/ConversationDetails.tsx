@@ -1,7 +1,9 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Conversation } from '../../../shared/backend'
 import { useConversationAccess } from '../backend/useConversationAccess'
 import { useConversationCounts } from '../backend/useConversationCounts'
 import { formatResourceDate } from './resourceDate'
+import { UiIcon } from './UiIcon'
 import './conversation-details.css'
 
 const detailIcons = {
@@ -49,18 +51,66 @@ export function ConversationDetails({
   const [scopeOpen, setScopeOpen] = useState(true)
   const scopeId = useId()
   const selected = conversation ?? recent
+  const [showTotalsFor, setShowTotalsFor] = useState<string>()
+  const showTotals = !!selected && showTotalsFor === selected.conversation_id
   const { counts, error, loading } = useConversationCounts(
-    selected?.conversation_id,
+    showTotals ? selected?.conversation_id : undefined,
     connected,
     refreshKey
   )
   const access = useConversationAccess(selected ? [selected.conversation_id] : [], connected)
   const readOnly = selected && access.get(selected.conversation_id)?.access?.readOnly
+
+  const card = useRef<HTMLElement>(null)
+  const scopeList = useRef<HTMLUListElement>(null)
+  useLayoutEffect(() => {
+    const details = card.current
+    const list = scopeList.current
+    const first = list?.firstElementChild
+    if (!details || !list || !first) return
+    const last = list.children[1] ?? first
+
+    function measure(): void {
+      if (!details!.getClientRects().length) return
+      const cardHeight = details!.getBoundingClientRect().height
+      const listHeight = list!.getBoundingClientRect().height
+      const rowsHeight = last.getBoundingClientRect().bottom - first!.getBoundingClientRect().top
+      const minimum = Math.ceil(cardHeight - listHeight + rowsHeight)
+      const height = `${minimum}px`
+      if (details!.style.getPropertyValue('--conversation-details-scope-floor') !== height)
+        details!.style.setProperty('--conversation-details-scope-floor', height)
+    }
+
+    const resize = new ResizeObserver(measure)
+    resize.observe(first)
+    if (last !== first) resize.observe(last)
+    for (const section of details.children) {
+      if (section !== list.parentElement) resize.observe(section)
+    }
+    measure()
+    return () => {
+      resize.disconnect()
+      details.style.removeProperty('--conversation-details-scope-floor')
+    }
+  }, [connected, scopeOpen, selected, showTotals])
+
   return (
-    <section className="conversation-details" aria-label="Conversation details">
+    <section ref={card} className="conversation-details" aria-label="Conversation details">
       <div className="conversation-details__eyebrow">
         <span>{conversation ? 'Active conversation' : 'Continue working'}</span>
         {readOnly && <span className="conversation-details__read-only">Read-only</span>}
+        {selected && !conversation && (
+          <button
+            type="button"
+            className="icon-button conversation-details__resume"
+            aria-label="Resume in the tab"
+            data-tooltip="Resume in the tab"
+            disabled={!connected}
+            onClick={() => onResume(selected)}
+          >
+            <UiIcon name="open" />
+          </button>
+        )}
       </div>
       {selected ? (
         <>
@@ -85,6 +135,15 @@ export function ConversationDetails({
               {selected.title || 'Untitled conversation'}
             </h3>
           </div>
+          {!showTotals && connected && (
+            <button
+              type="button"
+              className="conversation-details__totals"
+              onClick={() => setShowTotalsFor(selected.conversation_id)}
+            >
+              Load activity totals
+            </button>
+          )}
           <div className="conversation-details__metadata">
             <div className="conversation-details__property">
               <span className="conversation-details__label">
@@ -126,13 +185,22 @@ export function ConversationDetails({
             >
               <DetailIcon kind="scope" />
               Scope
-              <svg width="8" height="14" viewBox="4 1 8 14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+              <svg
+                width="8"
+                height="14"
+                viewBox="4 1 8 14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                aria-hidden="true"
+              >
                 <path d={scopeOpen ? 'm4 6 4 4 4-4' : 'm8 4 4 4-4 4'} />
               </svg>
             </button>
             {scopeOpen && (
               <ul
                 id={scopeId}
+                ref={scopeList}
                 className="conversation-details__scope"
                 aria-label="Conversation scope"
                 tabIndex={0}
@@ -156,13 +224,6 @@ export function ConversationDetails({
               </ul>
             )}
           </div>
-          {!conversation && (
-            <div className="conversation-details__footer">
-              <button type="button" disabled={!connected} onClick={() => onResume(selected)}>
-                Resume <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          )}
         </>
       ) : (
         <p className="conversation-details__empty">
@@ -172,4 +233,3 @@ export function ConversationDetails({
     </section>
   )
 }
-import { useId, useState } from 'react'

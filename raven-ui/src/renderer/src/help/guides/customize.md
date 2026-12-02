@@ -15,6 +15,8 @@
 
 ## Keyboard shortcuts
 
+Choose **Help → Keyboard Shortcuts** to search by action or key combination.
+
 | Action                                 | Windows and Linux         | macOS                             |
 | -------------------------------------- | ------------------------- | --------------------------------- |
 | Focus the command palette              | Ctrl+P                    | Command+P                         |

@@ -5,6 +5,11 @@
   flex-direction: column;
 }
 
+:is(.quick-access, .quick-access *)::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
 .quick-access__header {
   display: flex;
   height: 36px;

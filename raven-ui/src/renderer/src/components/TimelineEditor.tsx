@@ -1,6 +1,8 @@
 import {
   Fragment,
   useCallback,
+  useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -146,6 +148,7 @@ export function TimelineEditor({
   const [editorCursor, setEditorCursor] = useState<TimelineEditorCursor>()
   const [commentTarget, setCommentTarget] = useState<TimelineCommentTarget>()
   const [editingComment, setEditingComment] = useState<CommentEdit>()
+  const [seekingComment, setSeekingComment] = useState<string>()
   const allRuns = latestActivityRuns(
     runs.filter((run) => run.conversationId === conversation.conversation_id)
   )
@@ -189,8 +192,27 @@ export function TimelineEditor({
   }
   const ownRuns = allRuns.filter((run) => !run.removed)
   const revision = ownRuns.map((run) => run.activityId ?? '').join(',') + agentRevision
-  const history = useActivityHistory(conversation.conversation_id, connected, revision)
-  const agentHistory = useAgentHistory(conversation.conversation_id, connected, agentRevision)
+  const searching = Boolean(search.query.trim()) || search.kind !== 'all'
+  const readAll = searching || !!seekingComment
+  const history = useActivityHistory(conversation.conversation_id, connected, revision, readAll)
+  const agentHistory = useAgentHistory(
+    conversation.conversation_id,
+    connected,
+    agentRevision,
+    readAll
+  )
+  const hasOlder = history.hasOlder || agentHistory.hasOlder
+  const loadingOlder = history.loadingOlder || agentHistory.loadingOlder
+  const historyError = history.error || agentHistory.error
+
+  async function loadOlder(): Promise<boolean> {
+    const requests = [
+      ...(history.hasOlder ? [history.loadOlder()] : []),
+      ...(agentHistory.hasOlder ? [agentHistory.loadOlder()] : [])
+    ]
+    const loaded = await Promise.all(requests)
+    return loaded.some(Boolean)
+  }
   const deletionLocked = agentBusy || history.loading || Boolean(history.error)
   const scopeBlocked = access?.access?.readOnly === true || (connected && !access?.access)
   const busy = scopeBlocked || agentBusy || ownRuns.some(taskIsActive)
@@ -223,7 +245,7 @@ export function TimelineEditor({
   }
   const byCard = new Map(allRuns.map((run) => [run.cardId, run]))
   const recorded = history.items.filter((activity) => !removedIds.has(activity.activity_id))
-  const cards = timelineEntries(recorded, ownRuns, agentHistory.turns, ownAgentRuns)
+  const cards = timelineEntries(recorded, ownRuns, agentHistory.items, ownAgentRuns)
   const visibleIds = new Set(
     cards.filter((entry) => timelineMatchesSearch(entry, search)).map((entry) => entry.id)
   )
@@ -236,7 +258,6 @@ export function TimelineEditor({
         : []
     )
   )
-  const searching = Boolean(search.query.trim()) || search.kind !== 'all'
   const activeLock =
     lockedId && (visibleIds.has(lockedId) || visibleDraftIds.has(lockedId)) ? lockedId : undefined
   useTimelineScrollLock(timeline, activeLock, releaseLock)
@@ -255,15 +276,17 @@ export function TimelineEditor({
     visibleIds,
     visibleDraftIds,
     searching,
-    editorCursor
+    editorCursor,
+    hasOlder || history.loading || agentHistory.loading
   )
   const cardIds = cards.map((card) => card.id)
   const { first, revealFrom } = useHistoryWindow(
     conversation.conversation_id,
     cardIds,
     timeline,
-    ready && connected && !history.loading && !agentHistory.loading && !searching && !activeLock,
-    true
+    ready && connected && !history.loading && !agentHistory.loading && !readAll && !activeLock,
+    true,
+    hasOlder && !historyError ? loadOlder : undefined
   )
   const renderedRows = first > 0 && !searching ? timelineWindow(rows, cardIds[first]) : rows
   const connectedRows = timelineConnections(renderedRows, commentGroups.isExpanded)
@@ -315,6 +338,10 @@ export function TimelineEditor({
       return
     }
     const first = timelineBlockStart(rows, row)
+    if (hasOlder && first.id === cards[0]?.id) {
+      if (!historyError) setSeekingComment(row.id)
+      return
+    }
     revealFrom(first.id)
     setEditingComment({
       beforeRowId: first.id,
@@ -322,6 +349,22 @@ export function TimelineEditor({
         first.kind === 'activity' && first.entry.kind === 'agent' ? first.entry.run?.id : undefined
     })
   }
+  const finishSeekingComment = useEffectEvent((id: string) => {
+    setSeekingComment(undefined)
+    if (historyError) return
+    const row = rows.find(
+      (row): row is TimelineCardRow =>
+        (row.kind === 'activity' || row.kind === 'draft') && row.id === id
+    )
+    if (row) editBlockComment(row)
+  })
+  useEffect(() => {
+    if (!seekingComment || history.loading || agentHistory.loading || loadingOlder) return
+    if (hasOlder && !historyError) return
+    const frame = requestAnimationFrame(() => finishSeekingComment(seekingComment))
+    return () => cancelAnimationFrame(frame)
+  }, [seekingComment, history.loading, agentHistory.loading, loadingOlder, hasOlder, historyError])
+
   function renderCommentEditor(location: TimelineCommentLocation): React.JSX.Element | null {
     if (
       !editingComment ||
@@ -510,11 +553,25 @@ export function TimelineEditor({
         <SearchHighlightFieldContext.Provider value={search.field ?? 'all'}>
           <SearchHighlightContext.Provider value={searchTerms}>
             <div className="timeline__editor">
-              {searching && visibleIds.size === 0 && visibleDraftIds.size === 0 && (
+              {loadingOlder && (
                 <p className="activity-muted" role="status">
-                  No matching activities or agent messages.
+                  {seekingComment
+                    ? 'Finding the start of the timeline block…'
+                    : searching
+                      ? 'Searching earlier history…'
+                      : 'Loading earlier timeline entries…'}
                 </p>
               )}
+              {searching &&
+                !hasOlder &&
+                !history.loading &&
+                !agentHistory.loading &&
+                visibleIds.size === 0 &&
+                visibleDraftIds.size === 0 && (
+                  <p className="activity-muted" role="status">
+                    No matching activities or agent messages.
+                  </p>
+                )}
               {renderedRows.map((row) => {
                 if (row.kind === 'comment') {
                   const commentEditor = renderCommentEditor(row.location)

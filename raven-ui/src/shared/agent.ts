@@ -24,6 +24,8 @@ export type AgentTurn = {
     reconstructed_sources?: ReconstructedFile[]
   } | null
 }
+export type AgentHistoryPage = { items: AgentTurn[]; next_cursor: number | null }
+
 export type AgentRun = QuickAccessTask & {
   id: string
   conversationId: string
@@ -41,6 +43,7 @@ export const agentChannels = {
   snapshot: 'agent:snapshot',
   changed: 'agent:changed',
   history: 'agent:history',
+  countTurns: 'agent:count-turns',
   chain: 'agent:chain',
   reconstructSource: 'agent:reconstruct-source'
 } as const
@@ -49,7 +52,8 @@ export interface AgentApi {
   cancelAgentRun(id: string): Promise<void>
   getAgentRuns(): Promise<AgentRun[]>
   onAgentRun(listener: (run: AgentRun) => void): () => void
-  getAgentHistory(conversationId: string): Promise<AgentTurn[]>
+  getAgentHistory(conversationId: string, after?: number): Promise<AgentHistoryPage>
+  countAgentTurns(conversationId: string): Promise<number>
   getAgentChain(conversationId: string, turnId: string): Promise<AgentChain>
   reconstructAgentSource(
     tabId: string,

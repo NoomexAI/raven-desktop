@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { AgentRun, AgentTurn } from '../../../shared/agent'
 import { taskIsActive, type Conversation } from '../../../shared/backend'
 import { AgentComposer } from './AgentComposer'
@@ -9,6 +9,7 @@ import type { ConversationAccessState } from '../../../shared/conversation-acces
 import { ConversationAccessNotice } from './ConversationAccessNotice'
 import { useAgentScroll } from '../backend/useAgentScroll'
 import { useHistoryWindow } from '../workspace/useHistoryWindow'
+import { useAgentHistory } from '../backend/useAgentHistory'
 import { useStreamedText } from '../backend/useStreamedText'
 
 function Reply({
@@ -90,10 +91,7 @@ export function AgentPanel({
   onOpenChain?: (turnId: string, query: string) => void
 }): React.JSX.Element {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [history, setHistory] = useState<{ id: string; turns: AgentTurn[] }>()
-  const [loadedKey, setLoadedKey] = useState('')
   const [failure, setFailure] = useState<{ id?: string; message: string }>()
-  const [refresh, setRefresh] = useState(0)
   const scroll = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const pendingSubmissions = useRef(new Set<string>())
@@ -105,51 +103,26 @@ export function AgentPanel({
     .filter((run) => run.status === 'completed')
     .map((run) => run.id)
     .join(',')
-  const turns = history && history.id === id ? history.turns : []
+  const history = useAgentHistory(id, connected, revision)
+  const turns = [...history.items].reverse()
   const saved = new Set(turns.map((turn) => turn.turn_id))
   const pending = ownRuns.filter((run) => !run.turnId || !saved.has(run.turnId))
-  const loadKey = `${id}:${revision}:${refresh}`
-  const loading = connected && !!id && loadedKey !== loadKey
-  const error = failure?.id === id ? failure?.message : ''
-  const followLatest = useAgentScroll(
-    scroll,
-    content,
-    id,
-    history?.id === id || loadedKey === loadKey || (!connected && pending.length > 0)
-  )
+  const { loading } = history
+  const error = (failure?.id === id ? failure?.message : '') || history.error
+  const followLatest = useAgentScroll(scroll, content, id, !loading || turns.length > 0)
   const { first } = useHistoryWindow(
     id,
     turns.map((turn) => turn.turn_id),
     content,
-    !loading && history?.id === id
+    !loading,
+    false,
+    history.hasOlder && !history.error ? history.loadOlder : undefined
   )
   // One keyed list keeps the live reply mounted when its committed turn enters history.
   const messages: { key: string; turn?: AgentTurn; run?: AgentRun }[] = [
     ...turns.slice(first).map((turn) => ({ key: turn.turn_id, turn })),
     ...pending.map((run) => ({ key: run.turnId ?? run.id, run }))
   ]
-  useEffect(() => {
-    if (!id || !connected) return
-    let current = true
-    void window.api.getAgentHistory(id).then(
-      (turns) => {
-        if (current) {
-          setHistory({ id, turns })
-          setLoadedKey(loadKey)
-          setFailure(undefined)
-        }
-      },
-      (error) => {
-        if (current) {
-          setFailure({ id, message: String(error) })
-          setLoadedKey(loadKey)
-        }
-      }
-    )
-    return () => {
-      current = false
-    }
-  }, [id, connected, loadKey])
   async function send(): Promise<void> {
     if (scopeBlocked) return
     if (
@@ -187,7 +160,10 @@ export function AgentPanel({
             type="button"
             data-tooltip="Refresh conversation"
             aria-label="Refresh conversation"
-            onClick={() => setRefresh((value) => value + 1)}
+            onClick={() => {
+              setFailure(undefined)
+              history.refresh()
+            }}
           >
             <svg
               width="16"
@@ -216,6 +192,7 @@ export function AgentPanel({
           >
             <div className="agent-panel__history" ref={content}>
               {loading && <p className="agent-panel__hint">Loading conversation…</p>}
+              {history.loadingOlder && <p className="agent-panel__hint">Loading earlier turns…</p>}
               {!loading && !turns.length && !pending.length && (
                 <p className="agent-panel__hint">
                   Ask the agent to investigate this conversation’s documents.

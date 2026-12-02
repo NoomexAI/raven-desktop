@@ -1,16 +1,33 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { defaultProfileId, type Profile, type ProfileSnapshot } from '../../../shared/profiles'
+import { Check } from '@icon-monks/react/icons/Check'
+import { DotsThreeVertical } from '@icon-monks/react/icons/DotsThreeVertical'
+import { Plus } from '@icon-monks/react/icons/Plus'
+import { StackPlus } from '@icon-monks/react/icons/StackPlus'
+import { Tag } from '@icon-monks/react/icons/Tag'
+import { User } from '@icon-monks/react/icons/User'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  defaultProfileId,
+  type Profile,
+  type ProfileResourceCounts,
+  type ProfileSnapshot
+} from '../../../shared/profiles'
 import { errorMessage } from '../backend/errorMessage'
 import { ProfileDetails } from './ProfileDetails'
+import { ProfileResourceTotals } from './ProfileResourceTotals'
 import { ProfileActionsMenu } from './ProfileActionsMenu'
 import { ResourceCreationDialog } from './ResourceCreationDialog'
+import { UiIcon } from './UiIcon'
+import { isEditMenuTarget } from './edit-menu-target'
 import './profiles-page.css'
 
 export function ProfilesPage(): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<ProfileSnapshot>()
+  const [resourceCounts, setResourceCounts] = useState<Record<string, ProfileResourceCounts>>({})
+  const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
   const [copyRuntime, setCopyRuntime] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
   const [switching, setSwitching] = useState<string>()
   const [error, setError] = useState('')
   const [previewId, setPreviewId] = useState<string>()
@@ -19,6 +36,11 @@ export function ProfilesPage(): React.JSX.Element {
   const [actionName, setActionName] = useState('')
   const [actionError, setActionError] = useState('')
   const [mutating, setMutating] = useState(false)
+  const listHeading = useRef<HTMLHeadingElement>(null)
+  const profileList = useRef<HTMLUListElement>(null)
+  const createButton = useRef<HTMLButtonElement>(null)
+  const createSection = useRef<HTMLElement>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
   const busy = creating || !!switching || mutating
   const closeMenu = useCallback(() => setMenu(undefined), [])
   const preview =
@@ -28,6 +50,7 @@ export function ProfilesPage(): React.JSX.Element {
     if (switching || mutating) return
     let current = true
     let revision = 0
+    let loadingCounts = false
     const load = (): void => {
       const requestRevision = revision
       void window.api.getProfiles().then(
@@ -38,6 +61,22 @@ export function ProfilesPage(): React.JSX.Element {
           if (current) setError(errorMessage(failure))
         }
       )
+      if (!loadingCounts) {
+        loadingCounts = true
+        void window.api
+          .getProfileResourceCounts()
+          .then(
+            (counts) => {
+              if (current && requestRevision === revision) setResourceCounts(counts)
+            },
+            () => {
+              // Keep the previous counts during pack operations and profile changes.
+            }
+          )
+          .finally(() => {
+            loadingCounts = false
+          })
+      }
     }
     const unsubscribe = window.api.onProfilesChanged((value) => {
       revision++
@@ -55,17 +94,50 @@ export function ProfilesPage(): React.JSX.Element {
       unsubscribe()
     }
   }, [switching, mutating])
+  useLayoutEffect(() => {
+    if (!createOpen || creating) return
+    createSection.current?.scrollTo({ top: 0 })
+    nameInput.current?.focus({ preventScroll: true })
+  }, [createOpen, creating])
+
+  useEffect(() => {
+    if (!createOpen || creating) return
+
+    function dismiss(event: Event): void {
+      const target = event.target
+      if (
+        target instanceof Node &&
+        !isEditMenuTarget(target) &&
+        !createSection.current?.contains(target) &&
+        !createButton.current?.contains(target)
+      )
+        setCreateOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss, true)
+    document.addEventListener('focusin', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true)
+      document.removeEventListener('focusin', dismiss)
+    }
+  }, [createOpen, creating])
+
+  function closeCreate(): void {
+    setCreateOpen(false)
+    createButton.current?.focus()
+  }
+
   async function create(event: FormEvent): Promise<void> {
     event.preventDefault()
     if (busy || !name.trim()) return
     setCreating(true)
-    setError('')
+    setCreateError('')
     try {
       setSnapshot(await window.api.createProfile(name.trim(), copyRuntime))
       setName('')
       setCopyRuntime(false)
+      closeCreate()
     } catch (failure) {
-      setError(errorMessage(failure))
+      setCreateError(errorMessage(failure))
     } finally {
       setCreating(false)
     }
@@ -80,6 +152,11 @@ export function ProfilesPage(): React.JSX.Element {
       setError(errorMessage(failure))
       setSwitching(undefined)
     }
+  }
+  function openMenu(profile: Profile, x: number, y: number): void {
+    if (busy) return
+    setPreviewId(profile.id)
+    setMenu({ profile, x, y })
   }
   function openAction(kind: 'rename' | 'delete', profile: Profile): void {
     if (busy || profile.id === defaultProfileId) return
@@ -108,110 +185,202 @@ export function ProfilesPage(): React.JSX.Element {
   return (
     <main className="workspace profiles-page" aria-labelledby="profiles-title">
       <div className="profiles-page__content">
-        <header>
-          <h1 id="profiles-title">Profiles</h1>
-          <p>Keep separate libraries and conversations in local profiles.</p>
-        </header>
-        {error && (
-          <p className="profiles-page__error" role="alert">
-            {error}
-          </p>
-        )}
-        <section aria-label="Available profiles">
-          <h2>Your profiles</h2>
-          <p className="profiles-page__hint">
-            Switching refreshes the workspace and closes open tabs and unsent drafts. Electron and
-            the backend keep running. Appearance stays shared; model configuration belongs to each
-            profile.
-          </p>
-          {snapshot?.switchBlockedReason && (
-            <p className="profiles-page__hint" role="status">
-              {snapshot.switchBlockedReason}
+        <div className="profiles-page__main">
+          <header className="profiles-page__header">
+            <span className="profiles-page__avatar">
+              <UiIcon name="layers" size={28} weight="regular" />
+            </span>
+            <div>
+              <h1 id="profiles-title">Profiles</h1>
+              <p>Keep separate libraries, conversations, and runtime settings in local profiles.</p>
+            </div>
+          </header>
+          <nav className="profiles-page__jump" aria-label="Profiles page sections">
+            <button
+              type="button"
+              onClick={() => {
+                profileList.current?.scrollTo({ top: 0 })
+                listHeading.current?.focus({ preventScroll: true })
+              }}
+            >
+              <UiIcon name="layers" />
+              Your profiles
+            </button>
+            <button
+              ref={createButton}
+              type="button"
+              aria-controls="create-profile-section"
+              aria-expanded={createOpen}
+              onClick={() => {
+                if (!busy) setCreateOpen((open) => !open)
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Create profile
+            </button>
+          </nav>
+          {error && (
+            <p className="profiles-page__error" role="alert">
+              {error}
             </p>
           )}
-          {!snapshot && <p className="profiles-page__hint">Loading profiles…</p>}
-          <ul className="profiles-page__list">
-            {snapshot?.profiles.map((profile) => (
-              <li
-                key={profile.id}
-                tabIndex={0}
-                aria-label={`View details for ${profile.name}`}
-                data-selected={preview?.id === profile.id}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget) return
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    setPreviewId(profile.id)
-                  }
-                }}
-                onClick={() => setPreviewId(profile.id)}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  if (busy) return
-                  event.currentTarget.focus({ preventScroll: true })
-                  setPreviewId(profile.id)
-                  const bounds = event.currentTarget.getBoundingClientRect()
-                  setMenu({
-                    profile,
-                    x: event.clientX || bounds.left,
-                    y: event.clientY || bounds.bottom
-                  })
-                }}
-              >
-                <div className="profiles-page__identity">
-                  <strong>{profile.name}</strong>
-                </div>
-                {snapshot.activeId === profile.id ? (
-                  <span className="profiles-page__active">Active</span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy || !!snapshot.switchBlockedReason}
-                    onClick={() => void select(profile.id)}
+          <section className="profiles-page__catalog" aria-labelledby="profile-list-title">
+            <h2 id="profile-list-title" ref={listHeading} tabIndex={-1}>
+              Your profiles
+              {snapshot && <span className="profiles-page__count">{snapshot.profiles.length}</span>}
+            </h2>
+            {snapshot?.switchBlockedReason && (
+              <p className="profiles-page__hint" role="status">
+                {snapshot.switchBlockedReason}
+              </p>
+            )}
+            {!snapshot && !error && <p className="profiles-page__hint">Loading profiles…</p>}
+            <ul ref={profileList} className="profiles-page__list">
+              {snapshot?.profiles.map((profile) => {
+                const active = snapshot.activeId === profile.id
+                const selected = preview?.id === profile.id
+                return (
+                  <li
+                    className="profiles-page__card"
+                    key={profile.id}
+                    data-selected={selected}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      const bounds = event.currentTarget.getBoundingClientRect()
+                      openMenu(
+                        profile,
+                        event.clientX || bounds.left,
+                        event.clientY || bounds.bottom
+                      )
+                    }}
                   >
-                    {switching === profile.id ? 'Switching…' : 'Switch profile'}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section aria-labelledby="create-profile-title">
-          <h2 id="create-profile-title">Create profile</h2>
-          <form onSubmit={(event) => void create(event)}>
-            <label className="profiles-page__field">
-              <span>Profile name</span>
-              <input
-                required
-                maxLength={80}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. Research"
-                disabled={busy}
-              />
-            </label>
-            <label className="profiles-page__checkbox">
-              <input
-                type="checkbox"
-                checked={copyRuntime}
-                onChange={(event) => setCopyRuntime(event.target.checked)}
-                disabled={busy}
-              />
-              Copy runtime settings from the current profile
-            </label>
-            <p className="profiles-page__hint">
-              Your new profile starts with an empty library and no conversations. Leave unchecked to
-              use Raven’s runtime defaults.
+                    <button
+                      className="profiles-page__card-select"
+                      type="button"
+                      aria-label={`View details for ${profile.name}`}
+                      aria-pressed={selected}
+                      onClick={() => setPreviewId(profile.id)}
+                    >
+                      <span className="profiles-page__avatar">
+                        <User size={24} aria-hidden="true" />
+                      </span>
+                      <span className="profiles-page__identity">
+                        <strong>{profile.name}</strong>
+                        {profile.id === defaultProfileId && (
+                          <span className="profiles-page__subtitle">Main workspace</span>
+                        )}
+                        <ProfileResourceTotals counts={resourceCounts[profile.id]} variant="card" />
+                      </span>
+                    </button>
+                    <div className="profiles-page__card-actions">
+                      {active ? (
+                        <span className="profiles-page__active">
+                          <Check size={14} aria-hidden="true" />
+                          Active
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="profiles-page__switch"
+                          data-tooltip="Switching closes open tabs and unsent drafts."
+                          disabled={busy || !!snapshot.switchBlockedReason}
+                          onClick={() => void select(profile.id)}
+                        >
+                          {switching === profile.id ? 'Switching…' : 'Switch profile'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="profiles-page__icon-button"
+                        aria-label={`Actions for ${profile.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menu?.profile.id === profile.id}
+                        data-tooltip="Profile actions"
+                        disabled={busy}
+                        onClick={(event) => {
+                          const bounds = event.currentTarget.getBoundingClientRect()
+                          openMenu(profile, bounds.left, bounds.bottom + 4)
+                        }}
+                      >
+                        <DotsThreeVertical size={18} weight="bold" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        </div>
+        <section
+          id="create-profile-section"
+          ref={createSection}
+          aria-labelledby="create-profile-title"
+          hidden={!createOpen}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || creating) return
+            event.preventDefault()
+            closeCreate()
+          }}
+        >
+          <header className="profiles-page__section-header">
+            <StackPlus size={21} aria-hidden="true" />
+            <div>
+              <h2 id="create-profile-title">Create profile</h2>
+              <p>Start a new workspace with its own library, conversations, and settings.</p>
+            </div>
+          </header>
+          {createError && (
+            <p className="profiles-page__error" role="alert">
+              {createError}
             </p>
+          )}
+          <form className="profiles-page__form" onSubmit={(event) => void create(event)}>
+            <label className="profiles-page__field">
+              <span className="profiles-page__field-title">Profile name</span>
+              <span className="profiles-page__input">
+                <Tag size={16} aria-hidden="true" />
+                <input
+                  ref={nameInput}
+                  required
+                  maxLength={80}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="e.g. Research, Writing, Experiments"
+                  disabled={busy}
+                />
+              </span>
+            </label>
+            <fieldset className="profiles-page__options">
+              <legend className="profiles-page__field-title">Options</legend>
+              <label className="profiles-page__checkbox">
+                <input
+                  type="checkbox"
+                  checked={copyRuntime}
+                  onChange={(event) => setCopyRuntime(event.target.checked)}
+                  disabled={busy}
+                  aria-describedby="profile-runtime-hint"
+                />
+                <span>Copy runtime settings from the current profile</span>
+              </label>
+              <p id="profile-runtime-hint" className="profiles-page__hint">
+                Leave unchecked to use Raven’s runtime defaults.
+              </p>
+            </fieldset>
             <div className="profiles-page__actions">
               <button type="submit" disabled={busy || !name.trim()}>
+                <Plus size={16} aria-hidden="true" />
                 {creating ? 'Creating…' : 'Create profile'}
               </button>
             </div>
           </form>
         </section>
       </div>
-      <ProfileDetails profile={preview} active={preview?.id === snapshot?.activeId} />
+      <ProfileDetails
+        key={preview?.id}
+        profile={preview}
+        counts={preview && resourceCounts[preview.id]}
+        active={preview?.id === snapshot?.activeId}
+      />
       {menu && (
         <ProfileActionsMenu
           {...menu}
