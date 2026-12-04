@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { createInterface } from 'node:readline'
-import { promisify, stripVTControlCharacters } from 'node:util'
+import { promisify } from 'node:util'
 import {
   pythonVersion,
   ravenVersion,
@@ -14,6 +14,7 @@ import {
   type BootstrapStage
 } from '../shared/bootstrap'
 import { installLockedPackages, type BootstrapCommandOptions } from './bootstrap-packages'
+import { cleanSetupOutput } from './bootstrap-log'
 import requirementsPath from './bootstrap-requirements.txt?asset&asarUnpack'
 
 const uvVersion = '0.13.10'
@@ -49,12 +50,6 @@ const exec = promisify(execFile)
 const sha256 = (buffer: Buffer): string => createHash('sha256').update(buffer).digest('hex')
 const windows = process.platform === 'win32'
 const uvName = windows ? 'uv.exe' : 'uv'
-
-function cleanOutput(text: string): string {
-  return stripVTControlCharacters(text)
-    .replace(/(https?:\/\/)[^\s/]+@/g, '$1[redacted]@')
-    .trim()
-}
 
 async function localDirectory(path: string): Promise<boolean> {
   const stat = await lstat(path).catch((error: NodeJS.ErrnoException) => {
@@ -136,7 +131,7 @@ export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
         for (const input of [stdout, stderr]) {
           if (!input) continue
           createInterface({ input, crlfDelay: Infinity }).on('line', (line) => {
-            const message = cleanOutput(line)
+            const message = cleanSetupOutput(line)
             if (message && !signal.aborted) reportOutput(message)
           })
         }
@@ -146,7 +141,7 @@ export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
     } catch (error) {
       signal.throwIfAborted()
       const failure = error as Error & { stderr?: string }
-      const details = cleanOutput(failure.stderr?.trim() || failure.message)
+      const details = cleanSetupOutput(failure.stderr?.trim() || failure.message)
       throw new Error(details.slice(-3000), {
         cause: error
       })

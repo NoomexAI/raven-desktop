@@ -28,6 +28,8 @@ The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop
 
 Setup normally runs once. On later launches, Raven reuses the installed environment and opens the workspace directly.
 
+If setup fails, look beside the app for `.raven/logs/bootstrap-error.log`. Raven saves the latest setup failure even when backend logging is set to **None**. You can also use **Copy diagnostics** on the setup page.
+
 If you move or rename the extracted app folder, Raven opens **Repair Raven setup** on the next launch to rebuild the Python environment for the new location. Move the entire folder together so your library and conversations in `raven-home/` move with it.
 
 ## Local models with Ollama

@@ -94,12 +94,22 @@ async def sidebar_conversations(
     }
 
 
+class BootstrapServer(uvicorn.Server):
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started:
+            logging.disable(sys.maxsize)
+
+
 def main() -> None:
     home = Path(sys.argv[1]).resolve()
     logging_path = home / "system_settings" / "desktop_logging.json"
     logging_disabled = (
         json.loads(logging_path.read_text(encoding="utf-8")).get("disabled", True)
         if logging_path.exists() else True
+    )
+    bootstrap_diagnostics = (
+        logging_disabled and len(sys.argv) > 4 and sys.argv[4] == "--bootstrap-diagnostics"
     )
     logs = Path(sys.argv[3]).resolve()
     handlers = [logging.NullHandler()]
@@ -108,7 +118,11 @@ def main() -> None:
         handlers = [RotatingFileHandler(
             logs / "raven.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
         ), logging.StreamHandler()]
-    logging.disable(sys.maxsize if logging_disabled else logging.NOTSET)
+    elif bootstrap_diagnostics:
+        handler = logging.StreamHandler()
+        handler.setLevel(logging.ERROR)
+        handlers = [handler]
+    logging.disable(sys.maxsize if logging_disabled and not bootstrap_diagnostics else logging.NOTSET)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
@@ -121,7 +135,7 @@ def main() -> None:
         # Initialize the sentence tokenizer before Uvicorn loads its HTTP protocol.
         split_by_sentence_tokenizer()("RAVEN is ready.")
         settings = replace(load_system_config(home), host="127.0.0.1")
-        logging.getLogger().setLevel(settings.log_level.upper())
+        logging.getLogger().setLevel(logging.ERROR if bootstrap_diagnostics else settings.log_level.upper())
         app = create_app(home, settings)
         configuration_path = sys.argv[2] if len(sys.argv) > 2 else str(Path(__file__).with_name("configuration.py"))
         configuration = runpy.run_path(configuration_path)
@@ -132,8 +146,10 @@ def main() -> None:
         app.add_api_route(
             "/api/v1/desktop/conversations", sidebar_conversations, methods=["GET"]
         )
-        server = uvicorn.Server(uvicorn.Config(
-            app, access_log=False, log_config=None, log_level=settings.log_level,
+        server_type = BootstrapServer if bootstrap_diagnostics else uvicorn.Server
+        server = server_type(uvicorn.Config(
+            app, access_log=False, log_config=None,
+            log_level="error" if bootstrap_diagnostics else settings.log_level,
             timeout_graceful_shutdown=5,
         ))
 
@@ -164,7 +180,8 @@ def main() -> None:
             )
             server.run(sockets=[listener])
     except Exception:
-        logging.getLogger(__name__).exception("RAVEN server failed")
+        if not logging_disabled:
+            logging.getLogger(__name__).exception("RAVEN server failed")
         raise
     finally:
         lock.release()

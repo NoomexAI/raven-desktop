@@ -27,6 +27,7 @@ import {
 import { configureDevelopmentPaths, configurePortablePaths } from './development-paths'
 import { createRuntimeBootstrap } from './bootstrap'
 import { createBootstrapPreview } from './bootstrap-preview'
+import { cleanSetupOutput, saveBootstrapFailure } from './bootstrap-log'
 import { bootstrapChannels, type BootstrapState } from '../shared/bootstrap'
 import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
@@ -427,6 +428,12 @@ async function initialize(): Promise<void> {
     if (!runtime || setupRun || shutdownStarted) return
     const controller = new AbortController()
     const { signal } = controller
+    const reportOutput = (line: string): void => {
+      if (signal.aborted) return
+      const message = cleanSetupOutput(line)
+      if (message)
+        publishSetup({ ...setup, output: [...(setup.output ?? []), message].slice(-200) })
+    }
     const promise = (async (): Promise<void> => {
       publishSetup({
         stage: 'checking',
@@ -439,23 +446,27 @@ async function initialize(): Promise<void> {
         const interpreter = await runtime.install(
           signal,
           (stage) => publishSetup({ ...setup, stage }),
-          (line) => publishSetup({ ...setup, output: [...(setup.output ?? []), line].slice(-200) }),
+          reportOutput,
           (download) => publishSetup({ ...setup, download })
         )
         signal.throwIfAborted()
         publishSetup({ ...setup, stage: 'backend' })
-        backend.start(interpreter, ravenHome, logs)
+        backend.start(interpreter, ravenHome, logs, reportOutput)
         while (backend.status.state === 'starting') await delay(200, undefined, { signal })
         if (backend.status.state === 'unavailable') throw new Error(backend.status.message)
         signal.throwIfAborted()
         await getMainWindow()?.loadURL(rendererUrl)
         showingSetup = false
       } catch (error) {
-        if (!signal.aborted)
-          publishSetup({
-            ...setup,
-            error: error instanceof Error ? error.message : String(error)
-          })
+        if (signal.aborted) return
+        const failed = {
+          ...setup,
+          error:
+            cleanSetupOutput(error instanceof Error ? error.message : String(error)) ||
+            'Raven setup failed.'
+        }
+        const failureLog = await saveBootstrapFailure(logs, app.getVersion(), failed)
+        if (!signal.aborted) publishSetup({ ...failed, failureLog })
       }
     })().finally(() => {
       setupRun = undefined

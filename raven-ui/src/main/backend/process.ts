@@ -26,7 +26,12 @@ export class RavenProcess {
     return this.requestLifetime.signal
   }
 
-  start(python: string, home: string, logs: string): void {
+  start(
+    python: string,
+    home: string,
+    logs: string,
+    reportStartupOutput?: (line: string) => void
+  ): void {
     this.launch = { python, home, logs }
     this.stopping = false
     this.requestLifetime = new AbortController()
@@ -34,25 +39,36 @@ export class RavenProcess {
     const env = { ...process.env, ...Object.fromEntries(this.credentials) }
     // TLS key logging is a debugging feature and may point to an inaccessible system pipe.
     delete env.SSLKEYLOGFILE
-    const child = spawn(python, ['-B', launcher, home, configuration, logs], {
+    const args = ['-B', launcher, home, configuration, logs]
+    if (reportStartupOutput) args.push('--bootstrap-diagnostics')
+    const child = spawn(python, args, {
       env,
       windowsHide: true
     })
     this.child = child
     child.stdin.on('error', () => {})
     child.stderr.on('data', (chunk: Buffer) => process.stderr.write(chunk))
+    if (reportStartupOutput) {
+      createInterface({ input: child.stderr }).on('line', (line) => {
+        if (this.child === child && this.status.state === 'starting') reportStartupOutput(line)
+      })
+    }
 
     const startupTimer = setTimeout(() => this.fail('RAVEN took too long to start.'), 60_000)
     const output = createInterface({ input: child.stdout })
     output.once('close', () => clearTimeout(startupTimer))
-    child.once('error', () => this.fail('Could not launch the configured Python interpreter.'))
-    child.once('close', () => {
+    child.once('error', (error) => {
+      reportStartupOutput?.(error.message)
+      this.fail('Could not launch the configured Python interpreter.')
+    })
+    child.once('close', (code, signal) => {
       for (const reply of this.credentialReplies.values()) {
         reply(new Error('RAVEN stopped before receiving the API key.'))
       }
       this.child = undefined
       if (!this.stopping && this.status.state !== 'unavailable') {
-        this.fail(`The RAVEN server exited. Check the logs in ${logs} for details.`)
+        const detail = signal ? `signal ${signal}` : `exit code ${code ?? 'unknown'}`
+        this.fail(`The RAVEN server exited (${detail}).`)
       }
     })
     let receivedConnection = false

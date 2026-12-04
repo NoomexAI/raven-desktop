@@ -102,6 +102,57 @@ function SetupPath({ label, path }: { label: string; path: string }): React.JSX.
   )
 }
 
+function SetupFailure({
+  error,
+  log,
+  retry
+}: {
+  error: string
+  log?: BootstrapState['failureLog']
+  retry: () => void
+}): React.JSX.Element {
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>()
+
+  async function copyDiagnostics(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('failed')
+    }
+  }
+
+  return (
+    <div className="bootstrap__failure">
+      <pre aria-label="Setup error" role="alert">
+        {error}
+      </pre>
+      {log && (
+        <p className="bootstrap__failure-log">
+          {log.path ? (
+            <>
+              Setup log saved to <code>{log.path}</code>
+            </>
+          ) : (
+            'Couldn’t save the setup log on disk.'
+          )}
+        </p>
+      )}
+      <div className="bootstrap__failure-actions">
+        <button type="button" onClick={retry}>
+          Retry setup
+        </button>
+        {log && (
+          <button type="button" onClick={() => void copyDiagnostics(log.text)}>
+            {copyStatus === 'copied' ? 'Diagnostics copied' : 'Copy diagnostics'}
+          </button>
+        )}
+      </div>
+      {copyStatus === 'failed' && <p role="status">Couldn’t copy the diagnostics.</p>}
+    </div>
+  )
+}
+
 export function BootstrapPage(): React.JSX.Element {
   const [state, setState] = useState<BootstrapState>({ stage: 'checking', repair: false })
   const [now, setNow] = useState(Date.now)
@@ -190,12 +241,7 @@ export function BootstrapPage(): React.JSX.Element {
                 </span>
                 <span className="bootstrap__step-label">{labels[stage][0]}</span>
                 {index === current && state.error && (
-                  <div className="bootstrap__failure" role="alert">
-                    <pre aria-label="Setup error">{state.error}</pre>
-                    <button type="button" onClick={retry}>
-                      Retry setup
-                    </button>
-                  </div>
+                  <SetupFailure error={state.error} log={state.failureLog} retry={retry} />
                 )}
               </li>
             ))}

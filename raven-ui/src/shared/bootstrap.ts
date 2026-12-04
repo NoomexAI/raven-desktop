@@ -40,6 +40,7 @@ export type BootstrapState = {
   output?: string[]
   download?: BootstrapDownload
   error?: string
+  failureLog?: { text: string; path?: string }
 }
 
 export interface BootstrapApi {
