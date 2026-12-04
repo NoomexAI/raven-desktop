@@ -48,7 +48,7 @@ export function ConversationDetails({
   refreshKey?: string
   onResume: (conversation: Conversation) => void
 }): React.JSX.Element {
-  const [scopeOpen, setScopeOpen] = useState(true)
+  const [scopeOpen, setScopeOpen] = useState(false)
   const scopeId = useId()
   const selected = conversation ?? recent
   const [showTotalsFor, setShowTotalsFor] = useState<string>()
