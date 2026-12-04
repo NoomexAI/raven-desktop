@@ -19,7 +19,7 @@ const labels = {
   environment: ['Create the virtual environment', 'Give Raven its own Python environment.'],
   packages: [
     'Install the Raven backend',
-    `Install Raven ${ravenVersion} and its locked dependencies.`
+    `Install noomexai-raven ${ravenVersion} and its locked dependencies.`
   ],
   backend: ['Start Raven', 'Wait for the local server to become ready.']
 } as const
