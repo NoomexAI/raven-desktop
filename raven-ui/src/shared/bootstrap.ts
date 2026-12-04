@@ -24,10 +24,18 @@ export type BootstrapDownload = {
   bytesPerSecond?: number
 }
 
+export type BootstrapPaths = {
+  install: string
+  python: string
+  environment: string
+  downloads: string
+  data: string
+}
+
 export type BootstrapState = {
   stage: BootstrapStage
   repair: boolean
-  location?: string
+  paths?: BootstrapPaths
   startedAt?: number
   output?: string[]
   download?: BootstrapDownload

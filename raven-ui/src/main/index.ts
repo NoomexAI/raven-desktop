@@ -26,6 +26,7 @@ import {
 } from '../shared/backend'
 import { configureDevelopmentPaths, configurePortablePaths } from './development-paths'
 import { createRuntimeBootstrap } from './bootstrap'
+import { createBootstrapPreview } from './bootstrap-preview'
 import { bootstrapChannels, type BootstrapState } from '../shared/bootstrap'
 import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
@@ -295,7 +296,34 @@ async function initialize(): Promise<void> {
     app.exit(1)
     return
   }
-  const ravenHome = join(storageRoot, app.isPackaged ? 'raven-home' : 'raven-dev-home')
+
+  electronApp.setAppUserModelId('com.noomexai.raven')
+  if (process.platform === 'darwin') app.dock?.setIcon(icon)
+  app.on('browser-window-created', (_, window) => {
+    optimizer.watchWindowShortcuts(window)
+  })
+  nativeTheme.on('updated', updateWindowTheme)
+
+  const previewSetup = Boolean(developmentUrl && process.argv.includes('--setup-preview'))
+  const runtime = app.isPackaged ? createRuntimeBootstrap(storageRoot) : undefined
+  let setup: BootstrapState = previewSetup
+    ? createBootstrapPreview(storageRoot)
+    : { stage: 'checking', repair: runtime?.hasPreviousSetup() ?? false, paths: runtime?.paths }
+  if (runtime || previewSetup) {
+    ipcMain.handle(bootstrapChannels.get, (event) => {
+      requireMainWindow(event, bootstrapUrl)
+      return setup
+    })
+  }
+  if (previewSetup) {
+    createWindow(bootstrapUrl)
+    app.on('activate', () => {
+      if (!getMainWindow()) createWindow(bootstrapUrl)
+    })
+    return
+  }
+
+  const ravenHome = runtime?.paths.data ?? join(storageRoot, 'raven-dev-home')
   const logs = join(storageRoot, '.raven', 'logs')
   const profiles = createProfiles(
     join(storageRoot, '.raven', 'profiles', 'profiles.json'),
@@ -389,26 +417,7 @@ async function initialize(): Promise<void> {
     storageRoot
   )
   statusHistory.recordStartup(backend.status)
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.noomexai.raven')
-  if (process.platform === 'darwin') app.dock?.setIcon(icon)
-
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
-
-  nativeTheme.on('updated', updateWindowTheme)
-
-  const runtime = app.isPackaged ? createRuntimeBootstrap(storageRoot) : undefined
   let showingSetup = false
-  let setup: BootstrapState = {
-    stage: 'checking',
-    repair: runtime?.hasPreviousSetup() ?? false,
-    location: storageRoot
-  }
   const publishSetup = (state: BootstrapState): void => {
     setup = state
     const window = getMainWindow()
@@ -422,7 +431,7 @@ async function initialize(): Promise<void> {
       publishSetup({
         stage: 'checking',
         repair: setup.repair,
-        location: storageRoot,
+        paths: runtime.paths,
         startedAt: Date.now()
       })
       try {
@@ -455,10 +464,6 @@ async function initialize(): Promise<void> {
   }
 
   if (runtime) {
-    ipcMain.handle(bootstrapChannels.get, (event) => {
-      requireMainWindow(event, bootstrapUrl)
-      return setup
-    })
     ipcMain.handle(bootstrapChannels.retry, (event) => {
       requireMainWindow(event, bootstrapUrl)
       runSetup()

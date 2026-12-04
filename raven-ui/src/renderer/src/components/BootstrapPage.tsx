@@ -63,34 +63,42 @@ function DownloadProgress({ download }: { download: BootstrapDownload }): React.
   )
 }
 
-function InstallLocation({ location }: { location: string }): React.JSX.Element {
+function SetupPath({ label, path }: { label: string; path: string }): React.JSX.Element {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   async function copyPath(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(location)
+      await navigator.clipboard.writeText(path)
       setStatus('copied')
     } catch {
       setStatus('failed')
     }
   }
 
+  const copyLabel = status === 'copied' ? `Copied path for ${label}` : `Copy path for ${label}`
+
   return (
-    <section className="bootstrap__location" aria-labelledby="bootstrap-location-title">
-      <div className="bootstrap__location-header">
-        <h2 id="bootstrap-location-title">Install location</h2>
-        <button type="button" onClick={() => void copyPath()}>
-          {status === 'copied' ? (
-            <Check size={14} aria-hidden="true" />
-          ) : (
-            <Copy size={14} aria-hidden="true" />
-          )}
-          {status === 'copied' ? 'Copied' : 'Copy path'}
-        </button>
+    <div className="bootstrap__path">
+      <div className="bootstrap__path-details">
+        <strong>{label}</strong>
+        <span className="single-line-title" data-tooltip={path}>
+          {path}
+        </span>
       </div>
-      <p>{location}</p>
+      <button
+        type="button"
+        aria-label={copyLabel}
+        data-tooltip={copyLabel}
+        onClick={() => void copyPath()}
+      >
+        {status === 'copied' ? (
+          <Check size={14} aria-hidden="true" />
+        ) : (
+          <Copy size={14} aria-hidden="true" />
+        )}
+      </button>
       {status === 'failed' && <p role="status">Couldn’t copy the path.</p>}
-    </section>
+    </div>
   )
 }
 
@@ -99,6 +107,7 @@ export function BootstrapPage(): React.JSX.Element {
   const [now, setNow] = useState(Date.now)
   const outputRef = useRef<HTMLPreElement>(null)
   const followOutput = useRef(true)
+  const usesTrafficLights = navigator.platform.startsWith('Mac')
   const current = bootstrapStages.indexOf(state.stage)
   const elapsed = state.startedAt ? Math.max(0, Math.floor((now - state.startedAt) / 1000)) : 0
   const elapsedLabel = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`
@@ -144,26 +153,22 @@ export function BootstrapPage(): React.JSX.Element {
 
   return (
     <>
-      <header className="title-bar bootstrap__title-bar" aria-hidden="true" />
+      <header className={usesTrafficLights ? 'title-bar title-bar--mac' : 'title-bar'}>
+        <div className="title-bar__content">
+          <div className="title-bar__start">
+            <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
+          </div>
+        </div>
+      </header>
       <main className="bootstrap" aria-labelledby="bootstrap-title">
         <div className="bootstrap__overview">
-          <header className="bootstrap__heading">
-            <img
-              className="bootstrap__logo"
-              src={ravenIcon}
-              alt=""
-              width={40}
-              height={40}
-              draggable={false}
-            />
-            <div>
-              <h1 id="bootstrap-title">{state.repair ? 'Repair Raven setup' : 'Set up Raven'}</h1>
-              <p className="bootstrap__subtitle">
-                {state.repair
-                  ? 'Raven is preparing its Python environment for this folder. Your library and conversations stay in place.'
-                  : 'Raven is setting up a private Python environment for your workspace.'}
-              </p>
-            </div>
+          <header>
+            <h1 id="bootstrap-title">{state.repair ? 'Repair Raven setup' : 'Set up Raven'}</h1>
+            <p className="bootstrap__subtitle">
+              {state.repair
+                ? 'Raven is preparing its Python environment for this folder. Your library and conversations stay in place.'
+                : 'Raven is setting up a private Python environment for your workspace.'}
+            </p>
           </header>
           <ol className="bootstrap__steps" aria-label="Setup steps">
             {bootstrapStages.map((stage, index) => (
@@ -195,7 +200,15 @@ export function BootstrapPage(): React.JSX.Element {
               </li>
             ))}
           </ol>
-          {state.location && <InstallLocation location={state.location} />}
+          {state.paths && (
+            <section className="bootstrap__locations" aria-label="Setup folders">
+              <SetupPath label="Install location" path={state.paths.install} />
+              <SetupPath label="CPython" path={state.paths.python} />
+              <SetupPath label="Virtual environment" path={state.paths.environment} />
+              <SetupPath label="Package downloads" path={state.paths.downloads} />
+              <SetupPath label="Raven data" path={state.paths.data} />
+            </section>
+          )}
         </div>
         <section className="bootstrap__status" aria-labelledby="bootstrap-status-title">
           <div className="bootstrap__status-header">

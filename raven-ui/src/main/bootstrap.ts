@@ -10,6 +10,7 @@ import {
   pythonVersion,
   ravenVersion,
   type BootstrapDownload,
+  type BootstrapPaths,
   type BootstrapStage
 } from '../shared/bootstrap'
 import { installLockedPackages, type BootstrapCommandOptions } from './bootstrap-packages'
@@ -67,6 +68,7 @@ async function localDirectory(path: string): Promise<boolean> {
 }
 
 interface RuntimeBootstrap {
+  paths: BootstrapPaths
   hasPreviousSetup(): boolean
   readyInterpreter(signal: AbortSignal): Promise<string | undefined>
   install(
@@ -77,10 +79,23 @@ interface RuntimeBootstrap {
   ): Promise<string>
 }
 
+export function getBootstrapDirectories(install: string): { root: string; paths: BootstrapPaths } {
+  const root = join(install, 'runtimes')
+  return {
+    root,
+    paths: {
+      install,
+      python: join(root, 'python'),
+      environment: join(root, 'venv'),
+      downloads: join(root, 'wheels'),
+      data: join(install, 'raven-home')
+    }
+  }
+}
+
 export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
-  const root = join(appRoot, 'runtimes')
-  const base = join(root, 'python')
-  const environment = join(root, 'venv')
+  const { root, paths } = getBootstrapDirectories(appRoot)
+  const { python: base, environment, downloads } = paths
   const python = join(environment, ...(windows ? ['Scripts', 'python.exe'] : ['bin', 'python']))
   const readyFile = join(environment, '.raven-runtime.json')
   const platform = `${process.platform}-${process.arch}`
@@ -240,6 +255,7 @@ export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
   }
 
   return {
+    paths,
     hasPreviousSetup: (): boolean => existsSync(environment),
     readyInterpreter,
     async install(signal, update, reportOutput, reportDownload): Promise<string> {
@@ -268,11 +284,12 @@ export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
         reportOutput
       })
       update('packages')
-      await localDirectory(join(root, 'wheels'))
+      await localDirectory(downloads)
       await installLockedPackages({
         uv,
         python,
         runtime: root,
+        wheels: downloads,
         requirements: requirementsPath,
         signal,
         run: (command, args, options) => run(command, args, signal, options),

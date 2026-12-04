@@ -22,6 +22,7 @@ interface PackageSetup {
   uv: string
   python: string
   runtime: string
+  wheels: string
   requirements: string
   signal: AbortSignal
   run: RunCommand
@@ -60,13 +61,13 @@ export async function installLockedPackages({
   uv,
   python,
   runtime,
+  wheels,
   requirements,
   signal,
   run,
   reportOutput,
   reportDownload
 }: PackageSetup): Promise<void> {
-  const wheels = join(runtime, 'wheels')
   await mkdir(wheels, { recursive: true })
   const syncArgs = [
     'pip',

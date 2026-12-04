@@ -72,7 +72,12 @@ function startWorkspace(): void {
 }
 
 if (new URL(window.location.href).searchParams.get('bootstrap') === '1') {
-  createRoot(document.getElementById('root')!).render(<BootstrapPage />)
+  createRoot(document.getElementById('root')!).render(
+    <>
+      <BootstrapPage />
+      <Tooltips />
+    </>
+  )
 } else {
   startWorkspace()
 }
