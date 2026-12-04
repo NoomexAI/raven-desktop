@@ -23,7 +23,7 @@ The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop
 1. Extract the ZIP into a writable location and keep the extracted files together.
 2. Open `raven.exe` on Windows, `Raven.app` on macOS, or run `./raven` from the extracted folder on Linux.
 3. On first launch, Raven opens **Set up Raven**. It needs an internet connection to download Python and the backend, which it installs in `runtimes/` beside the app. The **Setup activity** panel shows download and installation progress.
-4. Keep Raven open until setup finishes. The main workspace opens automatically when the local backend is ready.
+4. Keep Raven open until setup finishes. Raven uses pip to download the backend packages from PyPI, and download speeds can vary by region. On slower connections to PyPI, setup can take 30–40 minutes. The main workspace opens automatically when the local backend is ready.
 5. Open **Settings → Models** to configure a language model and an embedding model. To run them on your machine, follow [Local models with Ollama](#local-models-with-ollama). Then create a knowledge in **Library** and ingest files. Use **Help** in Raven for step-by-step guides.
 
 Setup normally runs once. On later launches, Raven reuses the installed environment and opens the workspace directly.
