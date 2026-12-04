@@ -20,10 +20,13 @@ source-references/
 # Plans
 plans/
 
-# Local RAVEN development data
-/raven-dev-home/
-/.raven/
-/.raven-electron/
+# Local Raven data, runtimes, and packs
+raven-dev-home/
+raven-home/
+runtimes/
+.raven/
+.raven-electron/
+*.raven
 
 # Node
 node_modules/
@@ -33,6 +36,12 @@ dist/
 dist-electron/
 out/
 release/
-.DS_Store
+raven-desktop-[0-9]*/
+raven-desktop-[0-9]*.zip
+*.tsbuildinfo
 .eslintcache
 *.log*
+
+# OS metadata
+.DS_Store
+Thumbs.db
