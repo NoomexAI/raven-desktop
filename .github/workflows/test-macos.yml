@@ -1,0 +1,75 @@
+name: Test macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner (macos-15 is Apple Silicon)
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+        default: macos-15
+
+permissions:
+  contents: read
+
+jobs:
+  first-launch:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        working-directory: raven-ui
+        run: npm ci
+
+      - name: Build the macOS ZIP
+        working-directory: raven-ui
+        run: npm run build:mac
+
+      - name: Test the packaged app's first launch
+        shell: bash
+        timeout-minutes: 55
+        env:
+          DEBUG: pw:browser
+        run: |
+          smoke_home="$RUNNER_TEMP/raven-smoke"
+          diagnostics="$RUNNER_TEMP/raven-diagnostics"
+          archives=(dist/raven-desktop-*-mac-*.zip)
+          if [[ ${#archives[@]} -ne 1 || ! -f "${archives[0]}" ]]; then
+            echo 'Expected exactly one macOS release ZIP.' >&2
+            exit 1
+          fi
+          mkdir -p "$smoke_home" "$diagnostics"
+          ditto -x -k "${archives[0]}" "$smoke_home"
+          release="$(basename "${archives[0]}" .zip)"
+          executable="$smoke_home/$release/Raven.app/Contents/MacOS/Raven"
+          node raven-ui/scripts/test-packaged-startup.cjs "$executable" 2>&1 | tee "$diagnostics/launch.log"
+
+      - name: Collect bootstrap failure log
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/raven-diagnostics"
+          for log in "$RUNNER_TEMP/raven-smoke"/*/.raven/logs/bootstrap-error.log; do
+            if [[ -f "$log" ]]; then
+              cp "$log" "$RUNNER_TEMP/raven-diagnostics/bootstrap-error.log"
+            fi
+          done
+
+      - name: Upload startup diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-startup-diagnostics-${{ runner.arch }}
+          path: ${{ runner.temp }}/raven-diagnostics
+          if-no-files-found: ignore
+          retention-days: 7
