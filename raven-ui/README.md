@@ -22,13 +22,20 @@ $ npm run dev
 
 ### Build
 
+Run the build on the target OS from this directory. The commands use the architecture of the installed Node.js runtime.
+
 ```bash
-# For windows
-$ npm run build:win
+# Automatically select the current OS
+npm run package
 
-# For macOS
-$ npm run build:mac
+# On Windows
+npm run build:win
 
-# For Linux
-$ npm run build:linux
+# On macOS
+npm run build:mac
+
+# On Linux
+npm run build:linux
 ```
+
+Each build prints its own output under the project root, for example `dist/raven-desktop-0-1-0-win-x64-<suffix>/`. On Windows, launch `raven.exe` directly from that folder with its neighboring files in place. On macOS, copy `Raven.app` from the DMG into a writable folder before opening it. On Linux, use the AppImage.

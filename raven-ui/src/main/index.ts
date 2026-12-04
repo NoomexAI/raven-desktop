@@ -10,7 +10,8 @@ import {
   nativeTheme,
   type IpcMainInvokeEvent
 } from 'electron'
-import { dirname, join } from 'path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../build/icon.png?asset'
@@ -23,7 +24,9 @@ import {
   type QuickAccessRoute,
   type QuickAccessSection
 } from '../shared/backend'
-import { configureDevelopmentPaths } from './development-paths'
+import { configureDevelopmentPaths, configurePortablePaths } from './development-paths'
+import { createRuntimeBootstrap } from './bootstrap'
+import { bootstrapChannels, type BootstrapState } from '../shared/bootstrap'
 import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
 import { createProfiles } from './profiles'
@@ -50,6 +53,7 @@ async function confirmDiscardTimelineChanges(error: unknown): Promise<boolean> {
 }
 
 async function flushTimelineWindow(window: BrowserWindow): Promise<void> {
+  if (window.webContents.getURL() === bootstrapUrl) return
   let failure: unknown
   try {
     await timelineWindows?.flush(window)
@@ -65,7 +69,21 @@ async function flushTimelineWindow(window: BrowserWindow): Promise<void> {
 }
 
 const projectRoot = join(app.getAppPath(), '..')
-if (!app.isPackaged) configureDevelopmentPaths(projectRoot)
+const executable = app.getPath('exe')
+const appImage = process.platform === 'linux' ? process.env.APPIMAGE : undefined
+const storageRoot = app.isPackaged
+  ? process.platform === 'darwin'
+    ? resolve(dirname(executable), '../../..')
+    : dirname(appImage && isAbsolute(appImage) ? appImage : executable)
+  : projectRoot
+let pathError: unknown
+try {
+  if (app.isPackaged) configurePortablePaths(storageRoot)
+  else configureDevelopmentPaths(projectRoot)
+} catch (error) {
+  pathError = error
+}
+if (app.isPackaged && !pathError && !app.requestSingleInstanceLock()) app.exit(0)
 
 const windowInitialWidth = 1280
 const windowInitialHeight = 800
@@ -78,6 +96,9 @@ const rendererFile = join(__dirname, '../renderer/index.html')
 const developmentUrl = is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
 const rendererUrl = developmentUrl ? new URL(developmentUrl).href : pathToFileURL(rendererFile).href
 const quickAccessUrl = new URL('#quick-access', rendererUrl).href
+const setupLocation = new URL(rendererUrl)
+setupLocation.searchParams.set('bootstrap', '1')
+const bootstrapUrl = setupLocation.href
 const statusHistory = createStatusHistory((entry) => {
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(backendChannels.statusHistoryChanged, entry)
@@ -103,13 +124,13 @@ function getMainWindow(): BrowserWindow | undefined {
   return BrowserWindow.getAllWindows().find((window) => window !== quickAccessWindow)
 }
 
-function requireMainWindow(event: IpcMainInvokeEvent): BrowserWindow {
+function requireMainWindow(event: IpcMainInvokeEvent, url = rendererUrl): BrowserWindow {
   const window = getMainWindow()
   if (
     !window ||
     event.sender !== window.webContents ||
     event.senderFrame !== event.sender.mainFrame ||
-    event.senderFrame.url !== rendererUrl
+    event.senderFrame.url !== url
   ) {
     throw new Error('This page cannot control the RAVEN window.')
   }
@@ -203,7 +224,7 @@ function updateWindowTheme(): void {
   }
 }
 
-function createWindow(): void {
+function createWindow(url = rendererUrl): void {
   const { backgroundColor, titleBarOverlay } = getWindowTheme()
   // Create the browser window.
   const mainWindow = new BrowserWindow({
@@ -262,33 +283,26 @@ function createWindow(): void {
     return { action: 'deny' }
   })
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
-  if (developmentUrl) {
-    mainWindow.loadURL(developmentUrl)
-  } else {
-    mainWindow.loadFile(rendererFile)
-  }
+  void mainWindow.loadURL(url)
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-  const storageRoot = app.isPackaged ? dirname(app.getPath('exe')) : projectRoot
-  const ravenHome = app.isPackaged
-    ? join(app.getPath('userData'), 'raven-home')
-    : join(projectRoot, 'raven-dev-home')
+async function initialize(): Promise<void> {
+  if (pathError) {
+    dialog.showErrorBox(
+      'Raven needs a writable folder',
+      `Move Raven to a writable folder and open it again.\n\n${String(pathError)}`
+    )
+    app.exit(1)
+    return
+  }
+  const ravenHome = join(storageRoot, app.isPackaged ? 'raven-home' : 'raven-dev-home')
+  const logs = join(storageRoot, '.raven', 'logs')
   const profiles = createProfiles(
     join(storageRoot, '.raven', 'profiles', 'profiles.json'),
     ravenHome
   )
   statusHistory.selectProfile(profiles.activeId())
-  const appearanceDirectory = join(
-    app.isPackaged ? dirname(app.getPath('exe')) : projectRoot,
-    '.raven',
-    'appearence'
-  )
+  const appearanceDirectory = join(storageRoot, '.raven', 'appearence')
   appearance.load(join(appearanceDirectory, 'appearance.json'))
   generalStore = createGeneralStore(
     join(storageRoot, '.raven', 'preferences'),
@@ -325,7 +339,7 @@ app.whenReady().then(() => {
   registerGeneralIpc(generalStore, rendererUrl, profiles.activeId, {
     home: ravenHome,
     appearance: appearanceDirectory,
-    logs: join(storageRoot, '.raven', 'logs')
+    logs
   })
   const menu = Menu.getApplicationMenu() ?? new Menu()
   const viewMenu = menu.items.find(
@@ -374,25 +388,9 @@ app.whenReady().then(() => {
     generalStore.timelines,
     storageRoot
   )
-  const python =
-    process.env.RAVEN_PYTHON ??
-    (app.isPackaged
-      ? process.platform === 'win32'
-        ? 'python.exe'
-        : 'python3'
-      : join(
-          projectRoot,
-          'venv',
-          ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'])
-        ))
   statusHistory.recordStartup(backend.status)
-  backend.start(
-    python,
-    ravenHome,
-    join(app.isPackaged ? dirname(app.getPath('exe')) : projectRoot, '.raven', 'logs')
-  )
   // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+  electronApp.setAppUserModelId('com.noomexai.raven')
   if (process.platform === 'darwin') app.dock?.setIcon(icon)
 
   // Default open or close DevTools by F12 in development
@@ -404,17 +402,108 @@ app.whenReady().then(() => {
 
   nativeTheme.on('updated', updateWindowTheme)
 
-  createWindow()
+  const runtime = app.isPackaged ? createRuntimeBootstrap(storageRoot) : undefined
+  let showingSetup = false
+  let setup: BootstrapState = {
+    stage: 'checking',
+    repair: runtime?.hasPreviousSetup() ?? false,
+    location: storageRoot
+  }
+  const publishSetup = (state: BootstrapState): void => {
+    setup = state
+    const window = getMainWindow()
+    if (window && !window.isDestroyed()) window.webContents.send(bootstrapChannels.changed, state)
+  }
+  function runSetup(): void {
+    if (!runtime || setupRun || shutdownStarted) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const promise = (async (): Promise<void> => {
+      publishSetup({
+        stage: 'checking',
+        repair: setup.repair,
+        location: storageRoot,
+        startedAt: Date.now()
+      })
+      try {
+        if (backend.status.state === 'unavailable') await backend.stop(true)
+        const interpreter = await runtime.install(
+          signal,
+          (stage) => publishSetup({ ...setup, stage }),
+          (line) => publishSetup({ ...setup, output: [...(setup.output ?? []), line].slice(-200) }),
+          (download) => publishSetup({ ...setup, download })
+        )
+        signal.throwIfAborted()
+        publishSetup({ ...setup, stage: 'backend' })
+        backend.start(interpreter, ravenHome, logs)
+        while (backend.status.state === 'starting') await delay(200, undefined, { signal })
+        if (backend.status.state === 'unavailable') throw new Error(backend.status.message)
+        signal.throwIfAborted()
+        await getMainWindow()?.loadURL(rendererUrl)
+        showingSetup = false
+      } catch (error) {
+        if (!signal.aborted)
+          publishSetup({
+            ...setup,
+            error: error instanceof Error ? error.message : String(error)
+          })
+      }
+    })().finally(() => {
+      setupRun = undefined
+    })
+    setupRun = { controller, promise }
+  }
+
+  if (runtime) {
+    ipcMain.handle(bootstrapChannels.get, (event) => {
+      requireMainWindow(event, bootstrapUrl)
+      return setup
+    })
+    ipcMain.handle(bootstrapChannels.retry, (event) => {
+      requireMainWindow(event, bootstrapUrl)
+      runSetup()
+    })
+  }
+
+  const interpreter = runtime
+    ? await runtime.readyInterpreter(AbortSignal.timeout(20_000)).catch(() => undefined)
+    : (process.env.RAVEN_PYTHON ??
+      join(
+        projectRoot,
+        'venv',
+        ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'])
+      ))
+  if (interpreter) backend.start(interpreter, ravenHome, logs)
+  showingSetup = !interpreter
+  createWindow(showingSetup ? bootstrapUrl : rendererUrl)
+  if (showingSetup) runSetup()
+
+  app.on('second-instance', () => {
+    const window = getMainWindow()
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+  })
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow(showingSetup ? bootstrapUrl : rendererUrl)
+    }
   })
-})
+}
+
+void app
+  .whenReady()
+  .then(initialize)
+  .catch((error: unknown) => {
+    dialog.showErrorBox('Raven could not start', String(error))
+    app.exit(1)
+  })
 
 let shutdownStarted = false
 let shutdownComplete = false
+let setupRun: { controller: AbortController; promise: Promise<void> } | undefined
 app.on('before-quit', (event) => {
   if (shutdownComplete) return
   event.preventDefault()
@@ -422,6 +511,8 @@ app.on('before-quit', (event) => {
   shutdownStarted = true
   void (async () => {
     try {
+      setupRun?.controller.abort()
+      await setupRun?.promise
       for (const window of BrowserWindow.getAllWindows()) await flushTimelineWindow(window)
       await backend.stop().catch((error) => console.error('Could not stop the backend:', error))
       // Stopping a running turn can produce a final layout update.

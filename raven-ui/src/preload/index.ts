@@ -13,6 +13,7 @@ import type { TimelineRecencyUpdate } from '../shared/timeline'
 import { packChannels } from '../shared/pack'
 import { windowViewChannels } from '../shared/window-view'
 import { keyboardShortcutChannel } from '../shared/keyboard-shortcuts'
+import { bootstrapChannels, type BootstrapApi } from '../shared/bootstrap'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const receive = (_event: IpcRendererEvent, value: T): void => listener(value)
@@ -22,9 +23,10 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Pin this renderer to its initial profile. Old pages cannot issue work against a
 // newly selected profile while the workspace is being refreshed.
-const rendererProfile = ipcRenderer
-  .invoke(profileChannels.list)
-  .then((snapshot: ProfileSnapshot) => snapshot.activeId)
+const isBootstrap = new URL(window.location.href).searchParams.get('bootstrap') === '1'
+const rendererProfile = isBootstrap
+  ? undefined
+  : ipcRenderer.invoke(profileChannels.list).then((snapshot: ProfileSnapshot) => snapshot.activeId)
 async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   if (channel === profileChannels.list) return ipcRenderer.invoke(channel)
   const profileId = await rendererProfile
@@ -50,7 +52,7 @@ const api: BackendApi = {
   getTimelineRecency: () => invoke(generalChannels.getTimelineRecency),
   onTimelineRecencyChanged: (listener) =>
     subscribe(generalChannels.timelineRecencyChanged, (update: TimelineRecencyUpdate) => {
-      void rendererProfile.then(
+      void rendererProfile?.then(
         (profileId) => {
           if (update.profileId === profileId) listener(update)
         },
@@ -173,16 +175,27 @@ const api: BackendApi = {
   createKnowledge: (name, summary) => invoke(backendChannels.createKnowledge, name, summary)
 }
 
+const bootstrap: BootstrapApi = {
+  getState: () => ipcRenderer.invoke(bootstrapChannels.get),
+  onChange: (listener) => subscribe(bootstrapChannels.changed, listener),
+  retry: () => ipcRenderer.invoke(bootstrapChannels.retry)
+}
+
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
 // just add to the DOM global.
 if (process.contextIsolated) {
   try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
+    if (isBootstrap) contextBridge.exposeInMainWorld('bootstrap', bootstrap)
+    else {
+      contextBridge.exposeInMainWorld('electron', electronAPI)
+      contextBridge.exposeInMainWorld('api', api)
+    }
   } catch (error) {
     console.error(error)
   }
+} else if (isBootstrap) {
+  Object.assign(window, { bootstrap })
 } else {
   // @ts-ignore (define in dts)
   window.electron = electronAPI

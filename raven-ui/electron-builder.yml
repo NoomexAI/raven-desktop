@@ -1,27 +1,24 @@
-appId: com.electron.app
-productName: raven-ui
+appId: com.noomexai.raven
+productName: Raven
 directories:
   buildResources: build
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!scripts/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
-  - out/main/chunks/serve-*.py
+  - out/main/chunks/*.py
+  - out/main/chunks/bootstrap-requirements-*.txt
 win:
-  executableName: raven-ui
-nsis:
-  installerIcon: build/icon.ico
-  uninstallerIcon: build/icon.ico
-  artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
+  executableName: raven
+  target: dir
 mac:
+  target: dmg
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
@@ -32,10 +29,7 @@ mac:
 dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
-  target:
-    - AppImage
-    - snap
-    - deb
+  target: AppImage
   maintainer: electronjs.org
   category: Utility
 appImage:

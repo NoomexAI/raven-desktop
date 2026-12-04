@@ -3,7 +3,19 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 export function configureDevelopmentPaths(projectRoot: string): void {
-  const profile = join(projectRoot, '.raven-electron')
+  configurePaths(join(projectRoot, '.raven-electron'))
+}
+
+export function configurePortablePaths(root: string): void {
+  configurePaths(join(root, '.raven', 'electron'))
+  const cache = join(root, '.raven', 'electron', 'cache')
+  process.env.NLTK_DATA = join(cache, 'nltk')
+  process.env.TIKTOKEN_CACHE_DIR = join(cache, 'tiktoken')
+  delete process.env.PYTHONHOME
+  delete process.env.PYTHONPATH
+}
+
+function configurePaths(profile: string): void {
   const temp = join(profile, 'temp')
   const crashDumps = join(profile, 'crash-dumps')
 
