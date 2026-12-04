@@ -24,11 +24,26 @@ The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop
 2. Open `raven.exe` on Windows, `Raven.app` on macOS, or run `./raven` from the extracted folder on Linux.
 3. On first launch, Raven opens **Set up Raven**. It needs an internet connection to download Python and the backend, which it installs in `runtimes/` beside the app. The **Setup activity** panel shows download and installation progress.
 4. Keep Raven open until setup finishes. The main workspace opens automatically when the local backend is ready.
-5. Open **Settings → Models** to configure a language model and an embedding model. Then create a knowledge in **Library** and ingest files. Use **Help** in Raven for step-by-step guides.
+5. Open **Settings → Models** to configure a language model and an embedding model. To run them on your machine, follow [Local models with Ollama](#local-models-with-ollama). Then create a knowledge in **Library** and ingest files. Use **Help** in Raven for step-by-step guides.
 
 Setup normally runs once. On later launches, Raven reuses the installed environment and opens the workspace directly.
 
 If you move or rename the extracted app folder, Raven opens **Repair Raven setup** on the next launch to rebuild the Python environment for the new location. Move the entire folder together so your library and conversations in `raven-home/` move with it.
+
+## Local models with Ollama
+
+Ollama is optional. If you want to use cloud-hosted models, skip this section and choose **LiteLLM** in **Settings → Models**. Select a cloud provider and supply any credentials it requires.
+
+1. Install Ollama separately from Raven using the download for your operating system. [Download Ollama](https://ollama.com/download)
+2. Keep Ollama running while you use local models in Raven. On Windows and macOS, open the Ollama app. On Linux, start the Ollama service or run `ollama serve` in a terminal for a manual install. [Ollama Linux setup](https://docs.ollama.com/linux#start-ollama)
+3. Download a language model and an embedding model from a terminal. This example uses Gemma 4 for chat and tool use and Nomic Embed Text for embeddings. [Gemma 4](https://ollama.com/library/gemma4:e2b) · [Nomic Embed Text](https://ollama.com/library/nomic-embed-text)
+
+   ```sh
+   ollama pull gemma4:e2b
+   ollama pull nomic-embed-text
+   ```
+
+4. In Raven, open **Settings → Models** and click **Refresh**. Select **Ollama** for both model roles, choose the downloaded models, and click **Apply model pair**. Wait for **Models ready** in the status bar before ingesting documents or starting an agent conversation.
 
 ## Development
 
