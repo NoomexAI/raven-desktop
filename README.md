@@ -6,7 +6,7 @@ Raven is a local desktop workspace for investigating documents. It lets you orga
 
 Install Node.js 24 with npm, then clone or download this repository. Build on the OS you intend to run Raven on. The packaging script supports Windows, macOS, and Linux and uses the architecture of your Node.js installation (`x64` or `arm64`). The first build needs internet access to download dependencies and packaging tools. [Download Node.js](https://nodejs.org/en/download)
 
-**Linux and macOs build scripts have not been tested yet**
+Packaging and first-launch setup have been verified on **Windows (x64)** and **macOS (Apple Silicon)**. Testing is pending on Linux and Intel Macs.
 
 From the repository root, run the following commands.
 
