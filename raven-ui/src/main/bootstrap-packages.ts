@@ -74,6 +74,9 @@ export async function installLockedPackages({
     'sync',
     '--python',
     python,
+    // NLTK refuses to read corpus data with more than one hard link.
+    '--link-mode',
+    'copy',
     '--require-hashes',
     '--only-binary',
     ':all:',
