@@ -248,7 +248,7 @@ function createWindow(url = rendererUrl): void {
   })
 
   configureWindowView(mainWindow)
-  registerWindowShortcuts(mainWindow)
+  registerWindowShortcuts(mainWindow, bootstrapUrl)
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
