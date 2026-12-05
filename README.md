@@ -26,6 +26,8 @@ The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop
 4. Keep Raven open until setup finishes. Raven uses pip to download the backend packages from PyPI, and download speeds can vary by region. On slower connections to PyPI, setup can take 30–40 minutes. The main workspace opens automatically when the local backend is ready.
 5. Open **Settings → Models** to configure a language model and an embedding model. To run them on your machine, follow [Local models with Ollama](#local-models-with-ollama). Then create a knowledge in **Library** and ingest files. Use **Help** in Raven for step-by-step guides.
 
+**PDF ingestion is lossy.** The content Raven extracts for search and reconstruction may lose some of the original layout, formatting, and visual details.
+
 Setup normally runs once. On later launches, Raven reuses the installed environment and opens the workspace directly.
 
 If setup fails, look beside the app for `.raven/logs/bootstrap-error.log`. Raven saves the latest setup failure even when backend logging is set to **None**. You can also use **Copy diagnostics** on the setup page.
