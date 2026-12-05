@@ -9,6 +9,15 @@ from fastapi import HTTPException
 from nraven.core.config import RuntimeConfig, SystemConfig
 
 
+def desktop_log_level(system_level: str, logging_content: bytes) -> str:
+    disabled = json.loads(logging_content).get("disabled")
+    if disabled is True:
+        return "none"
+    if disabled is False:
+        return system_level
+    return "warning"
+
+
 def install_configuration_routes(app, home: Path, active: SystemConfig, logging_disabled=False) -> None:
     path = home / "system_settings" / "system_settings.json"
     logging_path = path.with_name("desktop_logging.json")
@@ -19,8 +28,7 @@ def install_configuration_routes(app, home: Path, active: SystemConfig, logging_
         content = path.read_bytes()
         logging_content = logging_path.read_bytes() if logging_path.exists() else b"{}"
         saved = SystemConfig.from_dict(json.loads(content)).to_dict()
-        if json.loads(logging_content).get("disabled", True):
-            saved["log_level"] = "none"
+        saved["log_level"] = desktop_log_level(saved["log_level"], logging_content)
         return {
             "saved": saved,
             "active": active_values,
@@ -49,9 +57,10 @@ def install_configuration_routes(app, home: Path, active: SystemConfig, logging_
         for runtime_path in home.glob("*/runtime_settings/runtime_settings.json"):
             RuntimeConfig.load(runtime_path).validate_against(updated)
         updated.save(path)
-        temporary = logging_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"disabled": disabled}), encoding="utf-8")
-        temporary.replace(logging_path)
+        if "log_level" in changes:
+            temporary = logging_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"disabled": disabled}), encoding="utf-8")
+            temporary.replace(logging_path)
         return snapshot()
 
     async def update(payload: dict):

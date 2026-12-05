@@ -103,42 +103,43 @@ class BootstrapServer(uvicorn.Server):
 
 def main() -> None:
     home = Path(sys.argv[1]).resolve()
-    logging_path = home / "system_settings" / "desktop_logging.json"
-    logging_disabled = (
-        json.loads(logging_path.read_text(encoding="utf-8")).get("disabled", True)
-        if logging_path.exists() else True
-    )
-    bootstrap_diagnostics = (
-        logging_disabled and len(sys.argv) > 4 and sys.argv[4] == "--bootstrap-diagnostics"
-    )
-    logs = Path(sys.argv[3]).resolve()
-    handlers = [logging.NullHandler()]
-    if not logging_disabled:
-        logs.mkdir(parents=True, exist_ok=True)
-        handlers = [RotatingFileHandler(
-            logs / "raven.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
-        ), logging.StreamHandler()]
-    elif bootstrap_diagnostics:
-        handler = logging.StreamHandler()
-        handler.setLevel(logging.ERROR)
-        handlers = [handler]
-    logging.disable(sys.maxsize if logging_disabled and not bootstrap_diagnostics else logging.NOTSET)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
-        handlers=handlers,
-        force=True,
-    )
+    configuration_path = sys.argv[2] if len(sys.argv) > 2 else str(Path(__file__).with_name("configuration.py"))
+    configuration = runpy.run_path(configuration_path)
     lock = ServerOwnershipLock(home / "temp" / "server_auth" / "server.lock")
     lock.acquire()
+    logging_disabled = True
     try:
+        settings = replace(load_system_config(home), host="127.0.0.1")
+        logging_path = home / "system_settings" / "desktop_logging.json"
+        logging_content = logging_path.read_bytes() if logging_path.exists() else b"{}"
+        log_level = configuration["desktop_log_level"](settings.log_level, logging_content)
+        logging_disabled = log_level == "none"
+        bootstrap_diagnostics = (
+            logging_disabled and len(sys.argv) > 4 and sys.argv[4] == "--bootstrap-diagnostics"
+        )
+        handlers = [logging.NullHandler()]
+        if not logging_disabled:
+            settings = replace(settings, log_level=log_level)
+            logs = Path(sys.argv[3]).resolve()
+            logs.mkdir(parents=True, exist_ok=True)
+            handlers = [RotatingFileHandler(
+                logs / "raven.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
+            ), logging.StreamHandler()]
+        elif bootstrap_diagnostics:
+            handlers = [logging.StreamHandler()]
+        output_level = logging.ERROR if bootstrap_diagnostics else settings.log_level.upper()
+        for handler in handlers:
+            handler.setLevel(output_level)
+        logging.disable(sys.maxsize if logging_disabled and not bootstrap_diagnostics else logging.NOTSET)
+        logging.basicConfig(
+            level=output_level,
+            format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+            handlers=handlers,
+            force=True,
+        )
         # Initialize the sentence tokenizer before Uvicorn loads its HTTP protocol.
         split_by_sentence_tokenizer()("RAVEN is ready.")
-        settings = replace(load_system_config(home), host="127.0.0.1")
-        logging.getLogger().setLevel(logging.ERROR if bootstrap_diagnostics else settings.log_level.upper())
         app = create_app(home, settings)
-        configuration_path = sys.argv[2] if len(sys.argv) > 2 else str(Path(__file__).with_name("configuration.py"))
-        configuration = runpy.run_path(configuration_path)
         configuration["install_configuration_routes"](app, home, settings, logging_disabled)
         app.add_api_route(
             "/api/v1/desktop/litellm-catalog", litellm_catalog, methods=["GET"]

@@ -1,12 +1,39 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { BackendStatus } from '../../shared/backend'
+import { cleanSetupOutput } from '../bootstrap-log'
 import launcher from './serve.py?asset&asarUnpack'
 import configuration from './configuration.py?asset&asarUnpack'
 
 type Connection = { baseUrl: string; token: string }
+
+const startupOutputLimit = 32_768
+
+function appendStartupFailure(home: string, logs: string, message: string, stderr: string): void {
+  try {
+    let preferences = '{}'
+    try {
+      preferences = readFileSync(join(home, 'system_settings', 'desktop_logging.json'), 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    if (JSON.parse(preferences).disabled === true) return
+
+    mkdirSync(logs, { recursive: true })
+    const entry = `\n${new Date().toISOString()} ERROR [desktop] ${message}\n`
+    const details = cleanSetupOutput(stderr)
+    appendFileSync(join(logs, 'raven.log'), details ? entry + details + '\n' : entry, {
+      encoding: 'utf8',
+      mode: 0o600
+    })
+  } catch (error) {
+    console.error('Could not save the RAVEN startup log.', error)
+  }
+}
 
 export class RavenProcess {
   status: BackendStatus = { state: 'starting' }
@@ -47,28 +74,44 @@ export class RavenProcess {
     })
     this.child = child
     child.stdin.on('error', () => {})
-    child.stderr.on('data', (chunk: Buffer) => process.stderr.write(chunk))
+    let ready = false
+    let startupOutput = ''
+    let startupFailure: string | undefined
+    const failStartup = (message: string): void => {
+      startupFailure = message
+      this.fail(message)
+    }
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', (chunk: string) => {
+      process.stderr.write(chunk)
+      if (!reportStartupOutput && !ready) {
+        startupOutput = (startupOutput + chunk).slice(-startupOutputLimit)
+      }
+    })
     if (reportStartupOutput) {
       createInterface({ input: child.stderr }).on('line', (line) => {
         if (this.child === child && this.status.state === 'starting') reportStartupOutput(line)
       })
     }
 
-    const startupTimer = setTimeout(() => this.fail('RAVEN took too long to start.'), 60_000)
+    const startupTimer = setTimeout(() => failStartup('RAVEN took too long to start.'), 60_000)
     const output = createInterface({ input: child.stdout })
     output.once('close', () => clearTimeout(startupTimer))
     child.once('error', (error) => {
       reportStartupOutput?.(error.message)
-      this.fail('Could not launch the configured Python interpreter.')
+      startupOutput = (startupOutput + '\n' + error.message).slice(-startupOutputLimit)
+      failStartup('Could not launch the configured Python interpreter.')
     })
     child.once('close', (code, signal) => {
       for (const reply of this.credentialReplies.values()) {
         reply(new Error('RAVEN stopped before receiving the API key.'))
       }
       this.child = undefined
-      if (!this.stopping && this.status.state !== 'unavailable') {
+      if (!this.stopping) {
         const detail = signal ? `signal ${signal}` : `exit code ${code ?? 'unknown'}`
-        this.fail(`The RAVEN server exited (${detail}).`)
+        const message = startupFailure ?? `The RAVEN server exited (${detail}).`
+        if (!ready && !reportStartupOutput) appendStartupFailure(home, logs, message, startupOutput)
+        if (this.status.state !== 'unavailable') this.fail(message)
       }
     })
     let receivedConnection = false
@@ -90,11 +133,15 @@ export class RavenProcess {
         ) {
           throw new Error('Invalid connection details')
         }
-        void this.waitUntilReady({ baseUrl: `http://127.0.0.1:${port}/api/v1`, token }).then(() =>
-          clearTimeout(startupTimer)
+        void this.waitUntilReady(child, { baseUrl: `http://127.0.0.1:${port}/api/v1`, token }).then(
+          (connected) => {
+            ready = connected
+            if (ready) startupOutput = ''
+            clearTimeout(startupTimer)
+          }
         )
       } catch {
-        this.fail('RAVEN returned invalid startup information.')
+        failStartup('RAVEN returned invalid startup information.')
       }
     })
   }
@@ -165,22 +212,31 @@ export class RavenProcess {
     }
   }
 
-  private async waitUntilReady(connection: Connection): Promise<void> {
-    while (this.child && !this.stopping && this.status.state === 'starting') {
+  private async waitUntilReady(
+    child: ChildProcessWithoutNullStreams,
+    connection: Connection
+  ): Promise<boolean> {
+    while (this.child === child && !this.stopping && this.status.state === 'starting') {
       try {
         const response = await fetch(`${connection.baseUrl}/health/ready`, {
           signal: AbortSignal.timeout(1000)
         })
-        if (response.ok && this.child && !this.stopping && this.status.state === 'starting') {
+        if (
+          response.ok &&
+          this.child === child &&
+          !this.stopping &&
+          this.status.state === 'starting'
+        ) {
           this.connection = connection
           this.setStatus({ state: 'connected' })
-          return
+          return true
         }
       } catch {
         // The socket is reserved before the server starts accepting requests.
       }
       await delay(200)
     }
+    return false
   }
 
   private setStatus(status: BackendStatus): void {
