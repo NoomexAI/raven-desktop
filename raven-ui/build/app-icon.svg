@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1536 1536">
+  <title>Raven app icon</title>
+  <rect x="64" y="64" width="1408" height="1408" rx="320" fill="#fff" />
+  <g fill="#000" transform="translate(768 776) scale(.86) translate(-764.5 -827.5)">
+    <path fill-rule="evenodd" d="M 572 718 L 501 846 L 500 851 L 759 1340 L 764 1346 L 1010 884 L 1027 848 L 955 718 Z M 622 803 L 909 805 L 774 1085 L 764 1102 L 761 1100 L 618 806 Z" />
+    <path d="M 1492 309 L 1145 381 L 1133 385 L 1122 395 L 965 706 L 1035 836 L 1037 836 L 1166 594 Z" />
+    <path d="M 37 309 L 362 595 L 492 836 L 548 737 L 563 705 L 406 395 L 393 384 L 376 379 Z" />
+  </g>
+</svg>
