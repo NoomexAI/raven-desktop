@@ -1,6 +1,6 @@
 # Raven Desktop
 
-Raven is a local desktop workspace for investigating documents. It lets you organize files in a knowledge library, search and reconstruct sources, and keep manual activities and agent conversations together in a timeline.
+RAVEN (Retrieval Augmented Adaptive Epistemic Navigation) is a local desktop workspace for investigating documents. It lets you organize files in a knowledge library, search and reconstruct sources, and keep manual activities and agent conversations together in a timeline.
 
 ## Build from source
 
