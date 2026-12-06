@@ -19,9 +19,9 @@
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "package": "node scripts/package-app.cjs",
-    "build:win": "node scripts/package-app.cjs win",
-    "build:mac": "node scripts/package-app.cjs mac",
-    "build:linux": "node scripts/package-app.cjs linux"
+    "package:win": "node scripts/package-app.cjs win",
+    "package:mac": "node scripts/package-app.cjs mac",
+    "package:linux": "node scripts/package-app.cjs linux"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

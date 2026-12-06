@@ -28,7 +28,7 @@ if (!target || !['x64', 'arm64'].includes(arch)) {
 }
 if (requested && requested !== target) {
   console.error(
-    'This build command targets ' + requested + '. On this host, run npm run build:' + target + '.'
+    `This packaging command targets ${requested}. On this host, run npm run package:${target}.`
   )
   process.exit(1)
 }

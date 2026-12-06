@@ -16,7 +16,14 @@ npm ci
 npm run package
 ```
 
-The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop-0-1-0-win-x64-<suffix>.zip`. You can also choose the current platform explicitly with `npm run build:win`, `npm run build:mac`, or `npm run build:linux`.
+The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop-0-1-0-win-x64-<suffix>.zip`. `npm run package` detects your OS automatically. You can also specify the current OS with `npm run package:win`, `npm run package:mac`, or `npm run package:linux`.
+
+On macOS, Electron Builder can automatically use a signing certificate from your Keychain. If signing slows down a local test build, run these commands from `raven-ui/` after `npm ci` to disable certificate auto-discovery for the current terminal session. If you haven’t explicitly configured a signing identity, Electron Builder will skip signing. [Electron Builder macOS signing](https://www.electron.build/v26/docs/features/code-signing/code-signing-mac/)
+
+```sh
+export CSC_IDENTITY_AUTO_DISCOVERY=false
+npm run package
+```
 
 ## Run Raven
 

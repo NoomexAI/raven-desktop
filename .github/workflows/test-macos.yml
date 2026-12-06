@@ -33,7 +33,7 @@ jobs:
 
       - name: Build the macOS ZIP
         working-directory: raven-ui
-        run: npm run build:mac
+        run: npm run package:mac
 
       - name: Test the packaged app's first launch
         shell: bash
