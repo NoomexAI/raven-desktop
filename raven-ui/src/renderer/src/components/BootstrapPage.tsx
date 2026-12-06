@@ -6,7 +6,7 @@ import {
   bootstrapStages,
   pythonVersion,
   ravenVersion,
-  type BootstrapDownload,
+  type BootstrapPackageActivity,
   type BootstrapState
 } from '../../../shared/bootstrap'
 import { errorMessage } from '../backend/errorMessage'
@@ -30,35 +30,59 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** 2).toFixed(1)} MiB`
 }
 
-function DownloadProgress({ download }: { download: BootstrapDownload }): React.JSX.Element {
-  const { filename, received, total, bytesPerSecond } = download
-  const percentage = total > 0 ? Math.min(100, Math.floor((received / total) * 100)) : undefined
+const packageLabels: Record<BootstrapPackageActivity['status'], string> = {
+  preparing: 'Preparing',
+  downloading: 'Downloading',
+  downloaded: 'Downloaded',
+  cached: 'Cached',
+  installed: 'Installed',
+  failed: 'Failed'
+}
+
+function PackageActivity({ item }: { item: BootstrapPackageActivity }): React.JSX.Element {
+  const { name, status, download } = item
+  const { filename, received = 0, total = 0, bytesPerSecond } = download ?? {}
+  const description = item.lines?.join('\n') || filename
+  const complete = status === 'downloaded' || status === 'installed'
+  const active = status === 'downloading'
+  const transferred = complete && total ? total : received
+  const percentage =
+    active && total > 0 ? Math.min(100, Math.floor((received / total) * 100)) : undefined
   const remaining =
-    bytesPerSecond && total > received ? Math.ceil((total - received) / bytesPerSecond) : undefined
+    active && bytesPerSecond && total > received
+      ? Math.ceil((total - received) / bytesPerSecond)
+      : undefined
   return (
     <div className="bootstrap__transfer">
       <div className="bootstrap__transfer-heading">
-        <span>{filename}</span>
-        {percentage !== undefined && <span>{percentage}%</span>}
+        <strong>{name}</strong>
+        <span>{percentage === undefined ? packageLabels[status] : `${percentage}%`}</span>
       </div>
-      <progress
-        value={total > 0 ? Math.min(received, total) : undefined}
-        max={total || 1}
-        aria-label={`Downloading ${filename}`}
-      />
-      <div className="bootstrap__transfer-details">
-        <span>
-          {formatBytes(received)}
-          {total > 0 && ` / ${formatBytes(total)}`}
-        </span>
-        {bytesPerSecond !== undefined && (
-          <span>
-            {formatBytes(Math.round(bytesPerSecond))}/s
-            {remaining !== undefined &&
-              ` · ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')} left`}
-          </span>
-        )}
-      </div>
+      {description && <pre className="bootstrap__transfer-description">{description}</pre>}
+      {download && (
+        <>
+          <progress
+            value={
+              complete ? total || 1 : total > 0 ? Math.min(received, total) : active ? undefined : 0
+            }
+            max={total || 1}
+            aria-label={`Download progress for ${name}`}
+          />
+          <div className="bootstrap__transfer-details">
+            <span>
+              {transferred > 0 || active ? formatBytes(transferred) : ''}
+              {total > 0 && ` / ${formatBytes(total)}`}
+            </span>
+            {active && bytesPerSecond !== undefined && (
+              <span>
+                {formatBytes(Math.round(bytesPerSecond))}/s
+                {remaining !== undefined &&
+                  ` · ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')} left`}
+              </span>
+            )}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -156,7 +180,7 @@ function SetupFailure({
 export function BootstrapPage(): React.JSX.Element {
   const [state, setState] = useState<BootstrapState>({ stage: 'checking', repair: false })
   const [now, setNow] = useState(Date.now)
-  const outputRef = useRef<HTMLPreElement>(null)
+  const outputRef = useRef<HTMLDivElement>(null)
   const followOutput = useRef(true)
   const usesTrafficLights = navigator.platform.startsWith('Mac')
   const current = bootstrapStages.indexOf(state.stage)
@@ -172,7 +196,7 @@ export function BootstrapPage(): React.JSX.Element {
   useLayoutEffect(() => {
     const output = outputRef.current
     if (output && followOutput.current) output.scrollTop = output.scrollHeight
-  }, [state.output])
+  }, [state.activity])
 
   useEffect(() => {
     let acceptSnapshot = true
@@ -263,12 +287,17 @@ export function BootstrapPage(): React.JSX.Element {
           </div>
           <div className="bootstrap__current" role="status">
             {!state.error && <span className="status-bar__activity" aria-hidden="true" />}
-            {state.error ? 'Setup stopped' : labels[state.stage][1]}
+            <span>{state.error ? 'Setup stopped' : labels[state.stage][1]}</span>
+            {state.stage === 'packages' && state.packageProgress && (
+              <span className="bootstrap__package-count">
+                {state.packageProgress.ready} / {state.packageProgress.total} packages ready
+              </span>
+            )}
           </div>
-          {state.download && <DownloadProgress download={state.download} />}
-          <pre
+          <div
             className="bootstrap__output"
             aria-label="Installer output"
+            role="region"
             ref={outputRef}
             tabIndex={0}
             onScroll={({ currentTarget }) => {
@@ -277,8 +306,14 @@ export function BootstrapPage(): React.JSX.Element {
                 4
             }}
           >
-            {state.output?.join('\n') || 'Waiting for installer output…'}
-          </pre>
+            {state.activity?.map((item, index) =>
+              item.kind === 'package' ? (
+                <PackageActivity key={item.name} item={item} />
+              ) : (
+                <pre key={index}>{item.lines.join('\n')}</pre>
+              )
+            ) ?? 'Waiting for installer output…'}
+          </div>
         </section>
       </main>
     </>

@@ -24,6 +24,18 @@ export type BootstrapDownload = {
   bytesPerSecond?: number
 }
 
+export type BootstrapPackageActivity = {
+  name: string
+  status: 'preparing' | 'downloading' | 'downloaded' | 'cached' | 'installed' | 'failed'
+  lines?: string[]
+  download?: BootstrapDownload
+}
+
+export type BootstrapActivity =
+  { kind: 'output'; lines: string[] } | ({ kind: 'package' } & BootstrapPackageActivity)
+
+export type BootstrapPackageProgress = { ready: number; total: number }
+
 export type BootstrapPaths = {
   install: string
   python: string
@@ -38,7 +50,8 @@ export type BootstrapState = {
   paths?: BootstrapPaths
   startedAt?: number
   output?: string[]
-  download?: BootstrapDownload
+  activity?: BootstrapActivity[]
+  packageProgress?: BootstrapPackageProgress
   error?: string
   failureLog?: { text: string; path?: string }
 }

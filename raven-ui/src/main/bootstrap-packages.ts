@@ -1,7 +1,11 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { devNull } from 'node:os'
 import { join } from 'node:path'
-import type { BootstrapDownload } from '../shared/bootstrap'
+import type {
+  BootstrapDownload,
+  BootstrapPackageActivity,
+  BootstrapPackageProgress
+} from '../shared/bootstrap'
 
 const packageInstallTimeout = 45 * 60_000
 const progressUpdateInterval = 200
@@ -26,8 +30,49 @@ interface PackageSetup {
   requirements: string
   signal: AbortSignal
   run: RunCommand
-  reportOutput: (line: string) => void
-  reportDownload: (download?: BootstrapDownload) => void
+  reportOutput: (line: string, packageName?: string) => void
+  reportPackage: (item: BootstrapPackageActivity) => void
+  reportProgress: (progress: BootstrapPackageProgress) => void
+}
+
+const readPackageMarkers = String.raw`
+import ensurepip, json, re, sys
+from pathlib import Path
+
+# The pinned CPython includes pip's wheel even before setup installs pip.
+bundled = Path(ensurepip.__file__).with_name('_bundled')
+sys.path.insert(0, str(next(bundled.glob('pip-*.whl'))))
+from pip._vendor.packaging.requirements import Requirement
+
+entries = re.findall(r'^[a-z\d][\w.-]*==[^\r\n]*', Path(sys.argv[1]).read_text(encoding='utf-8'), re.I | re.M)
+markers = [Requirement(entry.removesuffix('\\').strip()).marker for entry in entries]
+print(json.dumps([marker is None or marker.evaluate() for marker in markers]))
+`
+
+async function applicableEntries(
+  python: string,
+  requirements: string,
+  entries: string[],
+  run: RunCommand,
+  signal: AbortSignal
+): Promise<string[] | undefined> {
+  try {
+    const output = await run(python, ['-I', '-B', '-c', readPackageMarkers, requirements], {
+      timeout: 15_000
+    })
+    const matches: unknown = JSON.parse(output)
+    if (
+      Array.isArray(matches) &&
+      matches.length === entries.length &&
+      matches.every((match) => typeof match === 'boolean')
+    ) {
+      return entries.filter((_, index) => matches[index])
+    }
+  } catch {
+    signal.throwIfAborted()
+    // The count is optional. uv and pip can still resolve the lock on their own.
+  }
+  return undefined
 }
 
 async function requiredDownloads(
@@ -66,9 +111,14 @@ export async function installLockedPackages({
   signal,
   run,
   reportOutput,
-  reportDownload
+  reportPackage,
+  reportProgress
 }: PackageSetup): Promise<void> {
   await mkdir(wheels, { recursive: true })
+  const lock = await readFile(requirements, 'utf8')
+  const entries = lock.match(/^[a-z\d][\w.-]*==[^\r\n]*(?:\r?\n[ \t]+--hash=[^\r\n]*)*/gim) ?? []
+  const applicable = await applicableEntries(python, requirements, entries, run, signal)
+  if (applicable) reportProgress({ ready: 0, total: applicable.length })
   const syncArgs = [
     'pip',
     'sync',
@@ -84,16 +134,27 @@ export async function installLockedPackages({
     wheels
   ]
   const missing = await requiredDownloads(uv, [...syncArgs, requirements], run, signal)
+  const packageEntries = applicable ?? entries
+  const pin = (entry: string): string => entry.split(/[\s;]/, 1)[0]
+  const selected = missing ? packageEntries.filter((entry) => missing.has(pin(entry))) : []
+  const useSubset = missing !== undefined && selected.length === missing.size
+  let ready = useSubset ? packageEntries.length - selected.length : 0
+  const showProgress = (): void => {
+    if (applicable) reportProgress({ ready, total: applicable.length })
+  }
+  const reportInstallOutput = (line: string): void => {
+    const installed = /^\+\s+([\w.-]+==[^\s]+)/.exec(line)?.[1]
+    if (installed) reportPackage({ name: installed, status: 'installed' })
+    reportOutput(line, installed)
+  }
+  if (ready > 0 && applicable) {
+    showProgress()
+    reportOutput(ready === 1 ? 'Using 1 cached package.' : 'Using ' + ready + ' cached packages.')
+  }
   if (!missing || missing.size > 0) {
-    const lock = await readFile(requirements, 'utf8')
-    const entries = lock.match(/^[a-z\d][\w.-]*==[^\r\n]*(?:\r?\n[ \t]+--hash=[^\r\n]*)*/gim) ?? []
     const indexes =
       lock.match(/^--(?:index-url|extra-index-url|find-links|no-index)\b[^\r\n]*/gm) ?? []
-    const selected = missing
-      ? entries.filter((entry) => missing.has(entry.match(/^[^\s;]+/)?.[0] ?? ''))
-      : []
-    const useSubset = missing !== undefined && selected.length === missing.size
-    const downloads = useSubset ? selected : entries
+    const downloads = useSubset ? selected : packageEntries
     if (downloads.length === 0) throw new Error('The Raven package lock contains no pinned wheels.')
 
     const work = await mkdtemp(join(runtime, '.package-download-'))
@@ -113,7 +174,18 @@ export async function installLockedPackages({
       for (const entry of downloads) {
         signal.throwIfAborted()
         await writeFile(request, [...indexes, entry].join('\n') + '\n')
-        await downloadWheel(python, request, wheels, run, env, reportOutput, reportDownload)
+        await downloadWheel(
+          python,
+          request,
+          wheels,
+          run,
+          env,
+          reportOutput,
+          reportPackage,
+          pin(entry)
+        )
+        ready++
+        showProgress()
       }
 
       const downloadRequirements = useSubset ? join(work, 'requirements.txt') : requirements
@@ -123,7 +195,7 @@ export async function installLockedPackages({
       reportOutput('Installing the downloaded packages…')
       await run(uv, [...syncArgs, '--offline', '--no-index', downloadRequirements], {
         timeout: packageInstallTimeout,
-        reportOutput
+        reportOutput: reportInstallOutput
       })
       if (!useSubset) return
     } finally {
@@ -133,7 +205,7 @@ export async function installLockedPackages({
   reportOutput('Installing the cached packages…')
   await run(uv, [...syncArgs, '--offline', requirements], {
     timeout: packageInstallTimeout,
-    reportOutput
+    reportOutput: reportInstallOutput
   })
 }
 
@@ -144,69 +216,76 @@ async function downloadWheel(
   run: RunCommand,
   env: NodeJS.ProcessEnv,
   reportOutput: PackageSetup['reportOutput'],
-  reportDownload: PackageSetup['reportDownload']
+  reportPackage: PackageSetup['reportPackage'],
+  name: string
 ): Promise<void> {
-  let filename: string | undefined
+  let download: BootstrapDownload | undefined
   let startedAt = 0
   let lastUpdate = 0
-  await run(
-    python,
-    [
-      '-I',
-      '-B',
-      '-u',
-      '-m',
-      'pip',
-      '--disable-pip-version-check',
-      '--no-input',
-      'download',
-      '--no-deps',
-      '--only-binary=:all:',
-      '--require-hashes',
-      '--no-cache-dir',
-      '--index-url',
-      'https://pypi.org/simple',
-      '--progress-bar',
-      'raw',
-      '--dest',
-      wheels,
-      '-r',
-      requirements
-    ],
-    {
-      timeout: packageInstallTimeout,
-      env,
-      reportOutput: (line) => {
-        const progress = /^Progress (\d+) of (\d+)$/.exec(line)
-        if (progress) {
-          if (!filename) return
-          const now = Date.now()
-          const received = Number(progress[1])
-          const total = Number(progress[2])
-          if (now - lastUpdate < progressUpdateInterval && (!total || received < total)) return
-          const seconds = (now - startedAt) / 1000
-          reportDownload({
-            filename,
-            received,
-            total,
-            bytesPerSecond: seconds >= 1 ? received / seconds : undefined
-          })
-          lastUpdate = now
-          return
-        }
-        if (/^(?:Downloading|Resuming download) /.test(line)) {
-          const download = /^(?:Downloading|Resuming download) \S*?([^/\s]+\.whl)(?:\s|$)/.exec(
+  reportPackage({ name, status: 'preparing' })
+  try {
+    await run(
+      python,
+      [
+        '-I',
+        '-B',
+        '-u',
+        '-m',
+        'pip',
+        '--disable-pip-version-check',
+        '--no-input',
+        'download',
+        '--no-deps',
+        '--only-binary=:all:',
+        '--require-hashes',
+        '--no-cache-dir',
+        '--index-url',
+        'https://pypi.org/simple',
+        '--progress-bar',
+        'raw',
+        '--dest',
+        wheels,
+        '-r',
+        requirements
+      ],
+      {
+        timeout: packageInstallTimeout,
+        env,
+        reportOutput: (line) => {
+          const progress = /^Progress (\d+) of (\d+)$/.exec(line)
+          if (progress) {
+            if (!download) return
+            const now = Date.now()
+            const received = Number(progress[1])
+            const total = Number(progress[2])
+            if (now - lastUpdate < progressUpdateInterval && (!total || received < total)) return
+            const seconds = (now - startedAt) / 1000
+            download = {
+              filename: download.filename,
+              received,
+              total,
+              bytesPerSecond: seconds >= 1 ? received / seconds : undefined
+            }
+            reportPackage({ name, status: 'downloading', download })
+            lastUpdate = now
+            return
+          }
+          const filename = /^(?:Downloading|Resuming download) \S*?([^/\s]+\.whl)(?:\s|$)/.exec(
             line
-          )
-          if (download && download[1] !== filename) {
-            filename = download[1]
+          )?.[1]
+          if (filename && filename !== download?.filename) {
             startedAt = Date.now()
             lastUpdate = 0
-            reportDownload({ filename, received: 0, total: 0 })
+            download = { filename, received: 0, total: 0 }
+            reportPackage({ name, status: 'downloading', download })
           }
+          reportOutput(line, name)
         }
-        reportOutput(line)
       }
-    }
-  ).finally(() => reportDownload())
+    )
+    reportPackage({ name, status: download ? 'downloaded' : 'cached', download })
+  } catch (error) {
+    reportPackage({ name, status: 'failed', download })
+    throw error
+  }
 }

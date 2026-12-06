@@ -177,10 +177,17 @@
   color: var(--color-text-secondary);
 }
 
+.bootstrap__package-count {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .bootstrap__transfer {
   display: grid;
   gap: 5px;
-  margin-top: 18px;
+  margin-block: 12px;
   font-size: 12px;
 }
 
@@ -192,11 +199,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bootstrap__transfer-heading span:first-child {
+.bootstrap__transfer-heading strong {
   overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
-.bootstrap__transfer-details {
+.bootstrap__transfer-heading span,
+.bootstrap__transfer-details,
+.bootstrap__transfer-description {
   color: var(--color-text-secondary);
 }
 
@@ -219,8 +229,14 @@
   overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   font-size: 12px;
+  font-family: monospace;
   line-height: 1.5;
   scrollbar-width: thin;
+}
+
+.bootstrap__output pre {
+  font: inherit;
+  white-space: inherit;
 }
 
 .bootstrap__failure {

@@ -28,7 +28,12 @@ import { configureDevelopmentPaths, configurePortablePaths } from './development
 import { createRuntimeBootstrap } from './bootstrap'
 import { createBootstrapPreview } from './bootstrap-preview'
 import { cleanSetupOutput, saveBootstrapFailure } from './bootstrap-log'
-import { bootstrapChannels, type BootstrapState } from '../shared/bootstrap'
+import {
+  bootstrapChannels,
+  type BootstrapActivity,
+  type BootstrapPackageActivity,
+  type BootstrapState
+} from '../shared/bootstrap'
 import { appearanceThemes, blendTheme, findTheme } from '../shared/appearance'
 import { createAppearancePreferences } from './appearance'
 import { createProfiles } from './profiles'
@@ -436,11 +441,49 @@ async function initialize(): Promise<void> {
     if (!runtime || setupRun || shutdownStarted) return
     const controller = new AbortController()
     const { signal } = controller
-    const reportOutput = (line: string): void => {
+    const reportOutput = (line: string, packageName?: string): void => {
       if (signal.aborted) return
       const message = cleanSetupOutput(line)
-      if (message)
-        publishSetup({ ...setup, output: [...(setup.output ?? []), message].slice(-200) })
+      if (!message) return
+      const output = [...(setup.output ?? []), message].slice(-200)
+      const activity = setup.activity ?? []
+      const index = packageName
+        ? activity.findIndex((item) => item.kind === 'package' && item.name === packageName)
+        : -1
+      const packageItem = activity[index]
+      if (packageItem?.kind === 'package') {
+        const nextActivity = [...activity]
+        nextActivity[index] = { ...packageItem, lines: [...(packageItem.lines ?? []), message] }
+        publishSetup({ ...setup, output, activity: nextActivity })
+        return
+      }
+      const last = activity.at(-1)
+      const item: BootstrapActivity = {
+        kind: 'output',
+        lines: last?.kind === 'output' ? [...last.lines, message].slice(-200) : [message]
+      }
+      publishSetup({
+        ...setup,
+        output,
+        activity: last?.kind === 'output' ? [...activity.slice(0, -1), item] : [...activity, item]
+      })
+    }
+    const reportPackage = (update: BootstrapPackageActivity): void => {
+      if (signal.aborted) return
+      const activity = [...(setup.activity ?? [])]
+      const index = activity.findIndex(
+        (item) => item.kind === 'package' && item.name === update.name
+      )
+      const previous = activity[index]
+      const item: BootstrapActivity = {
+        kind: 'package',
+        ...update,
+        lines: previous?.kind === 'package' ? previous.lines : undefined,
+        download: update.download ?? (previous?.kind === 'package' ? previous.download : undefined)
+      }
+      if (index < 0) activity.push(item)
+      else activity[index] = item
+      publishSetup({ ...setup, activity })
     }
     const promise = (async (): Promise<void> => {
       publishSetup({
@@ -455,7 +498,8 @@ async function initialize(): Promise<void> {
           signal,
           (stage) => publishSetup({ ...setup, stage }),
           reportOutput,
-          (download) => publishSetup({ ...setup, download })
+          reportPackage,
+          (packageProgress) => publishSetup({ ...setup, packageProgress })
         )
         signal.throwIfAborted()
         publishSetup({ ...setup, stage: 'backend' })

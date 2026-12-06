@@ -9,7 +9,8 @@ import { promisify } from 'node:util'
 import {
   pythonVersion,
   ravenVersion,
-  type BootstrapDownload,
+  type BootstrapPackageActivity,
+  type BootstrapPackageProgress,
   type BootstrapPaths,
   type BootstrapStage
 } from '../shared/bootstrap'
@@ -69,8 +70,9 @@ interface RuntimeBootstrap {
   install(
     signal: AbortSignal,
     update: (stage: BootstrapStage) => void,
-    reportOutput: (line: string) => void,
-    reportDownload: (download?: BootstrapDownload) => void
+    reportOutput: (line: string, packageName?: string) => void,
+    reportPackage: (item: BootstrapPackageActivity) => void,
+    reportProgress: (progress: BootstrapPackageProgress) => void
   ): Promise<string>
 }
 
@@ -253,7 +255,7 @@ export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
     paths,
     hasPreviousSetup: (): boolean => existsSync(environment),
     readyInterpreter,
-    async install(signal, update, reportOutput, reportDownload): Promise<string> {
+    async install(signal, update, reportOutput, reportPackage, reportProgress): Promise<string> {
       const existing = await readyInterpreter(signal)
       if (existing) return existing
       await localDirectory(root)
@@ -289,7 +291,8 @@ export function createRuntimeBootstrap(appRoot: string): RuntimeBootstrap {
         signal,
         run: (command, args, options) => run(command, args, signal, options),
         reportOutput,
-        reportDownload
+        reportPackage,
+        reportProgress
       })
       await validateInterpreter(signal)
       await writeFile(readyFile, await metadata(), 'utf8')
