@@ -206,7 +206,7 @@ export function BootstrapPage(): React.JSX.Element {
     <>
       <header className={usesTrafficLights ? 'title-bar title-bar--mac' : 'title-bar'}>
         <div className="title-bar__content">
-          <div className="title-bar__start">
+          <div className={usesTrafficLights ? 'title-bar__panels' : 'title-bar__start'}>
             <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
           </div>
         </div>

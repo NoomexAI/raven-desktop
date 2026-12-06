@@ -27,6 +27,20 @@ export type KeyboardShortcut = keyof typeof bindings
 
 const shortcuts = Object.entries(bindings) as [KeyboardShortcut, Binding][]
 
+export function isKeyboardShortcut(value: unknown): value is KeyboardShortcut {
+  return typeof value === 'string' && Object.hasOwn(bindings, value)
+}
+
+export function keyboardShortcutAccelerator(shortcut: KeyboardShortcut): string {
+  const { key, shift, alt, controlOnly }: Binding = bindings[shortcut]
+  return [
+    controlOnly ? 'Control' : 'CommandOrControl',
+    ...(alt ? ['Alt'] : []),
+    ...(shift ? ['Shift'] : []),
+    key.length === 1 ? key.toUpperCase() : key
+  ].join('+')
+}
+
 export function matchKeyboardShortcut(
   input: {
     key: string

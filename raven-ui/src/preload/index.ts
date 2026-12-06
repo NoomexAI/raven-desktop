@@ -13,6 +13,7 @@ import type { TimelineRecencyUpdate } from '../shared/timeline'
 import { packChannels } from '../shared/pack'
 import { windowViewChannels } from '../shared/window-view'
 import { keyboardShortcutChannel } from '../shared/keyboard-shortcuts'
+import { nativeMenuChannels } from '../shared/title-bar-menu'
 import { bootstrapChannels, type BootstrapApi } from '../shared/bootstrap'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
@@ -123,6 +124,8 @@ const api: BackendApi = {
   onFocusCommandPalette: (listener) => subscribe(backendChannels.focusCommandPalette, listener),
   onToggleStatusHistory: (listener) => subscribe(backendChannels.toggleStatusHistory, listener),
   onKeyboardShortcut: (listener) => subscribe(keyboardShortcutChannel, listener),
+  updateNativeMenu: (menu, groups) => ipcRenderer.invoke(nativeMenuChannels.update, menu, groups),
+  onNativeMenuSelected: (listener) => subscribe(nativeMenuChannels.selected, listener),
   getStatus: () => invoke(backendChannels.status),
   getStatusHistory: () => invoke(backendChannels.statusHistory),
   onStatusHistory: (listener) => subscribe(backendChannels.statusHistoryChanged, listener),

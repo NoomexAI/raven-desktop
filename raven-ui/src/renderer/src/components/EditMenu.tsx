@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   captureEditTarget,
   isEditMenuTarget,
@@ -9,6 +9,19 @@ import { TitleBarMenu } from './TitleBarMenu'
 
 export function EditMenu({ openSettings }: { openSettings: () => void }): React.JSX.Element {
   const [target, setTarget] = useState<EditTarget>()
+  useEffect(() => {
+    if (!navigator.platform.startsWith('Mac')) return
+    const update = (): void => setTarget(captureEditTarget(document.activeElement))
+    const afterBlur = (): void => queueMicrotask(update)
+    const events = ['focusin', 'selectionchange', 'input']
+    for (const event of events) document.addEventListener(event, update, true)
+    document.addEventListener('focusout', afterBlur)
+    update()
+    return () => {
+      for (const event of events) document.removeEventListener(event, update, true)
+      document.removeEventListener('focusout', afterBlur)
+    }
+  }, [])
   const field = target && 'field' in target ? target.field : undefined
   const range = target && 'range' in target ? target : undefined
   const writable = Boolean(field && !field.readOnly && !field.matches(':disabled'))

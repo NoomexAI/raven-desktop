@@ -37,6 +37,7 @@ import { createTimelineWindowFlusher } from './timelines/window-flush'
 import { configureWindowView, registerWindowView } from './window-view'
 import { legalTexts } from './legal-texts'
 import { registerWindowShortcuts } from './window-shortcuts'
+import { registerMacApplicationMenu } from './mac-application-menu'
 
 let generalStore: ReturnType<typeof createGeneralStore> | undefined
 let timelineWindows: ReturnType<typeof createTimelineWindowFlusher> | undefined
@@ -288,6 +289,34 @@ function createWindow(url = rendererUrl): void {
   void mainWindow.loadURL(url)
 }
 
+function registerWorkspaceMenuAccelerators(): void {
+  const menu = Menu.getApplicationMenu() ?? new Menu()
+  const viewMenu = menu.items.find(
+    (item) => item.role === 'viewMenu' || item.label === 'View'
+  )?.submenu
+  const commandMenu = viewMenu ?? new Menu()
+  for (const [label, accelerator, channel] of [
+    ['Focus Command Palette', 'CommandOrControl+P', backendChannels.focusCommandPalette],
+    ['Toggle Status History', 'CommandOrControl+J', backendChannels.toggleStatusHistory]
+  ]) {
+    commandMenu.append(
+      new MenuItem({
+        label,
+        accelerator,
+        click: () => {
+          const mainWindow = getMainWindow()
+          if (mainWindow) {
+            mainWindow.focus()
+            mainWindow.webContents.send(channel)
+          }
+        }
+      })
+    )
+  }
+  if (!viewMenu) menu.append(new MenuItem({ label: 'Commands', submenu: commandMenu }))
+  Menu.setApplicationMenu(menu)
+}
+
 async function initialize(): Promise<void> {
   if (pathError) {
     dialog.showErrorBox(
@@ -299,7 +328,10 @@ async function initialize(): Promise<void> {
   }
 
   electronApp.setAppUserModelId('com.noomexai.raven')
-  if (process.platform === 'darwin') app.dock?.setIcon(icon)
+  if (process.platform === 'darwin') {
+    app.dock?.setIcon(icon)
+    registerMacApplicationMenu(getMainWindow, requireMainWindow, rendererUrl)
+  }
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
@@ -370,31 +402,7 @@ async function initialize(): Promise<void> {
     appearance: appearanceDirectory,
     logs
   })
-  const menu = Menu.getApplicationMenu() ?? new Menu()
-  const viewMenu = menu.items.find(
-    (item) => item.role === 'viewMenu' || item.label === 'View'
-  )?.submenu
-  const commandMenu = viewMenu ?? new Menu()
-  for (const [label, accelerator, channel] of [
-    ['Focus Command Palette', 'CommandOrControl+P', backendChannels.focusCommandPalette],
-    ['Toggle Status History', 'CommandOrControl+J', backendChannels.toggleStatusHistory]
-  ]) {
-    commandMenu.append(
-      new MenuItem({
-        label,
-        accelerator,
-        click: () => {
-          const mainWindow = getMainWindow()
-          if (mainWindow) {
-            mainWindow.focus()
-            mainWindow.webContents.send(channel)
-          }
-        }
-      })
-    )
-  }
-  if (!viewMenu) menu.append(new MenuItem({ label: 'Commands', submenu: commandMenu }))
-  Menu.setApplicationMenu(menu)
+  if (process.platform !== 'darwin') registerWorkspaceMenuAccelerators()
 
   registerBackendIpc(
     backend,

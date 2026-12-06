@@ -1,4 +1,5 @@
 import type { Appearance, AppearanceSelection, ThemeDraft } from './appearance'
+import type { NativeMenuApi } from './title-bar-menu'
 import type { ConfigurationValues, RuntimeSettings, SystemSettingsSnapshot } from './configuration'
 import type { NavigationApi } from './navigation'
 import type { RetrievalApi } from './retrieval'
@@ -206,7 +207,8 @@ export interface BackendApi
     ProfilesApi,
     GeneralApi,
     PackApi,
-    WindowViewApi {
+    WindowViewApi,
+    NativeMenuApi {
   getRuntimeSettings(): Promise<RuntimeSettings>
   updateRuntimeSettings(changes: ConfigurationValues, revision: number): Promise<RuntimeSettings>
   resetRuntimeSettings(revision: number): Promise<RuntimeSettings>

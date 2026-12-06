@@ -353,7 +353,9 @@ function App(): React.JSX.Element {
       <header className={usesTrafficLights ? 'title-bar title-bar--mac' : 'title-bar'}>
         <div className="title-bar__content">
           <div className="title-bar__start">
-            <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
+            {!usesTrafficLights && (
+              <img src={ravenIcon} width={22} height={22} alt="" draggable={false} />
+            )}
             <div className="title-bar__menu" role="group" aria-label="Application menu">
               <TitleBarMenu
                 label="File"
@@ -470,6 +472,16 @@ function App(): React.JSX.Element {
                   <PanelIcon side="right" />
                 </button>
               </>
+            )}
+            {usesTrafficLights && (
+              <img
+                className="title-bar__brand"
+                src={ravenIcon}
+                width={22}
+                height={22}
+                alt=""
+                draggable={false}
+              />
             )}
           </div>
         </div>

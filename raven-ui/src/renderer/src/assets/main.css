@@ -129,6 +129,10 @@
   app-region: no-drag;
 }
 
+.title-bar--mac .title-bar__menu {
+  display: none;
+}
+
 .title-bar__menu > button {
   padding: 0.5px 8px;
   border: 0;
@@ -195,6 +199,15 @@
   margin-right: -8px;
   -webkit-app-region: no-drag;
   app-region: no-drag;
+}
+
+.title-bar--mac .title-bar__panels {
+  margin-right: 0;
+}
+
+.title-bar__brand {
+  flex: none;
+  margin-inline-start: 10px;
 }
 
 @media (min-width: 760px) {

@@ -1,13 +1,10 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
-import { keyboardShortcutLabel, type KeyboardShortcut } from '../../../shared/keyboard-shortcuts'
+import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { keyboardShortcutLabel } from '../../../shared/keyboard-shortcuts'
+import type { NativeMenuItem, TitleBarMenuName } from '../../../shared/title-bar-menu'
 import { useKeyboardShortcuts } from '../workspace/useKeyboardShortcuts'
 
-export type MenuCommand = {
-  label: string
+export type MenuCommand = NativeMenuItem & {
   run: () => void
-  disabled?: boolean
-  checked?: boolean
-  shortcut?: KeyboardShortcut
   runShortcut?: () => void
 }
 
@@ -16,10 +13,10 @@ export function TitleBarMenu({
   groups,
   prepare
 }: {
-  label: string
+  label: TitleBarMenuName
   groups: MenuCommand[][]
   prepare?: (focused: EventTarget | null) => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
@@ -28,6 +25,46 @@ export function TitleBarMenu({
   const [open, setOpen] = useState(false)
   const hasChecks = groups.some((group) => group.some((item) => item.checked !== undefined))
   const mac = navigator.platform.startsWith('Mac')
+  const publishedMenu = useRef<string>(undefined)
+
+  useEffect(() => {
+    if (!mac) return
+    const snapshot = groups.map((group) =>
+      group.map(({ label, disabled, checked, shortcut, macRole }) => ({
+        label,
+        disabled,
+        checked,
+        shortcut,
+        macRole
+      }))
+    )
+    const serialized = JSON.stringify(snapshot)
+    if (serialized === publishedMenu.current) return
+    publishedMenu.current = serialized
+    void window.api.updateNativeMenu(label, snapshot).catch((error) => {
+      if (publishedMenu.current === serialized) publishedMenu.current = undefined
+      console.error(`Could not update the ${label} menu.`, error)
+    })
+  }, [groups, label, mac])
+
+  const runNativeCommand = useEffectEvent((index: number) => {
+    const command = groups.flat()[index]
+    if (!command || command.disabled) return
+    if (
+      !command.runShortcut &&
+      command.shortcut !== 'closeWindow' &&
+      document.querySelector('dialog:modal')
+    )
+      return
+    command.run()
+  })
+
+  useEffect(() => {
+    if (!mac) return
+    return window.api.onNativeMenuSelected(({ menu, index }) => {
+      if (menu === label) runNativeCommand(index)
+    })
+  }, [label, mac])
 
   useKeyboardShortcuts((shortcut) => {
     const command = groups.flat().find((item) => item.shortcut === shortcut)
@@ -42,6 +79,8 @@ export function TitleBarMenu({
     popup.current?.hidePopover()
     command.run()
   })
+
+  if (mac) return null
 
   function navigate(event: KeyboardEvent<HTMLDivElement>): void {
     const menu = event.currentTarget

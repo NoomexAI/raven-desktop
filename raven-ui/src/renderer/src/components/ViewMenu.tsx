@@ -47,6 +47,7 @@ export function ViewMenu({
         [
           {
             label: 'Full Screen',
+            macRole: 'togglefullscreen',
             checked: fullScreen ?? false,
             disabled: fullScreen === undefined,
             run: () => change('toggle-full-screen')
