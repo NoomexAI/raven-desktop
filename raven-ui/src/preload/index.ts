@@ -161,6 +161,7 @@ const api: BackendApi = {
   renameConversation: (id, title) => invoke(backendChannels.renameConversation, id, title),
   deleteConversation: (id) => invoke(backendChannels.deleteConversation, id),
   listKnowledges: () => invoke(backendChannels.knowledges),
+  onKnowledgesChanged: (listener) => subscribe(backendChannels.knowledgesChanged, listener),
   updateKnowledgeSummary: (name, summary) =>
     invoke(backendChannels.updateKnowledgeSummary, name, summary),
   deleteKnowledge: (name) => invoke(backendChannels.deleteKnowledge, name),

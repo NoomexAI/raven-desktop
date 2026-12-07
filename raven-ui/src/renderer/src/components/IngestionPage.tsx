@@ -34,20 +34,29 @@ export function IngestionPage({
   const [files, setFiles] = useState<KnowledgeFileSelection[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [knowledgeError, setKnowledgeError] = useState('')
 
   useEffect(() => {
     if (!connected) return
-    let current = true
-    void window.api.listKnowledges().then(
-      (items) => {
-        if (current) setKnowledges(items)
-      },
-      (failure) => {
-        if (current) setError(errorMessage(failure))
-      }
-    )
+    let generation = 0
+    function refresh(): void {
+      const version = ++generation
+      void window.api.listKnowledges().then(
+        (items) => {
+          if (version !== generation) return
+          setKnowledges(items)
+          setKnowledgeError('')
+        },
+        (failure) => {
+          if (version === generation) setKnowledgeError(errorMessage(failure))
+        }
+      )
+    }
+    const unsubscribe = window.api.onKnowledgesChanged(refresh)
+    refresh()
     return () => {
-      current = false
+      generation++
+      unsubscribe()
     }
   }, [connected, initialKnowledge])
 
@@ -84,7 +93,12 @@ export function IngestionPage({
   const pending = queue.items.some(({ status }) => status === 'pending')
   const cancelling = queue.mode === 'cancelling'
   const queueRunning = queue.mode === 'running' || cancelling || active?.status === 'running'
-  const canAdd = connected && !busy && !cancelling && Boolean(knowledge) && files.length > 0
+  const canAdd =
+    connected &&
+    !busy &&
+    !cancelling &&
+    knowledges.some(({ name }) => name === knowledge) &&
+    files.length > 0
   const canClear = items.some(
     (item) => item.id !== queue.activeId && item.status !== 'pending' && item.status !== 'running'
   )
@@ -219,6 +233,7 @@ export function IngestionPage({
             )}
           </div>
         </div>
+        {knowledgeError && <p role="alert">{knowledgeError}</p>}
         {error && <p role="alert">{error}</p>}
         {(pauseFailed || (cancelling && cancellationFailed)) &&
           active?.knowledge !== knowledge &&

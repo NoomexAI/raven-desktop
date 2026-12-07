@@ -776,6 +776,11 @@ export function registerBackendIpc(
     return request(`/desktop/conversations?${query}`)
   })
   handle(backendChannels.knowledges, () => list<Knowledge>('/knowledges', 'after_name'))
+  function knowledgesChanged(): void {
+    if (retired) return
+    for (const window of BrowserWindow.getAllWindows())
+      window.webContents.send(backendChannels.knowledgesChanged)
+  }
   function knowledgeFilesPath(name: unknown): string {
     if (typeof name !== 'string' || !name.trim() || name === '.' || name === '..') {
       throw new Error('Choose a valid knowledge.')
@@ -912,14 +917,16 @@ export function registerBackendIpc(
       body: { scope: { selections: scope } }
     })
   })
-  handle(backendChannels.createKnowledge, (name, summary) => {
+  handle(backendChannels.createKnowledge, async (name, summary) => {
     if (typeof name !== 'string' || !name.trim() || typeof summary !== 'string') {
       throw new Error('Enter a knowledge name.')
     }
-    return request<Knowledge>('/knowledges', {
+    const knowledge = await request<Knowledge>('/knowledges', {
       method: 'POST',
       body: { name: name.trim(), user_summary: summary.trim() }
     })
+    knowledgesChanged()
+    return knowledge
   })
   handle(backendChannels.updateKnowledgeSummary, (name, summary) => {
     const path = knowledgeFilesPath(name).replace(/\/files$/, '')
@@ -930,6 +937,7 @@ export function registerBackendIpc(
     const path = knowledgeFilesPath(name).replace(/\/files$/, '')
     const { operation_id } = await request<{ operation_id: string }>(path, { method: 'DELETE' })
     await waitForOperation(operation_id, 120_000, 'delete the knowledge')
+    knowledgesChanged()
     scopeChanged()
   })
 }

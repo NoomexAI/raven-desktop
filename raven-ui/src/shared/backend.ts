@@ -55,6 +55,7 @@ export const backendChannels = {
   renameConversation: 'backend:rename-conversation',
   deleteConversation: 'backend:delete-conversation',
   knowledges: 'backend:knowledges',
+  knowledgesChanged: 'backend:knowledges-changed',
   knowledgeFiles: 'backend:knowledge-files',
   pickKnowledgeFiles: 'backend:pick-knowledge-files',
   enqueueIngestion: 'backend:enqueue-ingestion',
@@ -258,6 +259,7 @@ export interface BackendApi
   renameConversation(id: string, title: string): Promise<Conversation>
   deleteConversation(id: string): Promise<void>
   listKnowledges(): Promise<Knowledge[]>
+  onKnowledgesChanged(listener: () => void): () => void
   listKnowledgeFiles(name: string): Promise<KnowledgeFile[]>
   pickKnowledgeFiles(): Promise<KnowledgeFileSelection[]>
   enqueueIngestion(name: string, selectionIds: string[], start: boolean): Promise<void>
