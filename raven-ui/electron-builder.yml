@@ -2,19 +2,22 @@ appId: com.noomexai.raven
 productName: Raven
 directories:
   buildResources: build
-files:
-  - out/**
-  - resources/**
-asarUnpack:
-  - resources/**
-  - out/main/chunks/*.py
-  - out/main/chunks/bootstrap-requirements-*.txt
+fileOptions:
+  files:
+    - out/**
+    - resources/**
+asar:
+  unpack:
+    - resources/**
+    - out/main/chunks/*.py
+    - out/main/chunks/bootstrap-requirements-*.txt
 win:
   executableName: raven
   target: dir
 mac:
   target: dir
-  entitlementsInherit: build/entitlements.mac.plist
+  sign:
+    entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
     - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
@@ -26,7 +29,5 @@ linux:
   target: dir
   maintainer: electronjs.org
   category: Utility
-npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
+nativeModules:
+  npmRebuild: false

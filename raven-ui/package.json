@@ -39,7 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "electron": "^44.7.2",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "27.0.0-alpha.17",
     "electron-vite": "^6.0.0",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
@@ -51,5 +51,8 @@
     "react-dom": "^19.3.0",
     "typescript": "^5.9.3",
     "vite": "^8.3.4"
+  },
+  "overrides": {
+    "tar": "8.0.2"
   }
 }

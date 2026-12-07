@@ -14,6 +14,7 @@ const {
 } = require('node:fs')
 const { createRequire } = require('node:module')
 const { basename, dirname, join, resolve } = require('node:path')
+const { pathToFileURL } = require('node:url')
 const { version } = require('../package.json')
 
 const platformTargets = { win32: 'win', darwin: 'mac', linux: 'linux' }
@@ -69,10 +70,14 @@ async function packageRelease() {
   const staging = mkdtempSync(join(dist, '.raven-package-'))
   try {
     const electron = join(dirname(require.resolve('electron/package.json')), 'dist')
-    const builder = require.resolve('electron-builder/cli.js')
+    const builder = require.resolve('electron-builder')
     const build = join(staging, 'build')
     const status = run([
-      builder,
+      process.env.npm_execpath,
+      'exec',
+      '--offline',
+      '--',
+      'electron-builder',
       '--' + target,
       '--' + arch,
       '--publish',
@@ -104,7 +109,8 @@ async function packageRelease() {
     const archiveName = basename(folder) + '.zip'
     const stagedZip = join(staging, archiveName)
     // Use Electron Builder's ZIP tool with the named release folder as the archive root.
-    const { archive } = createRequire(builder)('app-builder-lib/out/targets/archive.js')
+    const builderLib = dirname(createRequire(builder).resolve('app-builder-lib'))
+    const { archive } = await import(pathToFileURL(join(builderLib, 'targets/archive.js')).href)
     console.log('Creating ' + archiveName)
     await archive('zip', stagedZip, folder, {
       withoutDir: false,
