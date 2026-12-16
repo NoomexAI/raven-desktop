@@ -12,7 +12,7 @@ Open PowerShell in the folder where you want the Raven ZIP. This command downloa
 irm https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/install.ps1 | iex
 ```
 
-The script appends a build log to `installation.log` in the same folder, including when a build fails. When the ZIP is ready, continue with [Run Raven](#run-raven). Install Ollama separately if you want to use local models.
+PowerShell shows the build stages. The script appends detailed output to `installation.log` in the same folder, including when a build fails. When the ZIP is ready, continue with [Run Raven](#run-raven). Install Ollama separately if you want to use local models.
 
 ### Build manually
 
