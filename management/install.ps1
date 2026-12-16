@@ -123,7 +123,10 @@
             throw 'The Node.js archive failed SHA-256 verification.'
         }
         $stage = 'Node.js extraction'
-        Expand-Archive -LiteralPath $nodeArchive -DestinationPath $buildDirectory
+        Write-BuildStep 'Extracting Node.js'
+        # Extract directly so PowerShell's archive progress panel cannot overlap the spinner.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($nodeArchive, $buildDirectory)
         $nodeDirectory = Join-Path $buildDirectory $nodeFolder
         $node = Join-Path $nodeDirectory 'node.exe'
         $npm = Join-Path $nodeDirectory 'node_modules/npm/bin/npm-cli.js'
@@ -139,7 +142,8 @@
         Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -OutFile $archive `
             -Uri 'https://codeload.github.com/NoomexAI/raven-desktop/zip/refs/heads/main'
         $stage = 'Raven source extraction'
-        Expand-Archive -LiteralPath $archive -DestinationPath $buildDirectory
+        Write-BuildStep 'Extracting Raven source'
+        [IO.Compression.ZipFile]::ExtractToDirectory($archive, $buildDirectory)
         $sourceDirectory = Join-Path $buildDirectory 'src'
         [IO.Directory]::Move((Join-Path $buildDirectory 'raven-desktop-main'), $sourceDirectory)
 
