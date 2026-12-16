@@ -4,6 +4,18 @@ RAVEN (Retrieval Augmented Adaptive Epistemic Navigation) is a local desktop wor
 
 ## Build from source
 
+### Build on Windows with PowerShell
+
+Open PowerShell in the folder where you want the Raven ZIP. This command downloads a temporary copy of Node.js and Raven’s current `main` branch, builds the ZIP, and removes the temporary build folder. It needs an internet connection and a writable folder. [Read the build script](management/install.ps1)
+
+```powershell
+irm https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/install.ps1 | iex
+```
+
+When the command finishes, continue with [Run Raven](#run-raven). Install Ollama separately if you want to use local models.
+
+### Build manually
+
 Install Node.js 24 with npm, then clone or download this repository. Build on the OS you intend to run Raven on. The packaging script supports Windows, macOS, and Linux and uses the architecture of your Node.js installation (`x64` or `arm64`). The first build needs internet access to download dependencies and packaging tools. [Download Node.js](https://nodejs.org/en/download)
 
 Packaging and first-launch setup have been verified on **Windows (x64)** and **macOS (Apple Silicon)**. Testing is pending on Linux and Intel Macs.
