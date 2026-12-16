@@ -22,7 +22,7 @@ Open a terminal in the folder where you want the Raven ZIP. The script downloads
 curl -fsSL https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/install.sh | sh
 ```
 
-On macOS, Electron Builder can automatically use a signing certificate from your Keychain, which can slow down a local test build. To skip automatic certificate discovery, run these commands in the same terminal. This setting applies to the current shell session. If you’ve explicitly configured a signing identity, Electron Builder can still use it. [Electron Builder macOS signing](https://www.electron.build/v26/docs/features/code-signing/code-signing-mac/)
+On macOS, Electron Builder can automatically use a signing certificate from your Keychain, **which can slow down a local test build considerably**. To skip automatic certificate discovery, run these commands in the same terminal. This setting applies to the current shell session. If you’ve explicitly configured a signing identity, Electron Builder can still use it. [Electron Builder macOS signing](https://www.electron.build/v26/docs/features/code-signing/code-signing-mac/)
 
 ```sh
 export CSC_IDENTITY_AUTO_DISCOVERY=false
