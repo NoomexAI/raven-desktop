@@ -22,6 +22,13 @@ Open a terminal in the folder where you want the Raven ZIP. The script downloads
 curl -fsSL https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/install.sh | sh
 ```
 
+On macOS, Electron Builder can automatically use a signing certificate from your Keychain, which can slow down a local test build. To skip automatic certificate discovery, run these commands in the same terminal. This setting applies to the current shell session. If you’ve explicitly configured a signing identity, Electron Builder can still use it. [Electron Builder macOS signing](https://www.electron.build/v26/docs/features/code-signing/code-signing-mac/)
+
+```sh
+export CSC_IDENTITY_AUTO_DISCOVERY=false
+curl -fsSL https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/install.sh | sh
+```
+
 The script saves the ZIP and appends detailed build output to `installation.log` in that folder. When the ZIP is ready, continue with [Run Raven](#run-raven).
 
 ### Build manually
@@ -40,7 +47,7 @@ npm run package
 
 The ZIP appears in the repository’s `dist/` folder, for example `raven-desktop-0-1-0-win-x64-<suffix>.zip`. `npm run package` detects your OS automatically. You can also specify the current OS with `npm run package:win`, `npm run package:mac`, or `npm run package:linux`.
 
-On macOS, Electron Builder can automatically use a signing certificate from your Keychain. If signing slows down a local test build, run these commands from `raven-ui/` after `npm ci` to disable certificate auto-discovery for the current terminal session. If you haven’t explicitly configured a signing identity, Electron Builder will skip signing. [Electron Builder macOS signing](https://www.electron.build/v26/docs/features/code-signing/code-signing-mac/)
+To disable automatic signing certificate discovery on macOS, run these commands from `raven-ui/` after `npm ci`.
 
 ```sh
 export CSC_IDENTITY_AUTO_DISCOVERY=false
