@@ -14,6 +14,16 @@ irm https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/ins
 
 PowerShell shows the build stages. The script appends detailed output to `installation.log` in the same folder, including when a build fails. When the ZIP is ready, continue with [Run Raven](#run-raven). Install Ollama separately if you want to use local models.
 
+### Build on macOS or Linux with a shell script
+
+Open a terminal in the folder where you want the Raven ZIP. The script downloads portable Node.js and Raven’s current `main` branch, builds the ZIP, and cleans up its temporary files. [Read the build script](management/install.sh)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/NoomexAI/raven-desktop/main/management/install.sh | sh
+```
+
+The script saves the ZIP and appends detailed build output to `installation.log` in that folder. When the ZIP is ready, continue with [Run Raven](#run-raven).
+
 ### Build manually
 
 Install Node.js 24 with npm, then clone or download this repository. Build on the OS you intend to run Raven on. The packaging script supports Windows, macOS, and Linux and uses the architecture of your Node.js installation (`x64` or `arm64`). The first build needs internet access to download dependencies and packaging tools. [Download Node.js](https://nodejs.org/en/download)
