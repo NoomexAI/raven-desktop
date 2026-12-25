@@ -55,10 +55,12 @@ export function createAgentInspection(request: Request): {
       if (!file || (source.file_id && source.file_id !== file.file_id))
         throw new Error('The original file is no longer available in the library.')
       const sections: KnowledgeSection[] = []
+      // The library navigation route takes a filename. Conversation activity routes take a file ID.
+      const sectionsPath = `${base}/${encodeURIComponent(file.file_name)}/sections`
       let cursor = 0
       for (;;) {
         const page = await request<NavigationPage<KnowledgeSection, number>>(
-          `${base}/${encodeURIComponent(file.file_id)}/sections?order=asc&after_section_index=${cursor}`
+          `${sectionsPath}?order=asc&after_section_index=${cursor}`
         )
         sections.push(...page.items)
         if (page.next_cursor === null) break
